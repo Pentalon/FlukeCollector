@@ -76,7 +76,7 @@ Die Belegung von F1–F5 hängt von der aktiven Messfunktion ab und wird in eine
 
 Geöffnet über INSTR SETUP.
 
-- Verbindung: IP-Adresse, Port (Vorgabe 3490)
+- Verbindung: IP-Adresse und Port, beide einstellbar. Vorgaben sind die Werkswerte des Herstellers: IP `169.254.1.1`, Port `3490`
 - Speicherort der CSV-Dateien mit Ordnerauswahl. Vorgabe: `Dokumente\Flukecollector` des angemeldeten Benutzers (`Environment.SpecialFolder.MyDocuments`). Der Ordner wird bei Bedarf angelegt
 - Geräte-Info (Antwort auf `*IDN?`)
 

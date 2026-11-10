@@ -32,10 +32,8 @@ partial class MainForm
         // 
         // MainForm
         // 
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(900, 420);
-        MinimumSize = new Size(640, 320);
+        AutoScaleMode = AutoScaleMode.None;
+        ClientSize = new Size(1040, 400);
         Name = "MainForm";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "FlukeCollector";

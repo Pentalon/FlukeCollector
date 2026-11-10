@@ -1,0 +1,267 @@
+using System.ComponentModel;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+
+namespace FlukeCollector.Controls;
+
+/// <summary>
+/// The display of the front panel: bezel with header, big reading, unit,
+/// annunciators and the five softkey labels. Everything is drawn relative
+/// to the control size.
+/// </summary>
+internal sealed class DisplayPanel : Control
+{
+    /// <summary>Number of key columns below the display (BACK, F1..F5, MEMORY).</summary>
+    public const int KeyColumns = 7;
+
+    private readonly string[] _softkeys = new string[5];
+    private string _valueText = "-.------";
+    private string _unitText = string.Empty;
+    private string _statusText = string.Empty;
+    private string _rangeText = string.Empty;
+    private string _headerTitle = "FlukeCollector";
+    private string _headerSubtitle = string.Empty;
+    private bool _isError;
+
+    public DisplayPanel()
+    {
+        Dock = DockStyle.Fill;
+        Margin = Padding.Empty;
+        SetStyle(ControlStyles.UserPaint
+                 | ControlStyles.AllPaintingInWmPaint
+                 | ControlStyles.OptimizedDoubleBuffer
+                 | ControlStyles.ResizeRedraw, true);
+    }
+
+    /// <summary>The reading, or a message such as "Connection lost".</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string ValueText { get => _valueText; set => Set(ref _valueText, value); }
+
+    /// <summary>Unit right of the reading, e.g. "V DC".</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string UnitText { get => _unitText; set => Set(ref _unitText, value); }
+
+    /// <summary>Small text top left, e.g. "REMOTE".</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string StatusText { get => _statusText; set => Set(ref _statusText, value); }
+
+    /// <summary>Small text top right, e.g. "AUTO 10 V".</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string RangeText { get => _rangeText; set => Set(ref _rangeText, value); }
+
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string HeaderTitle { get => _headerTitle; set => Set(ref _headerTitle, value); }
+
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string HeaderSubtitle { get => _headerSubtitle; set => Set(ref _headerSubtitle, value); }
+
+    /// <summary>Draws the reading in red.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool IsError
+    {
+        get => _isError;
+        set
+        {
+            if (_isError != value)
+            {
+                _isError = value;
+                Invalidate();
+            }
+        }
+    }
+
+    /// <summary>Sets the labels above F1..F5. Missing entries are cleared.</summary>
+    public void SetSoftkeys(params string[] labels)
+    {
+        for (int i = 0; i < _softkeys.Length; i++)
+        {
+            _softkeys[i] = i < labels.Length ? labels[i] ?? string.Empty : string.Empty;
+        }
+
+        Invalidate();
+    }
+
+    private void Set(ref string field, string value)
+    {
+        value ??= string.Empty;
+        if (field != value)
+        {
+            field = value;
+            Invalidate();
+        }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAlias;
+        g.Clear(Parent?.BackColor ?? PanelTheme.Body);
+
+        if (Width < 20 || Height < 20)
+        {
+            return;
+        }
+
+        // Bezel
+        var bezel = new RectangleF(0, 0, Width - 1, Height - 1);
+        using (GraphicsPath bezelPath = PanelButton.RoundedRect(bezel, Height * 0.05f))
+        using (var bezelBrush = new SolidBrush(PanelTheme.Bezel))
+        {
+            g.FillPath(bezelBrush, bezelPath);
+        }
+
+        float headerHeight = Height * 0.15f;
+        float sideGap = Width * 0.025f;
+        DrawHeader(g, new RectangleF(sideGap, 0, Width - 2 * sideGap, headerHeight));
+
+        // Screen
+        var screen = new RectangleF(sideGap, headerHeight, Width - 2 * sideGap, Height - headerHeight - Height * 0.06f);
+        using (var screenBrush = new SolidBrush(PanelTheme.Screen))
+        {
+            g.FillRectangle(screenBrush, screen);
+        }
+
+        DrawAnnunciators(g, screen);
+        DrawReading(g, screen);
+        DrawSoftkeys(g, screen);
+    }
+
+    private void DrawHeader(Graphics g, RectangleF area)
+    {
+        float px = Math.Max(6f, area.Height * 0.50f);
+        using var titleFont = new Font(PanelTheme.LabelFont, px, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var subFont = new Font(PanelTheme.LabelFont, px * 0.72f, FontStyle.Italic, GraphicsUnit.Pixel);
+        using var brush = new SolidBrush(PanelTheme.BezelText);
+        using var format = new StringFormat(StringFormatFlags.NoWrap) { LineAlignment = StringAlignment.Center };
+
+        g.DrawString(_headerTitle, titleFont, brush, area, format);
+        float titleWidth = g.MeasureString(_headerTitle, titleFont).Width;
+        var subArea = new RectangleF(area.X + titleWidth + px * 0.6f, area.Y, area.Width - titleWidth - px * 0.6f, area.Height);
+        if (subArea.Width > 10)
+        {
+            g.DrawString(_headerSubtitle, subFont, brush, subArea, format);
+        }
+    }
+
+    private void DrawAnnunciators(Graphics g, RectangleF screen)
+    {
+        float px = Math.Max(6f, screen.Height * 0.085f);
+        using var font = new Font(PanelTheme.DisplayFont, px, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var brush = new SolidBrush(PanelTheme.VfdDim);
+        var area = new RectangleF(screen.X + px * 0.6f, screen.Y + px * 0.4f, screen.Width - px * 1.2f, px * 1.4f);
+
+        using var left = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Near };
+        using var right = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Far };
+        g.DrawString(_statusText, font, brush, area, left);
+        g.DrawString(_rangeText, font, brush, area, right);
+    }
+
+    private void DrawReading(Graphics g, RectangleF screen)
+    {
+        // Area between annunciators (top) and softkey labels (bottom).
+        var area = new RectangleF(
+            screen.X + screen.Width * 0.03f,
+            screen.Y + screen.Height * 0.16f,
+            screen.Width * 0.94f,
+            screen.Height * 0.56f);
+
+        Color color = _isError ? PanelTheme.Error : PanelTheme.Vfd;
+        using var brush = new SolidBrush(color);
+        using var format = new StringFormat(StringFormatFlags.NoWrap);
+
+        float valuePx = Math.Max(8f, area.Height * 0.92f);
+        float unitPx = valuePx * 0.36f;
+        bool hasUnit = _unitText.Length > 0 && !_isError;
+
+        // Shrink until reading plus unit fit into the width.
+        Font valueFont = new(PanelTheme.DisplayFont, valuePx, FontStyle.Bold, GraphicsUnit.Pixel);
+        Font unitFont = new(PanelTheme.DisplayFont, unitPx, FontStyle.Bold, GraphicsUnit.Pixel);
+        try
+        {
+            SizeF valueSize = SizeF.Empty;
+            SizeF unitSize = SizeF.Empty;
+            for (int i = 0; i < 20; i++)
+            {
+                valueSize = g.MeasureString(_valueText, valueFont, PointF.Empty, format);
+                unitSize = hasUnit ? g.MeasureString(_unitText, unitFont, PointF.Empty, format) : SizeF.Empty;
+                if (valueSize.Width + unitSize.Width <= area.Width)
+                {
+                    break;
+                }
+
+                valuePx = Math.Max(8f, valuePx * 0.92f);
+                unitPx = valuePx * 0.36f;
+                valueFont.Dispose();
+                unitFont.Dispose();
+                valueFont = new Font(PanelTheme.DisplayFont, valuePx, FontStyle.Bold, GraphicsUnit.Pixel);
+                unitFont = new Font(PanelTheme.DisplayFont, unitPx, FontStyle.Bold, GraphicsUnit.Pixel);
+            }
+
+            float total = valueSize.Width + unitSize.Width;
+            float x = area.X + (area.Width - total) / 2f;
+            float y = area.Y + (area.Height - valueSize.Height) / 2f;
+            g.DrawString(_valueText, valueFont, brush, x, y, format);
+
+            if (hasUnit)
+            {
+                // Unit sits on the baseline of the reading.
+                float unitY = y + valueSize.Height * 0.86f - unitSize.Height;
+                g.DrawString(_unitText, unitFont, brush, x + valueSize.Width, unitY, format);
+            }
+        }
+        finally
+        {
+            valueFont.Dispose();
+            unitFont.Dispose();
+        }
+    }
+
+    private void DrawSoftkeys(Graphics g, RectangleF screen)
+    {
+        // The key row below spans the full control width with KeyColumns
+        // equal columns. F1..F5 are columns 1..5.
+        float columnWidth = Width / (float)KeyColumns;
+        float labelHeight = screen.Height * 0.17f;
+        float top = screen.Bottom - labelHeight - screen.Height * 0.03f;
+        float px = Math.Max(6f, labelHeight * 0.62f);
+
+        using var font = new Font(PanelTheme.DisplayFont, px, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var brush = new SolidBrush(PanelTheme.Vfd);
+        using var pen = new Pen(PanelTheme.Vfd, Math.Max(1f, labelHeight * 0.07f));
+        using var format = new StringFormat(StringFormatFlags.NoWrap)
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+            Trimming = StringTrimming.EllipsisCharacter,
+        };
+
+        for (int i = 0; i < _softkeys.Length; i++)
+        {
+            string label = _softkeys[i];
+            if (string.IsNullOrEmpty(label))
+            {
+                continue;
+            }
+
+            float left = columnWidth * (i + 1) + columnWidth * 0.08f;
+            var box = new RectangleF(left, top, columnWidth * 0.84f, labelHeight);
+            box.Intersect(screen);
+            if (box.Width < 8)
+            {
+                continue;
+            }
+
+            // Tab shape: open at the bottom, like the menu labels of the meter.
+            float r = labelHeight * 0.3f;
+            using var tab = new GraphicsPath();
+            tab.AddLine(box.Left, box.Bottom, box.Left, box.Top + r);
+            tab.AddArc(box.Left, box.Top, 2 * r, 2 * r, 180, 90);
+            tab.AddLine(box.Left + r, box.Top, box.Right - r, box.Top);
+            tab.AddArc(box.Right - 2 * r, box.Top, 2 * r, 2 * r, 270, 90);
+            tab.AddLine(box.Right, box.Top + r, box.Right, box.Bottom);
+            g.DrawPath(pen, tab);
+            g.DrawString(label, font, brush, box, format);
+        }
+    }
+}
