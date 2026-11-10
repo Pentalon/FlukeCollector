@@ -22,7 +22,7 @@ public partial class MainForm : Form
     private readonly ToolTip _toolTip = new();
     private readonly MeterSession _session = new();
     private readonly CsvLogger _logger;
-    private PanelButton _memoryKey = null!;
+    private PanelButton _analyzeKey = null!;
     private PlotForm? _plotForm;
     private string _status = string.Empty;
     private string _shownFunction = string.Empty;
@@ -98,8 +98,7 @@ public partial class MainForm : Form
             row.Controls.Add(_softkeys[i], i + 1, 0);
         }
 
-        _memoryKey = CreateKey("MEMORY", KeyStyle.Light, OnMemoryClicked);
-        row.Controls.Add(_memoryKey, 6, 0);
+        row.Controls.Add(CreateKey("MEMORY", KeyStyle.Light, OnMemoryClicked), 6, 0);
         return row;
     }
 
@@ -134,7 +133,8 @@ public partial class MainForm : Form
         AddFunctionKey(block, "CAP", 3, 3);
         AddFunctionKey(block, "TEMP", 4, 3);
         AddKey(block, CreateKey("ZERO", KeyStyle.Dark, OnZeroClicked), 5, 3, 3);
-        AddKey(block, CreateKey("ANALYZE", KeyStyle.Accent, OnAnalyzeClicked), 6, 3, 3);
+        _analyzeKey = CreateKey("ANALYZE", KeyStyle.Accent, OnAnalyzeClicked);
+        AddKey(block, _analyzeKey, 6, 3, 3);
         AddKey(block, CreateKey("MEAS\nSETUP", KeyStyle.Light, OnMeasSetupClicked), 7, 3, 3);
 
         // Program settings, at the place of the USB port of the meter
@@ -198,48 +198,13 @@ public partial class MainForm : Form
 
     private void OnBackClicked(object? sender, EventArgs e) => _display.StatusText = "BACK";
 
-    /// <summary>MEMORY: logging dialog with interval, start and stop.</summary>
-    private async void OnMemoryClicked(object? sender, EventArgs e)
-    {
-        LoggingRequest request;
-        using (var dialog = new LoggingForm(_settings, _logger))
-        {
-            if (dialog.ShowDialog(this) != DialogResult.OK)
-            {
-                return;
-            }
-
-            request = dialog.Request;
-        }
-
-        if (request == LoggingRequest.Start)
-        {
-            SaveSettings(); // keeps the interval for the next start
-            try
-            {
-                _logger.Start(_settings.DataFolder, TimeSpan.FromSeconds(_settings.LogIntervalSeconds));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-            {
-                MessageBox.Show(this, $"{UiText.ErrorLogStart}\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-        }
-        else if (request == LoggingRequest.Stop)
-        {
-            await _logger.StopAsync();
-            if (IsDisposed)
-            {
-                return;
-            }
-        }
-
-        OnLoggerChanged();
-    }
+    // Reserved for the memory functions of the meter (internal and USB memory).
+    private void OnMemoryClicked(object? sender, EventArgs e) => _display.StatusText = "MEMORY";
 
     /// <summary>A row was written or the logging ended.</summary>
     private void OnLoggerChanged()
     {
-        _memoryKey.Lit = _logger.IsRunning;
+        _analyzeKey.Lit = _logger.IsRunning; // logging is started and stopped in the Analyze window
         SetStatus(_status);
 
         string? error = _logger.TakeError();
@@ -280,7 +245,7 @@ public partial class MainForm : Form
 
     private void OnZeroClicked(object? sender, EventArgs e) => _display.StatusText = "ZERO";
 
-    /// <summary>ANALYZE: opens the plot window, or brings it to the front.</summary>
+    /// <summary>ANALYZE: opens the Analyze window (logging and plot), or brings it to the front.</summary>
     private void OnAnalyzeClicked(object? sender, EventArgs e)
     {
         if (_plotForm is null || _plotForm.IsDisposed)

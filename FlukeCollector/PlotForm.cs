@@ -7,7 +7,9 @@ using FlukeCollector.Settings;
 namespace FlukeCollector;
 
 /// <summary>
-/// Plot window, opened with ANALYZE. Live mode shows the rows of the current
+/// Analyze window, opened with ANALYZE: logging (interval, start, stop) and
+/// plot in one place. The logging itself belongs to the main window and keeps
+/// running when this window is closed. Live mode shows the rows of the current
 /// CSV file and follows the running logging. A saved CSV file can be loaded
 /// for analysis instead; Live returns to the running logging. Mouse: drag = pan, wheel = zoom,
 /// right-drag = zoom, as built into ScottPlot.
@@ -40,6 +42,31 @@ internal sealed class PlotForm : Form
     private readonly RadioButton _absolute;
     private readonly RadioButton _relative;
     private readonly ToolTip _toolTip = new();
+
+    // Logging bar
+    private readonly NumericUpDown _interval = new()
+    {
+        DecimalPlaces = 2,
+        Minimum = 0.25m,
+        Maximum = 86400m,
+        Increment = 1m,
+        Width = 80,
+        TextAlign = HorizontalAlignment.Right,
+        Margin = new Padding(6, 6, 0, 4),
+    };
+
+    private readonly ComboBox _unit = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList,
+        Width = 60,
+        Margin = new Padding(4, 6, 12, 4),
+    };
+
+    private readonly Button _logButton = new() { AutoSize = true, MinimumSize = new Size(86, 0) };
+    private readonly Label _logState = new() { AutoSize = true, Margin = new Padding(12, 10, 6, 4) };
+
+    // Seconds per unit, in the order of the entries in the unit list.
+    private static readonly double[] UnitSeconds = { 1, 60, 3600 };
     private readonly Button _live;
 
     // Null in live mode, otherwise the loaded file.
@@ -116,6 +143,25 @@ internal sealed class PlotForm : Form
         toolbar.Controls.Add(_live);
         toolbar.Controls.Add(save);
 
+        // Logging bar: interval, start/stop, state
+        _unit.Items.AddRange(new object[] { UiText.UnitSeconds, UiText.UnitMinutes, UiText.UnitHours });
+        ShowInterval(logger.IsRunning ? logger.Interval.TotalSeconds : settings.LogIntervalSeconds);
+        _logButton.Click += OnLogButtonClicked;
+
+        var logBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(4, 4, 4, 0),
+        };
+        logBar.Controls.Add(new Label { Text = UiText.LabelLogging, AutoSize = true, Margin = new Padding(6, 10, 6, 4), Font = new Font(Font, FontStyle.Bold) });
+        logBar.Controls.Add(new Label { Text = UiText.LabelInterval, AutoSize = true, Margin = new Padding(6, 10, 0, 4) });
+        logBar.Controls.Add(_interval);
+        logBar.Controls.Add(_unit);
+        logBar.Controls.Add(_logButton);
+        logBar.Controls.Add(_logState);
+
         // Readout of the point under the mouse
         _readout = new Label
         {
@@ -127,9 +173,11 @@ internal sealed class PlotForm : Form
             Text = UiText.PlotReadoutHint,
         };
 
-        // The fill control first, then the edges.
+        // The fill control first, then the edges. Of two controls docked to
+        // the top, the one added later lies further out: logging bar on top.
         Controls.Add(_plot);
         Controls.Add(toolbar);
+        Controls.Add(logBar);
         Controls.Add(_readout);
 
         // Plot
@@ -145,10 +193,120 @@ internal sealed class PlotForm : Form
         _plot.MouseDown += (_, _) => _follow.Checked = false;
         _plot.MouseWheel += (_, _) => _follow.Checked = false;
 
-        _timer.Tick += (_, _) => UpdateFromLogger();
+        _timer.Tick += (_, _) =>
+        {
+            UpdateLoggingBar();
+            UpdateFromLogger();
+        };
         _timer.Start();
+        UpdateLoggingBar();
         UpdateFromLogger();
     }
+
+    // ---------------------------------------------------------------------
+    // Logging
+    // ---------------------------------------------------------------------
+
+    /// <summary>Shows seconds in the largest unit that gives a whole number.</summary>
+    private void ShowInterval(double seconds)
+    {
+        int unit = 0;
+        if (seconds >= 3600 && seconds % 3600 == 0)
+        {
+            unit = 2;
+        }
+        else if (seconds >= 60 && seconds % 60 == 0)
+        {
+            unit = 1;
+        }
+
+        _unit.SelectedIndex = unit;
+        decimal value = (decimal)(seconds / UnitSeconds[unit]);
+        _interval.Value = Math.Clamp(value, _interval.Minimum, _interval.Maximum);
+    }
+
+    /// <summary>Button text, state text and locking of the interval follow the logger.</summary>
+    private void UpdateLoggingBar()
+    {
+        bool running = _logger.IsRunning;
+        _logButton.Text = running ? UiText.ButtonStop : UiText.ButtonStart;
+        _interval.Enabled = !running;
+        _unit.Enabled = !running;
+
+        string state = running ? UiText.LogStateRunning : UiText.LogStateStopped;
+        if (_logger.FilePath is not null)
+        {
+            state += $"   {_logger.RowCount} {UiText.LogRows}   {Path.GetFileName(_logger.FilePath)}";
+        }
+
+        _logState.Text = state;
+    }
+
+    private async void OnLogButtonClicked(object? sender, EventArgs e)
+    {
+        if (_logger.IsRunning)
+        {
+            _logButton.Enabled = false;
+            await _logger.StopAsync();
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            _logButton.Enabled = true;
+            UpdateLoggingBar();
+            return;
+        }
+
+        double seconds = (double)_interval.Value * UnitSeconds[Math.Max(0, _unit.SelectedIndex)];
+        if (!AppSettings.IsValidLogInterval(seconds))
+        {
+            MessageBox.Show(this, UiText.ErrorInterval, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _settings.LogIntervalSeconds = seconds; // remembered for the next start
+        SaveSettingsQuietly();
+
+        try
+        {
+            _logger.Start(_settings.DataFolder, TimeSpan.FromSeconds(seconds));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            MessageBox.Show(this, $"{UiText.ErrorLogStart}\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        // Show the new logging, also when a loaded file was on screen.
+        if (_loadedFile is not null)
+        {
+            ShowLive();
+        }
+        else
+        {
+            _follow.Checked = true;
+            UpdateFromLogger();
+        }
+
+        UpdateLoggingBar();
+    }
+
+    private void SaveSettingsQuietly()
+    {
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not worth a message: the choice just is not remembered.
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Plot
+    // ---------------------------------------------------------------------
 
     /// <summary>Takes over the rows written since the last call.</summary>
     private void UpdateFromLogger()
@@ -276,14 +434,7 @@ internal sealed class PlotForm : Form
     {
         FitAll();
         _settings.PlotYFromZero = _absolute.Checked;
-        try
-        {
-            _settings.Save();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Not worth a message: the choice just is not remembered.
-        }
+        SaveSettingsQuietly();
     }
 
     /// <summary>Loads a CSV file for analysis. The live data is not affected.</summary>

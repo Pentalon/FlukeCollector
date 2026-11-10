@@ -4,7 +4,7 @@ Windows tool for the Fluke 8846A bench multimeter: reads measurements over LAN (
 
 ## Status
 
-Working: connection with automatic reconnect, live reading in the front-panel window, logging to CSV (MEMORY), plot window (ANALYZE) with CSV loading.
+Working: connection with automatic reconnect, live reading in the front-panel window, logging to CSV and plot with CSV loading in the Analyze window (ANALYZE).
 Open: switching functions and ranges from the keys, MEAS SETUP, softkeys.
 
 ## Requirements

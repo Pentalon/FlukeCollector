@@ -90,20 +90,8 @@
   <data name="LabelVersion" xml:space="preserve">
     <value>Version</value>
   </data>
-  <data name="LoggingTitle" xml:space="preserve">
-    <value>Data Logging</value>
-  </data>
   <data name="LabelInterval" xml:space="preserve">
     <value>Interval</value>
-  </data>
-  <data name="LabelLogFile" xml:space="preserve">
-    <value>File</value>
-  </data>
-  <data name="LabelLogRows" xml:space="preserve">
-    <value>Rows</value>
-  </data>
-  <data name="LabelLogState" xml:space="preserve">
-    <value>State</value>
   </data>
   <data name="LogStateRunning" xml:space="preserve">
     <value>Running</value>
@@ -116,9 +104,6 @@
   </data>
   <data name="ButtonStop" xml:space="preserve">
     <value>Stop</value>
-  </data>
-  <data name="ButtonClose" xml:space="preserve">
-    <value>Close</value>
   </data>
   <data name="StatusLog" xml:space="preserve">
     <value>LOG</value>
@@ -142,7 +127,7 @@
     <value>Logging stopped: the file could not be written.</value>
   </data>
   <data name="PlotTitle" xml:space="preserve">
-    <value>Plot</value>
+    <value>Analyze</value>
   </data>
   <data name="PlotFollow" xml:space="preserve">
     <value>Follow new data</value>
@@ -154,7 +139,7 @@
     <value>Save PNG...</value>
   </data>
   <data name="PlotNoData" xml:space="preserve">
-    <value>No logged data - start logging with MEMORY</value>
+    <value>No logged data - press Start to begin logging</value>
   </data>
   <data name="PlotReadoutHint" xml:space="preserve">
     <value>Move the mouse over the plot to read values</value>
@@ -197,5 +182,11 @@
   </data>
   <data name="PlotSkippedLines" xml:space="preserve">
     <value>lines not understood</value>
+  </data>
+  <data name="LabelLogging" xml:space="preserve">
+    <value>Logging</value>
+  </data>
+  <data name="LogRows" xml:space="preserve">
+    <value>rows</value>
   </data>
 </root>

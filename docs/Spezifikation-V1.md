@@ -45,6 +45,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.6.0 | Plot-Fenster über ANALYZE |
 | 0.7.0 | Plot: CSV laden, Y-Achse ab 0 |
 | 0.7.1 | Plot: Umschalter Absolute/Relative, Abstand zum Rahmen |
+| 0.8.0 | Logging und Plot gemeinsam im Analyze-Fenster, MEMORY wieder frei |
 
 ## 3. Funktionsumfang Version 1
 
@@ -79,8 +80,8 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | DCV, ACV, DCI, ACI, Ω, Durchgang/Diode, FREQ/PERIOD, Kapazität, TEMP | Tastenblock im Originalraster, aktive Funktion hervorgehoben |
 | RANGE ▲/▼ | Bereich hoch/runter, Autorange |
 | ZERO, TRIG | Direkt als Buttons |
-| ANALYZE | Öffnet das Plot-Fenster |
-| MEMORY | Öffnet „Data Logging“: Intervall, Start/Stopp, Zustand. Die Taste ist während des Loggings hervorgehoben |
+| ANALYZE | Öffnet das Analyze-Fenster mit Logging (Intervall, Start/Stopp) und Plot. Die Taste ist während des Loggings hervorgehoben |
+| MEMORY | Reserviert für die Speicherfunktionen des Geräts (interner Speicher, USB), noch ohne Funktion |
 | INSTR SETUP | Reserviert für die Einstellungen des Geräts (Beeper, Display, Reset usw.), noch ohne Funktion |
 | Freier Platz über der Power-Taste (am Gerät der USB-Anschluss) | Zahnrad-Symbol ohne Beschriftung (intern APP SETUP): öffnet das Konfigurationsfenster des Programms |
 | Netzschalter | Runde grüne Taste mit Power-Symbol: beendet das Programm, wie das X des Fensters |
@@ -126,7 +127,9 @@ Umsetzung: `Settings\AppSettings.cs` (Felder `Host`, `Port`, `DataFolder`) und `
 
 Umsetzung (`PlotForm.cs`, ScottPlot.WinForms 5.1.59 als NuGet-Paket):
 
-- Eigenständiges Fenster ohne Besitzer, ANALYZE öffnet es oder holt es nach vorne
+- Eigenständiges Fenster ohne Besitzer (Titel „Analyze“), ANALYZE öffnet es oder holt es nach vorne
+- Obere Leiste für das Logging, darunter die Leiste für die Darstellung
+- `Start` zeigt immer das neue Logging, auch wenn gerade eine geladene Datei zu sehen war
 - Datenquelle sind die Zeilen der aktuellen CSV, die der Logger zusätzlich im Speicher hält. Das Fenster holt alle 0,5 s die neuen Zeilen ab. Ein neuer Logging-Start leert den Plot
 - Zeitachse mit Datum/Uhrzeit, Y-Achse beschriftet mit Funktion und Grundeinheit, z. B. `DCV [V]`
 - Zeilen ohne Messwert unterbrechen die Linie
@@ -203,7 +206,9 @@ timestamp;value;function;remark
 2026-11-10T13:50:45.000;6,870055;DCV;reconnected
 ```
 
-Umsetzung (`Logging\CsvLogger.cs`, `LoggingForm.cs`), mit simuliertem Gerät getestet:
+Bedienung im Analyze-Fenster (obere Leiste: Intervall, Start/Stop, Zustand mit Zeilenzahl und Dateiname). Logging und Auswertung gehören zusammen, deshalb liegt beides hinter ANALYZE. Das Logging gehört zum Hauptfenster und läuft weiter, wenn das Analyze-Fenster geschlossen wird.
+
+Umsetzung (`Logging\CsvLogger.cs`), mit simuliertem Gerät getestet:
 
 - Intervall 0,25 s bis 24 h, Eingabe in s, min oder h. Das zuletzt verwendete Intervall wird gespeichert (`LogIntervalSeconds`, Vorgabe 5 s)
 - Zeitplan ohne Drift: Zeile n ist n × Intervall nach dem Start fällig. Als Zeitstempel steht der Zeitpunkt des Messwertes in der Datei
