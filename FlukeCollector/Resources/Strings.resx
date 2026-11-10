@@ -162,4 +162,28 @@
   <data name="ErrorSavePng" xml:space="preserve">
     <value>The image could not be saved.</value>
   </data>
+  <data name="PlotOpenCsv" xml:space="preserve">
+    <value>Open CSV...</value>
+  </data>
+  <data name="PlotLive" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="PlotYFromZero" xml:space="preserve">
+    <value>Y axis from 0</value>
+  </data>
+  <data name="PlotModeFile" xml:space="preserve">
+    <value>loaded file</value>
+  </data>
+  <data name="PlotModeLive" xml:space="preserve">
+    <value>live</value>
+  </data>
+  <data name="ErrorOpenCsv" xml:space="preserve">
+    <value>The file could not be read.</value>
+  </data>
+  <data name="ErrorCsvEmpty" xml:space="preserve">
+    <value>The file contains no readings.</value>
+  </data>
+  <data name="PlotSkippedLines" xml:space="preserve">
+    <value>lines not understood</value>
+  </data>
 </root>

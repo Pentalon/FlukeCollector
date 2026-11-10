@@ -7,8 +7,9 @@ using FlukeCollector.Settings;
 namespace FlukeCollector;
 
 /// <summary>
-/// Plot window, opened with ANALYZE. Shows the rows of the current CSV file
-/// and follows the running logging. Mouse: drag = pan, wheel = zoom,
+/// Plot window, opened with ANALYZE. Live mode shows the rows of the current
+/// CSV file and follows the running logging. A saved CSV file can be loaded
+/// for analysis instead; Live returns to the running logging. Mouse: drag = pan, wheel = zoom,
 /// right-drag = zoom, as built into ScottPlot.
 /// ScottPlot types are written with their full name on purpose: a
 /// "using ScottPlot" would collide with Color, Label and others of WinForms.
@@ -36,6 +37,11 @@ internal sealed class PlotForm : Form
     private readonly ScottPlot.WinForms.FormsPlot _plot = new() { Dock = DockStyle.Fill };
     private readonly ScottPlot.Plottables.Crosshair _crosshair;
     private readonly CheckBox _follow;
+    private readonly CheckBox _fromZero;
+    private readonly Button _live;
+
+    // Null in live mode, otherwise the loaded file.
+    private string? _loadedFile;
     private readonly Label _readout;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 500 };
 
@@ -66,8 +72,14 @@ internal sealed class PlotForm : Form
         _follow = new CheckBox { Text = UiText.PlotFollow, Checked = true, AutoSize = true, Margin = new Padding(6, 8, 12, 4) };
         var fit = new Button { Text = UiText.PlotFit, AutoSize = true, MinimumSize = new Size(86, 0) };
         var save = new Button { Text = UiText.PlotSavePng, AutoSize = true, MinimumSize = new Size(86, 0) };
+        var open = new Button { Text = UiText.PlotOpenCsv, AutoSize = true, MinimumSize = new Size(86, 0) };
+        _live = new Button { Text = UiText.PlotLive, AutoSize = true, MinimumSize = new Size(86, 0), Enabled = false };
+        _fromZero = new CheckBox { Text = UiText.PlotYFromZero, Checked = settings.PlotYFromZero, AutoSize = true, Margin = new Padding(12, 8, 12, 4) };
         fit.Click += (_, _) => FitAll();
         save.Click += (_, _) => SavePng();
+        open.Click += (_, _) => OpenCsv();
+        _live.Click += (_, _) => ShowLive();
+        _fromZero.CheckedChanged += (_, _) => OnFromZeroChanged();
         _follow.CheckedChanged += (_, _) =>
         {
             if (_follow.Checked)
@@ -85,6 +97,9 @@ internal sealed class PlotForm : Form
         };
         toolbar.Controls.Add(_follow);
         toolbar.Controls.Add(fit);
+        toolbar.Controls.Add(_fromZero);
+        toolbar.Controls.Add(open);
+        toolbar.Controls.Add(_live);
         toolbar.Controls.Add(save);
 
         // Readout of the point under the mouse
@@ -124,9 +139,17 @@ internal sealed class PlotForm : Form
     /// <summary>Takes over the rows written since the last call.</summary>
     private void UpdateFromLogger()
     {
+        if (_loadedFile is not null)
+        {
+            return; // a loaded file is shown, the live data waits
+        }
+
         if (_logger.SessionId != _session)
         {
-            ResetData();
+            string title = _logger.FilePath is null
+                ? UiText.PlotNoData
+                : $"{Path.GetFileName(_logger.FilePath)}  -  {UiText.PlotModeLive}";
+            ResetData(title);
             _session = _logger.SessionId;
         }
 
@@ -137,6 +160,12 @@ internal sealed class PlotForm : Form
         }
 
         _rowCount += rows.Count;
+        AddRows(rows);
+    }
+
+    /// <summary>Appends rows to the plot and redraws.</summary>
+    private void AddRows(IReadOnlyList<LogRow> rows)
+    {
         string label = string.Empty;
         foreach (LogRow row in rows)
         {
@@ -188,14 +217,103 @@ internal sealed class PlotForm : Form
 
         if (_follow.Checked)
         {
-            _plot.Plot.Axes.AutoScale();
+            AutoScale();
         }
 
         _plot.Refresh();
     }
 
-    /// <summary>A new file was started (or none exists yet): empty plot.</summary>
-    private void ResetData()
+    /// <summary>
+    /// Fits the view to the data. With "Y axis from 0" the Y axis is extended
+    /// to include 0, so the readings are seen in relation to zero and small
+    /// fluctuations do not fill the whole height.
+    /// </summary>
+    private void AutoScale()
+    {
+        _plot.Plot.Axes.AutoScale();
+        if (!_fromZero.Checked || _pointTimes.Count == 0)
+        {
+            return;
+        }
+
+        ScottPlot.AxisLimits limits = _plot.Plot.Axes.GetLimits();
+        _plot.Plot.Axes.SetLimitsY(Math.Min(0, limits.Bottom), Math.Max(0, limits.Top));
+    }
+
+    private void OnFromZeroChanged()
+    {
+        FitAll();
+        _settings.PlotYFromZero = _fromZero.Checked;
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not worth a message: the choice just is not remembered.
+        }
+    }
+
+    /// <summary>Loads a CSV file for analysis. The live data is not affected.</summary>
+    private void OpenCsv()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Filter = "CSV (*.csv)|*.csv|*.*|*.*",
+        };
+
+        if (Directory.Exists(_settings.DataFolder))
+        {
+            dialog.InitialDirectory = _settings.DataFolder;
+        }
+
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        CsvReader.Result result;
+        try
+        {
+            result = CsvReader.Read(dialog.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"{UiText.ErrorOpenCsv}\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        if (!result.Rows.Exists(row => row.Value is not null))
+        {
+            MessageBox.Show(this, UiText.ErrorCsvEmpty, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _loadedFile = dialog.FileName;
+        _live.Enabled = true;
+        string title = $"{Path.GetFileName(_loadedFile)}  -  {UiText.PlotModeFile}";
+        if (result.Skipped > 0)
+        {
+            title += $"  ({result.Skipped} {UiText.PlotSkippedLines})";
+        }
+
+        ResetData(title);
+        _follow.Checked = true;
+        AddRows(result.Rows);
+    }
+
+    /// <summary>Back to the running (or last) logging.</summary>
+    private void ShowLive()
+    {
+        _loadedFile = null;
+        _live.Enabled = false;
+        _session = -1; // forces a fresh read of the live rows
+        _follow.Checked = true;
+        UpdateFromLogger();
+    }
+
+    /// <summary>Empties the plot for a new data set.</summary>
+    private void ResetData(string title)
     {
         foreach (Segment segment in _segments)
         {
@@ -212,14 +330,14 @@ internal sealed class PlotForm : Form
         _gap = true;
         _crosshair.IsVisible = false;
         _readout.Text = UiText.PlotReadoutHint;
-        _plot.Plot.Title(_logger.FilePath is null ? UiText.PlotNoData : Path.GetFileName(_logger.FilePath));
+        _plot.Plot.Title(title);
         _plot.Refresh();
     }
 
     private void FitAll()
     {
         _follow.Checked = true;
-        _plot.Plot.Axes.AutoScale();
+        AutoScale();
         _plot.Refresh();
     }
 
@@ -273,7 +391,7 @@ internal sealed class PlotForm : Form
         {
             Filter = "PNG (*.png)|*.png",
             DefaultExt = "png",
-            FileName = Path.ChangeExtension(Path.GetFileName(_logger.FilePath) ?? "plot", ".png"),
+            FileName = Path.ChangeExtension(Path.GetFileName(_loadedFile ?? _logger.FilePath) ?? "plot", ".png"),
         };
 
         if (Directory.Exists(_settings.DataFolder))

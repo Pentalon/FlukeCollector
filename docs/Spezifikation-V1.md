@@ -43,6 +43,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.4.0 | Verbindung, Live-Messwert, automatisches Neuverbinden, geordnete Freigabe |
 | 0.5.0 | Logging in CSV über MEMORY |
 | 0.6.0 | Plot-Fenster über ANALYZE |
+| 0.7.0 | Plot: CSV laden, Y-Achse ab 0 |
 
 ## 3. Funktionsumfang Version 1
 
@@ -133,9 +134,12 @@ Umsetzung (`PlotForm.cs`, ScottPlot.WinForms 5.1.59 als NuGet-Paket):
 - `Save PNG...` speichert die aktuelle Ansicht, Vorgabe ist der Datenordner mit dem Namen der CSV
 - Mausbedienung von ScottPlot: Ziehen links = Schieben, Mausrad = Zoom, Ziehen rechts = Zoom
 
+- `Open CSV...` lädt eine gespeicherte CSV zur Auswertung (`Logging\CsvReader.cs`). Das laufende Logging ist davon nicht betroffen, `Live` schaltet zurück. Der Titel zeigt Dateiname und Modus (`live` oder `loaded file`). Nicht lesbare Zeilen werden übersprungen und im Titel gezählt. Auch die Dateien des Python-Prototyps (drei Spalten) werden gelesen
+- `Y axis from 0`: Die Y-Achse reicht immer bis 0, die Messwerte stehen damit im Verhältnis zu Null und kleinste Schwankungen füllen nicht die ganze Höhe. Ausgeschaltet zeigt die Achse nur den Wertebereich der Daten. Die Wahl wird gespeichert (`PlotYFromZero`)
+
 Der Plot-Code ist gegen den Quelltext von ScottPlot geprüft, aber nicht kompiliert worden.
 
-Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert des sichtbaren Ausschnitts, Grenzwertlinien, gespeicherte CSV laden.
+Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert des sichtbaren Ausschnitts, Grenzwertlinien.
 
 ## 7. Interner Aufbau
 

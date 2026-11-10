@@ -93,6 +93,19 @@ internal static class ReadingFormatter
         _ => string.Empty,
     };
 
+    /// <summary>Base unit for a function name as used in the CSV file (DCV, OHM2W ...).</summary>
+    public static string UnitForName(string name) => name switch
+    {
+        "DCV" or "ACV" or "DIODE" => "V",
+        "DCI" or "ACI" => "A",
+        "OHM2W" or "OHM4W" or "CONT" => "\u03A9",
+        "FREQ" => "Hz",
+        "PERIOD" => "s",
+        "CAP" => "F",
+        "TEMP2W" or "TEMP4W" => "\u00B0C",
+        _ => string.Empty,
+    };
+
     private static string FormatNumber(double value)
     {
         double abs = Math.Abs(value);

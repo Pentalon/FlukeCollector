@@ -69,6 +69,15 @@ internal static class UiText
     public static string PlotReadoutHint => Get(nameof(PlotReadoutHint));
     public static string ErrorSavePng => Get(nameof(ErrorSavePng));
 
+    public static string PlotOpenCsv => Get(nameof(PlotOpenCsv));
+    public static string PlotLive => Get(nameof(PlotLive));
+    public static string PlotYFromZero => Get(nameof(PlotYFromZero));
+    public static string PlotModeFile => Get(nameof(PlotModeFile));
+    public static string PlotModeLive => Get(nameof(PlotModeLive));
+    public static string ErrorOpenCsv => Get(nameof(ErrorOpenCsv));
+    public static string ErrorCsvEmpty => Get(nameof(ErrorCsvEmpty));
+    public static string PlotSkippedLines => Get(nameof(PlotSkippedLines));
+
     public static string ErrorHost => Get(nameof(ErrorHost));
     public static string ErrorFolder => Get(nameof(ErrorFolder));
     public static string ErrorSaveSettings => Get(nameof(ErrorSaveSettings));

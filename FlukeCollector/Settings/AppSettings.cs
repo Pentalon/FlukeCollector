@@ -28,6 +28,9 @@ internal sealed class AppSettings
     /// <summary>Time between two rows in the CSV file.</summary>
     public double LogIntervalSeconds { get; set; } = DefaultLogIntervalSeconds;
 
+    /// <summary>Plot: the Y axis always includes 0 instead of showing only the range of the data.</summary>
+    public bool PlotYFromZero { get; set; }
+
     public const double DefaultLogIntervalSeconds = 5;
 
     public const double MinLogIntervalSeconds = 0.25;
