@@ -48,6 +48,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.8.0 | Logging und Plot gemeinsam im Analyze-Fenster, MEMORY wieder frei |
 | 0.8.1 | Plot: Zeitachse ohne Datum (einstellbar), `Open CSV` beim Logging gesperrt |
 | 0.8.2 | Plot: Einheiten-Vorsatz statt Exponent, Tooltips an den Achsen, Hilfe-Knopf |
+| 0.9.0 | Funktionstasten und RANGE schalten das Gerät, Anzeige folgt dem Bereich |
 
 ## 3. Funktionsumfang Version 1
 
@@ -80,7 +81,7 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | VFD-Display | Großer Messwert, Einheit, Bereich, Statuszeile (z. B. D FLTR, Remote, Trigger) |
 | Softkeys F1–F5 | Fünf Buttons unter dem Display, Beschriftung je nach Messfunktion |
 | DCV, ACV, DCI, ACI, Ω, Durchgang/Diode, FREQ/PERIOD, Kapazität, TEMP | Tastenblock im Originalraster, aktive Funktion hervorgehoben |
-| RANGE ▲/▼ | Bereich hoch/runter, Autorange |
+| RANGE ▲/▼ | Nächster fester Bereich. Die Taste RANGE dazwischen schaltet auf Autorange |
 | ZERO, TRIG | Direkt als Buttons |
 | ANALYZE | Öffnet das Analyze-Fenster mit Logging (Intervall, Start/Stopp) und Plot. Die Taste ist während des Loggings hervorgehoben |
 | MEMORY | Reserviert für die Speicherfunktionen des Geräts (interner Speicher, USB), noch ohne Funktion |
@@ -182,7 +183,18 @@ Anzeige:
 
 Zeiten: Verbindungsaufbau 3 s Timeout, neuer Versuch alle 3 s, Antwort auf `READ?` 10 s Timeout. Ein gezogenes LAN-Kabel wird deshalb erst nach bis zu 10 s erkannt.
 
-Vorläufig: Der Vorsatz der Einheit (m, µ, k, M) richtet sich nach der Größe des Messwertes, nicht nach dem eingestellten Bereich. Das wird mit der Bereichsbehandlung (Stufe 2) angeglichen.
+### Funktionstasten und Bereich (ab 0.9.0)
+
+Umsetzung in `Device\MeterFunctions.cs`, mit simuliertem Gerät getestet, am echten Gerät noch zu prüfen.
+
+- Funktionstasten senden `FUNC "<Name>"` (ändert nur die Funktion, übrige Einstellungen bleiben). Namen: `VOLT:DC`, `VOLT:AC`, `CURR:DC`, `CURR:AC`, `RES`, `FRES`, `CONT`, `DIOD`, `FREQ`, `PER`, `CAP`, `TEMP:RTD`, `TEMP:FRTD`
+- Tasten mit zwei Funktionen schalten beim zweiten Druck weiter: Ω → 2-Draht / 4-Draht, CONT DIODE → Durchgang / Diode, FREQ PERIOD → Frequenz / Periode, TEMP → RTD 2-Draht / 4-Draht
+- Die hervorgehobene Taste folgt der Rückmeldung des Geräts (`FUNC?`), nicht dem Tastendruck
+- RANGE ▲/▼ wählt den nächsten festen Bereich (`<Funktion>:RANG <Wert>`), RANGE schaltet auf Autorange (`<Funktion>:RANG:AUTO ON`). Bereiche gibt es für DCV, ACV, DCI, ACI, Ω 2W/4W und CAP
+- Bereichstabellen (aus dem Datenblatt, am Gerät zu prüfen): Spannung 100 mV bis 1000 V, Strom 100 µA / 1 mA / 10 mA / 100 mA / 400 mA / 1 A / 3 A / 10 A, Widerstand 10 Ω bis 1 GΩ, Kapazität 1 nF bis 100 mF
+- Die App fragt Bereich und Autorange-Zustand ab (`:RANG?`, `:RANG:AUTO?`), nach jedem Befehl und bei Autorange einmal pro Sekunde. Beantwortet das Gerät die Abfrage für eine Funktion nicht, wird sie für diese Funktion nicht wiederholt
+- Display rechts oben: Bereich, z. B. `AUTO 10 V` oder `MAN 400 mA`. Funktionen ohne Bereich zeigen dort die Adresse
+- Vorsatz und Nachkommastellen des Messwertes richten sich nach dem Bereich wie am Gerät (10-V-Bereich: `5.00325 V DC`, 100-mV-Bereich: `xx.xxxx mV DC`). Ohne bekannten Bereich (Frequenz, Periode) richtet sich der Vorsatz nach der Größe des Messwertes
 
 ### Verbindungsabbruch
 

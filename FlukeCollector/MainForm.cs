@@ -26,6 +26,7 @@ public partial class MainForm : Form
     private PlotForm? _plotForm;
     private string _status = string.Empty;
     private string _shownFunction = string.Empty;
+    private Reading? _lastReading;
     private const string NoValue = "-.------";
     private readonly AppSettings _settings;
     private readonly string? _settingsLoadError;
@@ -190,9 +191,40 @@ public partial class MainForm : Form
         LightFunctionKey(string.Empty);
     }
 
-    // The lit function key follows the meter (FUNC?). Switching the function
-    // with these keys follows in the next step.
-    private void OnFunctionClicked(string function) => _display.StatusText = function.Replace('\n', '/');
+    /// <summary>
+    /// Function key: switches the meter to that function. The lit key is not
+    /// set here, it follows what the meter reports afterwards.
+    /// </summary>
+    private void OnFunctionClicked(string key)
+    {
+        if (_session.State != MeterState.Connected)
+        {
+            _display.StatusText = key.Replace('\n', '/');
+            return;
+        }
+
+        string? function = MeterFunctions.ForKey(key, _lastReading?.Function ?? string.Empty);
+        if (function is not null)
+        {
+            _session.Enqueue(MeterFunctions.FunctionCommand(function));
+        }
+    }
+
+    /// <summary>RANGE up / down: next fixed range. This ends autoranging.</summary>
+    private void StepRange(bool up)
+    {
+        if (_session.State != MeterState.Connected || _lastReading is not { } reading)
+        {
+            return;
+        }
+
+        double? next = MeterFunctions.NextRange(reading.Function, reading.Range, up);
+        string? command = next is { } range ? MeterFunctions.RangeCommand(reading.Function, range) : null;
+        if (command is not null)
+        {
+            _session.Enqueue(command);
+        }
+    }
 
     private void OnSoftkeyClicked(int index) => _display.StatusText = $"F{index + 1}";
 
@@ -235,11 +267,24 @@ public partial class MainForm : Form
         }
     }
 
-    private void OnRangeUpClicked(object? sender, EventArgs e) => _display.StatusText = "RANGE UP";
+    private void OnRangeUpClicked(object? sender, EventArgs e) => StepRange(up: true);
 
-    private void OnRangeAutoClicked(object? sender, EventArgs e) => _display.StatusText = "RANGE";
+    /// <summary>RANGE: back to autoranging.</summary>
+    private void OnRangeAutoClicked(object? sender, EventArgs e)
+    {
+        if (_session.State != MeterState.Connected || _lastReading is not { } reading)
+        {
+            return;
+        }
 
-    private void OnRangeDownClicked(object? sender, EventArgs e) => _display.StatusText = "RANGE DOWN";
+        string? command = MeterFunctions.AutoRangeCommand(reading.Function);
+        if (command is not null)
+        {
+            _session.Enqueue(command);
+        }
+    }
+
+    private void OnRangeDownClicked(object? sender, EventArgs e) => StepRange(up: false);
 
     private void OnTrigClicked(object? sender, EventArgs e) => _display.StatusText = "TRIG";
 
@@ -368,6 +413,11 @@ public partial class MainForm : Form
 
     private void OnMeterStateChanged(MeterState state)
     {
+        if (state != MeterState.Connected)
+        {
+            _lastReading = null;
+        }
+
         switch (state)
         {
             case MeterState.Connecting:
@@ -398,6 +448,7 @@ public partial class MainForm : Form
         _display.IsError = true;
         _display.ValueText = message;
         _display.UnitText = string.Empty;
+        _display.RangeText = TargetText;
         SetStatus(UiText.StatusRetrying);
         LightFunctionKey(string.Empty);
     }
@@ -414,6 +465,11 @@ public partial class MainForm : Form
         _display.ValueText = value;
         _display.UnitText = unit;
         SetStatus(UiText.StatusRemote);
+
+        // Top right: the range. Functions without one show the address.
+        _lastReading = reading;
+        string rangeLabel = ReadingFormatter.RangeLabel(reading);
+        _display.RangeText = rangeLabel.Length > 0 ? rangeLabel : TargetText;
         LightFunctionKey(reading.Function);
     }
 

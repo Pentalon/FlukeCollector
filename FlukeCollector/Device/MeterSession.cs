@@ -24,6 +24,12 @@ internal sealed class MeterSession
     /// <summary>Upper limit of about 4 readings per second.</summary>
     private const int MinPeriodMs = 250;
 
+    private const int RangePollMs = 1000;
+    private static readonly TimeSpan RangeTimeout = TimeSpan.FromMilliseconds(1500);
+
+    // Functions whose range query the meter did not answer.
+    private readonly HashSet<string> _noRangeQuery = new();
+
     private readonly ConcurrentQueue<string> _commands = new();
     // Soft stop: finish the running measurement, then leave. Hard stop: abort socket I/O.
     private CancellationTokenSource? _softStop;
@@ -156,6 +162,7 @@ internal sealed class MeterSession
     {
         // Commands queued for an earlier connection are obsolete.
         _commands.Clear();
+        _noRangeQuery.Clear();
 
         // Over LAN the meter does not switch to remote by itself.
         // Without this, READ? fails with +550 "Command not allowed in local".
@@ -172,26 +179,38 @@ internal sealed class MeterSession
     private async Task PollAsync(ScpiClient client, string function, CancellationToken soft, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
+        double range = double.NaN;
+        bool autoRange = true;
+        long rangeCheckedAt = 0;
+        bool refresh = true; // function and range have to be read from the meter
+
         while (!soft.IsCancellationRequested)
         {
             long started = clock.ElapsedMilliseconds;
 
-            bool sent = false;
             while (_commands.TryDequeue(out string? command))
             {
                 await client.WriteAsync(command, ct).ConfigureAwait(false);
-                sent = true;
+                refresh = true; // a command may have changed function or range
             }
 
-            if (sent)
+            if (refresh)
             {
-                // A command may have changed the function.
                 function = await QueryFunctionAsync(client, ct).ConfigureAwait(false);
+            }
+
+            // With autoranging the meter changes the range by itself, so it is
+            // asked again once per second.
+            if (refresh || (autoRange && started - rangeCheckedAt >= RangePollMs))
+            {
+                (range, autoRange) = await QueryRangeAsync(client, function, ct).ConfigureAwait(false);
+                rangeCheckedAt = started;
+                refresh = false;
             }
 
             string answer = await client.QueryAsync("READ?", ReadTimeout, ct).ConfigureAwait(false);
             double value = double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture);
-            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function));
+            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function, range, autoRange));
 
             int rest = MinPeriodMs - (int)(clock.ElapsedMilliseconds - started);
             if (rest > 0)
@@ -205,6 +224,34 @@ internal sealed class MeterSession
                     return;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Range and autorange state of the active function. If the meter does not
+    /// answer the query for a function, it is not asked again for it, and the
+    /// display falls back to choosing the unit prefix by magnitude.
+    /// </summary>
+    private async Task<(double Range, bool Auto)> QueryRangeAsync(ScpiClient client, string function, CancellationToken ct)
+    {
+        string? prefix = MeterFunctions.RangePrefix(function);
+        if (prefix is null || _noRangeQuery.Contains(function))
+        {
+            return (double.NaN, true);
+        }
+
+        try
+        {
+            string rangeText = await client.QueryAsync($"{prefix}:RANG?", RangeTimeout, ct).ConfigureAwait(false);
+            string autoText = await client.QueryAsync($"{prefix}:RANG:AUTO?", RangeTimeout, ct).ConfigureAwait(false);
+            double range = double.Parse(rangeText, NumberStyles.Float, CultureInfo.InvariantCulture);
+            return (range, autoText.Trim() is "1" or "ON");
+        }
+        catch (Exception ex) when (ex is TimeoutException or FormatException)
+        {
+            _noRangeQuery.Add(function);
+            await client.WriteAsync("*CLS", ct).ConfigureAwait(false);
+            return (double.NaN, true);
         }
     }
 

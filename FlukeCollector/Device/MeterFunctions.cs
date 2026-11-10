@@ -1,0 +1,112 @@
+using System.Globalization;
+
+namespace FlukeCollector.Device;
+
+/// <summary>
+/// What the program knows about the measurement functions of the 8846A:
+/// which key selects which function, and which ranges a function has.
+/// Function names are the short forms the meter reports with FUNC?.
+/// </summary>
+internal static class MeterFunctions
+{
+    // Ranges in base units (V, A, Ohm, F), from the data sheet of the 8846A.
+    // A value the meter does not have is harmless: it takes the next range
+    // that covers the value.
+    private static readonly double[] Volts = { 0.1, 1, 10, 100, 1000 };
+    private static readonly double[] Amps = { 1e-4, 1e-3, 1e-2, 0.1, 0.4, 1, 3, 10 };
+    private static readonly double[] Ohms = { 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9 };
+    private static readonly double[] Farads = { 1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 0.1 };
+
+    /// <summary>
+    /// SCPI path for the range commands of a function, e.g. VOLT:DC for
+    /// VOLT:DC:RANG. Null for functions without a selectable range.
+    /// </summary>
+    public static string? RangePrefix(string function) => function switch
+    {
+        "VOLT" or "VOLT:DC" => "VOLT:DC",
+        "VOLT:AC" => "VOLT:AC",
+        "CURR" or "CURR:DC" => "CURR:DC",
+        "CURR:AC" => "CURR:AC",
+        "RES" => "RES",
+        "FRES" => "FRES",
+        "CAP" => "CAP",
+        _ => null,
+    };
+
+    private static double[] Ranges(string function) => function switch
+    {
+        "VOLT" or "VOLT:DC" or "VOLT:AC" => Volts,
+        "CURR" or "CURR:DC" or "CURR:AC" => Amps,
+        "RES" or "FRES" => Ohms,
+        "CAP" => Farads,
+        _ => Array.Empty<double>(),
+    };
+
+    /// <summary>Next range above or below the current one. Null at the end of the list or when unknown.</summary>
+    public static double? NextRange(string function, double current, bool up)
+    {
+        if (double.IsNaN(current))
+        {
+            return null;
+        }
+
+        double[] ranges = Ranges(function);
+        if (up)
+        {
+            foreach (double range in ranges)
+            {
+                if (range > current * 1.001)
+                {
+                    return range;
+                }
+            }
+        }
+        else
+        {
+            for (int i = ranges.Length - 1; i >= 0; i--)
+            {
+                if (ranges[i] < current * 0.999)
+                {
+                    return ranges[i];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Command that selects a fixed range.</summary>
+    public static string? RangeCommand(string function, double range)
+    {
+        string? prefix = RangePrefix(function);
+        return prefix is null ? null : $"{prefix}:RANG {range.ToString("G6", CultureInfo.InvariantCulture)}";
+    }
+
+    /// <summary>Command that switches autoranging on.</summary>
+    public static string? AutoRangeCommand(string function)
+    {
+        string? prefix = RangePrefix(function);
+        return prefix is null ? null : $"{prefix}:RANG:AUTO ON";
+    }
+
+    /// <summary>
+    /// Function a front panel key selects. Keys with two functions switch to
+    /// the second one when the first is already active.
+    /// </summary>
+    public static string? ForKey(string key, string current) => key switch
+    {
+        "DCV" => "VOLT:DC",
+        "ACV" => "VOLT:AC",
+        "DCI" => "CURR:DC",
+        "ACI" => "CURR:AC",
+        "Ω" => current == "RES" ? "FRES" : "RES",
+        "CONT\nDIODE" => current == "CONT" ? "DIOD" : "CONT",
+        "FREQ\nPERIOD" => current == "FREQ" ? "PER" : "FREQ",
+        "CAP" => "CAP",
+        "TEMP" => current is "TEMP" or "TEMP:RTD" ? "TEMP:FRTD" : "TEMP:RTD",
+        _ => null,
+    };
+
+    /// <summary>Command that selects a function. Other settings of the meter stay as they are.</summary>
+    public static string FunctionCommand(string function) => $"FUNC \"{function}\"";
+}

@@ -4,7 +4,9 @@ namespace FlukeCollector.Device;
 /// <param name="Timestamp">Local time when the answer arrived.</param>
 /// <param name="Value">Value in the base unit (V, A, Ohm, Hz, s, F, degrees C).</param>
 /// <param name="Function">Measurement function as reported by FUNC?, e.g. VOLT or VOLT:AC.</param>
-internal readonly record struct Reading(DateTime Timestamp, double Value, string Function)
+/// <param name="Range">Range in the base unit, NaN when the function has none or it is unknown.</param>
+/// <param name="AutoRange">True when the meter selects the range itself.</param>
+internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true)
 {
     /// <summary>The meter reports 9.9E+37 for an overload.</summary>
     public bool IsOverload => Math.Abs(Value) >= 9.0e37;

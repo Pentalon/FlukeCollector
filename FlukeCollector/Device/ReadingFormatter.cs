@@ -23,8 +23,17 @@ internal static class ReadingFormatter
             return (FormatNumber(reading.Value), unit);
         }
 
-        // Prefix by magnitude. Interim solution: the meter itself goes by the
-        // selected range. That follows with the range handling.
+        // Like the meter: prefix and number of decimals follow the range.
+        if (!double.IsNaN(reading.Range) && reading.Range > 0)
+        {
+            (double rangeFactor, string rangePrefix) = RangeScale(reading.Range, BaseUnit(reading.Function));
+            double scaledRange = reading.Range * rangeFactor;
+            int decimals = Math.Clamp(6 - (int)Math.Floor(Math.Log10(scaledRange) + 1e-9), 0, 6);
+            string text = (reading.Value * rangeFactor).ToString("F" + decimals, CultureInfo.InvariantCulture);
+            return (text, rangePrefix + unit);
+        }
+
+        // No range known (frequency, period): prefix by magnitude.
         (double factor, string prefix) = PrefixFor(reading.Value);
 
         return (FormatNumber(reading.Value * factor), prefix + unit);
@@ -53,6 +62,30 @@ internal static class ReadingFormatter
             >= 1e-9 => (1e9, "n"),
             _ => (1e12, "p"),
         };
+    }
+
+    /// <summary>
+    /// Prefix for a range. Voltages are never shown in kV: the 1000 V range
+    /// reads 1000.000 V on the meter.
+    /// </summary>
+    private static (double Factor, string Prefix) RangeScale(double range, string baseUnit)
+    {
+        (double factor, string prefix) = PrefixFor(range);
+        return baseUnit == "V" && factor < 1 ? (1d, string.Empty) : (factor, prefix);
+    }
+
+    /// <summary>Range for the display, e.g. "AUTO 100 mV" or "MAN 10 V". Empty when unknown.</summary>
+    public static string RangeLabel(Reading reading)
+    {
+        if (double.IsNaN(reading.Range) || reading.Range <= 0)
+        {
+            return string.Empty;
+        }
+
+        string baseUnit = BaseUnit(reading.Function);
+        (double factor, string prefix) = RangeScale(reading.Range, baseUnit);
+        string number = (reading.Range * factor).ToString("0.###", CultureInfo.InvariantCulture);
+        return $"{(reading.AutoRange ? "AUTO" : "MAN")} {number} {prefix}{baseUnit}";
     }
 
     /// <summary>True for base units that take a prefix (V, A, Ohm, Hz, s, F). Not for degrees C.</summary>
