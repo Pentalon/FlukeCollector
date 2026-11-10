@@ -31,7 +31,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 
 - Schema: Semantic Versioning von Hand, `Hauptversion.Funktion.Korrektur`
 - Die Nummer steht an genau einer Stelle: Zeile `<Version>` in `FlukeCollector.csproj`
-- Zu jedem Versionsstand ein Git-Tag `vX.Y.Z`
+- Die Versionsnummer steht in der Commit-Nachricht (z. B. `v0.6.0 Plot window`). Git-Tags werden nicht verwendet
 - `0.x` während der Entwicklung, `1.0.0`, sobald Stufe 1 + 2 vollständig laufen
 - Anzeige im Fenstertitel und im Konfigurationsfenster (`AppInfo.cs` liest die Nummer aus dem Build)
 
@@ -42,6 +42,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.3.0 | Konfigurationsfenster, Zahnrad, Power-Taste |
 | 0.4.0 | Verbindung, Live-Messwert, automatisches Neuverbinden, geordnete Freigabe |
 | 0.5.0 | Logging in CSV über MEMORY |
+| 0.6.0 | Plot-Fenster über ANALYZE |
 
 ## 3. Funktionsumfang Version 1
 
@@ -120,6 +121,19 @@ Umsetzung: `Settings\AppSettings.cs` (Felder `Host`, `Port`, `DataFolder`) und `
 - Zoom und Verschieben mit der Maus, Auto-Scroll für Live-Daten
 - Cursor mit Wert- und Zeitanzeige
 - Export als PNG
+
+Umsetzung (`PlotForm.cs`, ScottPlot.WinForms 5.1.59 als NuGet-Paket):
+
+- Eigenständiges Fenster ohne Besitzer, ANALYZE öffnet es oder holt es nach vorne
+- Datenquelle sind die Zeilen der aktuellen CSV, die der Logger zusätzlich im Speicher hält. Das Fenster holt alle 0,5 s die neuen Zeilen ab. Ein neuer Logging-Start leert den Plot
+- Zeitachse mit Datum/Uhrzeit, Y-Achse beschriftet mit Funktion und Grundeinheit, z. B. `DCV [V]`
+- Zeilen ohne Messwert unterbrechen die Linie
+- `Follow new data`: passt die Ansicht laufend an alle Daten an. Schieben oder Zoomen von Hand schaltet es aus, `Fit all` wieder ein
+- Cursor: Fadenkreuz rastet auf den zeitlich nächsten Messpunkt ein, darunter stehen Zeit, Wert, Funktion und Vermerk
+- `Save PNG...` speichert die aktuelle Ansicht, Vorgabe ist der Datenordner mit dem Namen der CSV
+- Mausbedienung von ScottPlot: Ziehen links = Schieben, Mausrad = Zoom, Ziehen rechts = Zoom
+
+Der Plot-Code ist gegen den Quelltext von ScottPlot geprüft, aber nicht kompiliert worden.
 
 Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert des sichtbaren Ausschnitts, Grenzwertlinien, gespeicherte CSV laden.
 

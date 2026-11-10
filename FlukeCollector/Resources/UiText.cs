@@ -61,6 +61,14 @@ internal static class UiText
     public static string ErrorLogStart => Get(nameof(ErrorLogStart));
     public static string ErrorLogWrite => Get(nameof(ErrorLogWrite));
 
+    public static string PlotTitle => Get(nameof(PlotTitle));
+    public static string PlotFollow => Get(nameof(PlotFollow));
+    public static string PlotFit => Get(nameof(PlotFit));
+    public static string PlotSavePng => Get(nameof(PlotSavePng));
+    public static string PlotNoData => Get(nameof(PlotNoData));
+    public static string PlotReadoutHint => Get(nameof(PlotReadoutHint));
+    public static string ErrorSavePng => Get(nameof(ErrorSavePng));
+
     public static string ErrorHost => Get(nameof(ErrorHost));
     public static string ErrorFolder => Get(nameof(ErrorFolder));
     public static string ErrorSaveSettings => Get(nameof(ErrorSaveSettings));

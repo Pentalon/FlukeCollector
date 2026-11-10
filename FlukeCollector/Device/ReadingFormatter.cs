@@ -80,6 +80,19 @@ internal static class ReadingFormatter
         _ => function,
     };
 
+    /// <summary>Unit in which the meter reports the values of a function (no prefix).</summary>
+    public static string BaseUnit(string function) => function switch
+    {
+        "VOLT" or "VOLT:DC" or "VOLT:AC" or "DIOD" => "V",
+        "CURR" or "CURR:DC" or "CURR:AC" => "A",
+        "RES" or "FRES" or "CONT" => "\u03A9",
+        "FREQ" => "Hz",
+        "PER" => "s",
+        "CAP" => "F",
+        "TEMP" or "TEMP:RTD" or "TEMP:FRTD" => "\u00B0C",
+        _ => string.Empty,
+    };
+
     private static string FormatNumber(double value)
     {
         double abs = Math.Abs(value);

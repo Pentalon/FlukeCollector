@@ -4,7 +4,8 @@ Windows tool for the Fluke 8846A bench multimeter: reads measurements over LAN (
 
 ## Status
 
-Project skeleton. No functionality yet.
+Working: connection with automatic reconnect, live reading in the front-panel window, logging to CSV (MEMORY), plot window (ANALYZE).
+Open: switching functions and ranges from the keys, MEAS SETUP, softkeys.
 
 ## Requirements
 
@@ -19,4 +20,4 @@ Open `FlukeCollector.slnx` in Visual Studio and press F5.
 ## Tech
 
 - C#, WinForms, .NET 10
-- ScottPlot (planned, for the plot window)
+- ScottPlot.WinForms (NuGet) for the plot window

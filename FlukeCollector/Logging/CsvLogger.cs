@@ -5,6 +5,12 @@ using FlukeCollector.Device;
 
 namespace FlukeCollector.Logging;
 
+/// <summary>One row of the CSV file, kept in memory for the plot.</summary>
+/// <param name="Value">Null for rows without a reading (connection lost, overload).</param>
+/// <param name="Function">Name as written to the file, e.g. DCV.</param>
+/// <param name="Unit">Base unit of the value, e.g. V.</param>
+internal readonly record struct LogRow(DateTime Timestamp, double? Value, string Function, string Unit, string Remark);
+
 /// <summary>
 /// Writes one row per interval to a CSV file. The display keeps running at
 /// full speed; the logger only picks the current reading at each tick.
@@ -28,6 +34,8 @@ internal sealed class CsvLogger
     private Task? _loop;
     private string? _error;
     private volatile bool _running;
+    private readonly List<LogRow> _rows = new();
+    private int _sessionId;
 
     public CsvLogger(MeterSession session)
     {
@@ -43,6 +51,18 @@ internal sealed class CsvLogger
 
     /// <summary>File of the running or of the last logging.</summary>
     public string? FilePath { get; private set; }
+
+    /// <summary>Changes with every start. Tells the plot that a new file began.</summary>
+    public int SessionId => Volatile.Read(ref _sessionId);
+
+    /// <summary>Rows of the current file from the given index on (copy).</summary>
+    public IReadOnlyList<LogRow> GetRowsFrom(int index)
+    {
+        lock (_rows)
+        {
+            return index >= _rows.Count ? Array.Empty<LogRow>() : _rows.GetRange(index, _rows.Count - index);
+        }
+    }
 
     /// <summary>Rows written to the current file, without the header.</summary>
     public int RowCount { get; private set; }
@@ -73,6 +93,12 @@ internal sealed class CsvLogger
         writer.WriteLine(Header);
         writer.Flush();
 
+        lock (_rows)
+        {
+            _rows.Clear();
+        }
+
+        Interlocked.Increment(ref _sessionId);
         FilePath = path;
         RowCount = 0;
         Interval = interval;
@@ -127,13 +153,14 @@ internal sealed class CsvLogger
         long tick = 0;
         DateTime lastLogged = DateTime.MinValue;
         string function = string.Empty;
+        string unit = string.Empty;
         bool interrupted = false;
 
         try
         {
             while (true)
             {
-                WriteRow(writer, ref lastLogged, ref function, ref interrupted);
+                WriteRow(writer, ref lastLogged, ref function, ref unit, ref interrupted);
 
                 // Drift-free schedule: tick n is due at n * interval after the start.
                 tick++;
@@ -172,7 +199,7 @@ internal sealed class CsvLogger
         }
     }
 
-    private void WriteRow(StreamWriter writer, ref DateTime lastLogged, ref string function, ref bool interrupted)
+    private void WriteRow(StreamWriter writer, ref DateTime lastLogged, ref string function, ref string unit, ref bool interrupted)
     {
         MeterState state = _session.State;
         Reading? latest;
@@ -181,27 +208,28 @@ internal sealed class CsvLogger
             latest = _latest;
         }
 
-        string row;
+        LogRow row;
         if (state != MeterState.Connected)
         {
             string remark = state == MeterState.Disconnected ? RemarkNotConnected : RemarkConnectionLost;
-            row = FormatRow(DateTime.Now, null, function, remark);
+            row = new LogRow(DateTime.Now, null, function, unit, remark);
             interrupted = true;
         }
         else if (latest is { } reading && reading.Timestamp > lastLogged)
         {
             function = ReadingFormatter.FunctionName(reading.Function);
+            unit = ReadingFormatter.BaseUnit(reading.Function);
             lastLogged = reading.Timestamp;
             string remark = interrupted ? RemarkReconnected : string.Empty;
             interrupted = false;
             if (reading.IsOverload)
             {
                 remark = remark.Length == 0 ? RemarkOverload : remark + ", " + RemarkOverload;
-                row = FormatRow(reading.Timestamp, null, function, remark);
+                row = new LogRow(reading.Timestamp, null, function, unit, remark);
             }
             else
             {
-                row = FormatRow(reading.Timestamp, reading.Value, function, remark);
+                row = new LogRow(reading.Timestamp, reading.Value, function, unit, remark);
             }
         }
         else
@@ -211,8 +239,13 @@ internal sealed class CsvLogger
             return;
         }
 
-        writer.WriteLine(row);
+        writer.WriteLine(FormatRow(row.Timestamp, row.Value, row.Function, row.Remark));
         writer.Flush(); // nothing is lost when the program is aborted
+        lock (_rows)
+        {
+            _rows.Add(row);
+        }
+
         RowCount++;
         Changed?.Invoke();
     }

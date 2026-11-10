@@ -23,6 +23,7 @@ public partial class MainForm : Form
     private readonly MeterSession _session = new();
     private readonly CsvLogger _logger;
     private PanelButton _memoryKey = null!;
+    private PlotForm? _plotForm;
     private string _status = string.Empty;
     private string _shownFunction = string.Empty;
     private const string NoValue = "-.------";
@@ -279,7 +280,24 @@ public partial class MainForm : Form
 
     private void OnZeroClicked(object? sender, EventArgs e) => _display.StatusText = "ZERO";
 
-    private void OnAnalyzeClicked(object? sender, EventArgs e) => _display.StatusText = "ANALYZE";
+    /// <summary>ANALYZE: opens the plot window, or brings it to the front.</summary>
+    private void OnAnalyzeClicked(object? sender, EventArgs e)
+    {
+        if (_plotForm is null || _plotForm.IsDisposed)
+        {
+            // No owner: the plot is an independent window (second monitor, full screen).
+            _plotForm = new PlotForm(_logger, _settings);
+            _plotForm.Show();
+            return;
+        }
+
+        if (_plotForm.WindowState == FormWindowState.Minimized)
+        {
+            _plotForm.WindowState = FormWindowState.Normal;
+        }
+
+        _plotForm.Activate();
+    }
 
     // Reserved for the settings of the meter itself.
     private void OnInstrSetupClicked(object? sender, EventArgs e) => _display.StatusText = "INSTR SETUP";

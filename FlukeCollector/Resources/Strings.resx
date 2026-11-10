@@ -141,4 +141,25 @@
   <data name="ErrorLogWrite" xml:space="preserve">
     <value>Logging stopped: the file could not be written.</value>
   </data>
+  <data name="PlotTitle" xml:space="preserve">
+    <value>Plot</value>
+  </data>
+  <data name="PlotFollow" xml:space="preserve">
+    <value>Follow new data</value>
+  </data>
+  <data name="PlotFit" xml:space="preserve">
+    <value>Fit all</value>
+  </data>
+  <data name="PlotSavePng" xml:space="preserve">
+    <value>Save PNG...</value>
+  </data>
+  <data name="PlotNoData" xml:space="preserve">
+    <value>No logged data - start logging with MEMORY</value>
+  </data>
+  <data name="PlotReadoutHint" xml:space="preserve">
+    <value>Move the mouse over the plot to read values</value>
+  </data>
+  <data name="ErrorSavePng" xml:space="preserve">
+    <value>The image could not be saved.</value>
+  </data>
 </root>
