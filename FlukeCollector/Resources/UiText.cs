@@ -66,6 +66,7 @@ internal static class UiText
     public static string PlotReadoutHint => Get(nameof(PlotReadoutHint));
     public static string ErrorSavePng => Get(nameof(ErrorSavePng));
 
+    public static string PlotShowDate => Get(nameof(PlotShowDate));
     public static string PlotOpenCsv => Get(nameof(PlotOpenCsv));
     public static string PlotLive => Get(nameof(PlotLive));
     public static string PlotAxisLabel => Get(nameof(PlotAxisLabel));

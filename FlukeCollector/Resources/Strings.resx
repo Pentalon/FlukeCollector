@@ -142,7 +142,7 @@
     <value>No logged data - press Start to begin logging</value>
   </data>
   <data name="PlotReadoutHint" xml:space="preserve">
-    <value>Move the mouse over the plot to read values</value>
+    <value>Mouse wheel: zoom (over an axis: only that axis, Shift: only Y, Ctrl: only time)   Drag: move   Move the mouse over the plot to read values</value>
   </data>
   <data name="ErrorSavePng" xml:space="preserve">
     <value>The image could not be saved.</value>
@@ -188,5 +188,8 @@
   </data>
   <data name="LogRows" xml:space="preserve">
     <value>rows</value>
+  </data>
+  <data name="PlotShowDate" xml:space="preserve">
+    <value>Date on time axis</value>
   </data>
 </root>

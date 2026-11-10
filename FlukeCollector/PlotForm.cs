@@ -8,7 +8,9 @@ namespace FlukeCollector;
 
 /// <summary>
 /// Analyze window, opened with ANALYZE: logging (interval, start, stop) and
-/// plot in one place. The logging itself belongs to the main window and keeps
+/// plot in one place. Zoom: the mouse wheel over the plot zooms both axes,
+/// over an axis only that axis; Shift + wheel zooms only Y, Ctrl + wheel only
+/// the time axis (ScottPlot defaults). The logging itself belongs to the main window and keeps
 /// running when this window is closed. Live mode shows the rows of the current
 /// CSV file and follows the running logging. A saved CSV file can be loaded
 /// for analysis instead; Live returns to the running logging. Mouse: drag = pan, wheel = zoom,
@@ -68,6 +70,9 @@ internal sealed class PlotForm : Form
     // Seconds per unit, in the order of the entries in the unit list.
     private static readonly double[] UnitSeconds = { 1, 60, 3600 };
     private readonly Button _live;
+    private readonly Button _open;
+    private readonly CheckBox _showDate;
+    private readonly ScottPlot.TickGenerators.DateTimeAutomatic? _timeTicks;
 
     // Null in live mode, otherwise the loaded file.
     private string? _loadedFile;
@@ -105,7 +110,8 @@ internal sealed class PlotForm : Form
         _follow = new CheckBox { Text = UiText.PlotFollow, Checked = true, AutoSize = true, Margin = new Padding(6, 8, 12, 4) };
         var fit = new Button { Text = UiText.PlotFit, AutoSize = true, MinimumSize = new Size(86, 0) };
         var save = new Button { Text = UiText.PlotSavePng, AutoSize = true, MinimumSize = new Size(86, 0) };
-        var open = new Button { Text = UiText.PlotOpenCsv, AutoSize = true, MinimumSize = new Size(86, 0) };
+        _open = new Button { Text = UiText.PlotOpenCsv, AutoSize = true, MinimumSize = new Size(86, 0) };
+        _showDate = new CheckBox { Text = UiText.PlotShowDate, Checked = settings.PlotShowDate, AutoSize = true, Margin = new Padding(0, 8, 12, 4) };
         _live = new Button { Text = UiText.PlotLive, AutoSize = true, MinimumSize = new Size(86, 0), Enabled = false };
         // Y axis: absolute = from 0, relative = only the range of the data.
         // Two radio buttons in the same panel switch each other off.
@@ -116,7 +122,8 @@ internal sealed class PlotForm : Form
         _toolTip.SetToolTip(_relative, UiText.TipPlotRelative);
         fit.Click += (_, _) => FitAll();
         save.Click += (_, _) => SavePng();
-        open.Click += (_, _) => OpenCsv();
+        _open.Click += (_, _) => OpenCsv();
+        _showDate.CheckedChanged += (_, _) => OnShowDateChanged();
         _live.Click += (_, _) => ShowLive();
         _absolute.CheckedChanged += (_, _) => OnAxisModeChanged();
         _follow.CheckedChanged += (_, _) =>
@@ -139,7 +146,8 @@ internal sealed class PlotForm : Form
         toolbar.Controls.Add(axisLabel);
         toolbar.Controls.Add(_absolute);
         toolbar.Controls.Add(_relative);
-        toolbar.Controls.Add(open);
+        toolbar.Controls.Add(_showDate);
+        toolbar.Controls.Add(_open);
         toolbar.Controls.Add(_live);
         toolbar.Controls.Add(save);
 
@@ -181,7 +189,8 @@ internal sealed class PlotForm : Form
         Controls.Add(_readout);
 
         // Plot
-        _plot.Plot.Axes.DateTimeTicksBottom();
+        _timeTicks = _plot.Plot.Axes.DateTimeTicksBottom().TickGenerator as ScottPlot.TickGenerators.DateTimeAutomatic;
+        ApplyTimeAxisFormat();
         _crosshair = _plot.Plot.Add.Crosshair(0, 0);
         _crosshair.IsVisible = false;
         _crosshair.LineColor = CursorColor;
@@ -232,6 +241,7 @@ internal sealed class PlotForm : Form
         _logButton.Text = running ? UiText.ButtonStop : UiText.ButtonStart;
         _interval.Enabled = !running;
         _unit.Enabled = !running;
+        _open.Enabled = !running; // no loading of other files while logging runs
 
         string state = running ? UiText.LogStateRunning : UiText.LogStateStopped;
         if (_logger.FilePath is not null)
@@ -429,6 +439,33 @@ internal sealed class PlotForm : Form
 
     private const double AbsoluteDataMargin = 0.10;
     private const double AbsoluteZeroMargin = 0.05;
+
+    /// <summary>Time axis: time only, or date and time as ScottPlot labels it by default.</summary>
+    private void ApplyTimeAxisFormat()
+    {
+        if (_timeTicks is not null)
+        {
+            Func<DateTime, string>? formatter = FormatTimeOnly;
+            _timeTicks.LabelFormatter = _showDate.Checked ? null : formatter;
+        }
+    }
+
+    /// <summary>Time of day. Fractions of a second appear when the visible span is short.</summary>
+    private string FormatTimeOnly(DateTime time)
+    {
+        ScottPlot.AxisLimits limits = _plot.Plot.Axes.GetLimits();
+        double visibleSeconds = (limits.Right - limits.Left) * 86400;
+        string format = visibleSeconds < 10 ? "HH:mm:ss.ff" : "HH:mm:ss";
+        return time.ToString(format, CultureInfo.InvariantCulture);
+    }
+
+    private void OnShowDateChanged()
+    {
+        ApplyTimeAxisFormat();
+        _plot.Refresh();
+        _settings.PlotShowDate = _showDate.Checked;
+        SaveSettingsQuietly();
+    }
 
     private void OnAxisModeChanged()
     {
