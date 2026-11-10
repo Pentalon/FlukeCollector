@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using FlukeCollector.Device;
 using FlukeCollector.Logging;
 using FlukeCollector.Resources;
 using FlukeCollector.Settings;
@@ -89,6 +90,14 @@ internal sealed class PlotForm : Form
     private double _minY = double.PositiveInfinity;
     private double _maxY = double.NegativeInfinity;
 
+    // Function and base unit of the plotted values, and the Y label currently shown.
+    private string _axisFunction = string.Empty;
+    private string _axisUnit = string.Empty;
+    private string _yLabel = string.Empty;
+
+    // Tooltip currently shown for an axis.
+    private string _axisTip = string.Empty;
+
     private int _session = -1;
     private int _rowCount;
     private bool _gap = true;
@@ -122,6 +131,9 @@ internal sealed class PlotForm : Form
         _toolTip.SetToolTip(_relative, UiText.TipPlotRelative);
         fit.Click += (_, _) => FitAll();
         save.Click += (_, _) => SavePng();
+        var help = new Button { Text = "?", AutoSize = true, MinimumSize = new Size(32, 0) };
+        help.Click += (_, _) => MessageBox.Show(this, UiText.PlotHelp, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        _toolTip.SetToolTip(help, UiText.TipPlotHelp);
         _open.Click += (_, _) => OpenCsv();
         _showDate.CheckedChanged += (_, _) => OnShowDateChanged();
         _live.Click += (_, _) => ShowLive();
@@ -150,6 +162,7 @@ internal sealed class PlotForm : Form
         toolbar.Controls.Add(_open);
         toolbar.Controls.Add(_live);
         toolbar.Controls.Add(save);
+        toolbar.Controls.Add(help);
 
         // Logging bar: interval, start/stop, state
         _unit.Items.AddRange(new object[] { UiText.UnitSeconds, UiText.UnitMinutes, UiText.UnitHours });
@@ -191,6 +204,10 @@ internal sealed class PlotForm : Form
         // Plot
         _timeTicks = _plot.Plot.Axes.DateTimeTicksBottom().TickGenerator as ScottPlot.TickGenerators.DateTimeAutomatic;
         ApplyTimeAxisFormat();
+
+        // Y axis without exponents: the labels are scaled to the unit prefix
+        // shown in the axis title, e.g. 3.5 with the title DCV [\u00B5V].
+        _plot.Plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = FormatYTick };
         _crosshair = _plot.Plot.Add.Crosshair(0, 0);
         _crosshair.IsVisible = false;
         _crosshair.LineColor = CursorColor;
@@ -206,6 +223,12 @@ internal sealed class PlotForm : Form
         {
             UpdateLoggingBar();
             UpdateFromLogger();
+
+            // Zooming by hand can change the prefix of the Y axis.
+            if (UpdateYAxisLabel())
+            {
+                _plot.Refresh();
+            }
         };
         _timer.Start();
         UpdateLoggingBar();
@@ -348,7 +371,6 @@ internal sealed class PlotForm : Form
     /// <summary>Appends rows to the plot and redraws.</summary>
     private void AddRows(IReadOnlyList<LogRow> rows)
     {
-        string label = string.Empty;
         foreach (LogRow row in rows)
         {
             if (row.Value is not { } value)
@@ -372,7 +394,8 @@ internal sealed class PlotForm : Form
             segment.Dirty = true;
             _pointTimes.Add(time);
             _pointRows.Add(row);
-            label = row.Unit.Length > 0 ? $"{row.Function} [{row.Unit}]" : row.Function;
+            _axisFunction = row.Function;
+            _axisUnit = row.Unit;
         }
 
         // Only the runs that received points are rebuilt.
@@ -394,17 +417,48 @@ internal sealed class PlotForm : Form
             segment.Dirty = false;
         }
 
-        if (label.Length > 0)
-        {
-            _plot.Plot.YLabel(label);
-        }
-
         if (_follow.Checked)
         {
             AutoScale();
         }
 
+        UpdateYAxisLabel();
         _plot.Refresh();
+    }
+
+    /// <summary>Factor and prefix for the Y axis, from the range that is visible right now.</summary>
+    private (double Factor, string Prefix) CurrentYScale()
+    {
+        if (!ReadingFormatter.TakesPrefix(_axisUnit))
+        {
+            return (1d, string.Empty);
+        }
+
+        ScottPlot.AxisLimits limits = _plot.Plot.Axes.GetLimits();
+        return ReadingFormatter.PrefixFor(Math.Max(Math.Abs(limits.Bottom), Math.Abs(limits.Top)));
+    }
+
+    /// <summary>Tick label of the Y axis: plain number in the unit of the axis title, no exponent.</summary>
+    private string FormatYTick(double value)
+    {
+        double scaled = value * CurrentYScale().Factor;
+        return scaled.ToString("0.#########", CultureInfo.CurrentCulture);
+    }
+
+    /// <summary>Sets the Y axis title, e.g. DCV [mV]. Returns true when it changed.</summary>
+    private bool UpdateYAxisLabel()
+    {
+        string label = _axisUnit.Length > 0
+            ? $"{_axisFunction} [{CurrentYScale().Prefix}{_axisUnit}]"
+            : _axisFunction;
+        if (label == _yLabel)
+        {
+            return false;
+        }
+
+        _yLabel = label;
+        _plot.Plot.YLabel(label);
+        return true;
     }
 
     /// <summary>
@@ -546,6 +600,10 @@ internal sealed class PlotForm : Form
         _segments.Clear();
         _pointTimes.Clear();
         _pointRows.Clear();
+        _axisFunction = string.Empty;
+        _axisUnit = string.Empty;
+        _yLabel = string.Empty;
+        _plot.Plot.YLabel(string.Empty);
         _minY = double.PositiveInfinity;
         _maxY = double.NegativeInfinity;
         _rowCount = 0;
@@ -566,6 +624,7 @@ internal sealed class PlotForm : Form
     /// <summary>Cursor: snaps to the logged point nearest in time to the mouse.</summary>
     private void OnPlotMouseMove(object? sender, MouseEventArgs e)
     {
+        UpdateAxisTip(e);
         if (_pointTimes.Count == 0)
         {
             return;
@@ -592,14 +651,54 @@ internal sealed class PlotForm : Form
         _crosshair.IsVisible = true;
 
         string time = row.Timestamp.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
-        string number = value.ToString("G9", CultureInfo.InvariantCulture);
+        string number = ReadingFormatter.FormatScaled(value, row.Unit, CultureInfo.CurrentCulture);
         string remark = row.Remark.Length > 0 ? $"   ({row.Remark})" : string.Empty;
-        _readout.Text = $"{time}     {number} {row.Unit}     {row.Function}{remark}";
+        _readout.Text = $"{time}     {number}     {row.Function}{remark}";
         _plot.Refresh();
+    }
+
+    /// <summary>
+    /// Shows a tooltip while the mouse is over an axis, where the wheel zooms
+    /// only that axis. Shown by hand: the plot consists of nested controls, so
+    /// an ordinary tooltip of the outer control would never appear.
+    /// </summary>
+    private void UpdateAxisTip(MouseEventArgs e)
+    {
+        ScottPlot.PixelRect data = _plot.Plot.LastRender.DataRect;
+        string tip = string.Empty;
+        if (e.X < data.Left)
+        {
+            tip = UiText.TipZoomY;
+        }
+        else if (e.Y > data.Bottom)
+        {
+            tip = UiText.TipZoomTime;
+        }
+
+        if (tip == _axisTip)
+        {
+            return;
+        }
+
+        _axisTip = tip;
+        if (tip.Length > 0)
+        {
+            _toolTip.Show(tip, _plot, e.X + 16, e.Y + 16, 5000);
+        }
+        else
+        {
+            _toolTip.Hide(_plot);
+        }
     }
 
     private void HideCursor()
     {
+        if (_axisTip.Length > 0)
+        {
+            _axisTip = string.Empty;
+            _toolTip.Hide(_plot);
+        }
+
         if (_crosshair.IsVisible)
         {
             _crosshair.IsVisible = false;

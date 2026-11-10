@@ -25,20 +25,55 @@ internal static class ReadingFormatter
 
         // Prefix by magnitude. Interim solution: the meter itself goes by the
         // selected range. That follows with the range handling.
-        (double factor, string prefix) = Math.Abs(reading.Value) switch
+        (double factor, string prefix) = PrefixFor(reading.Value);
+
+        return (FormatNumber(reading.Value * factor), prefix + unit);
+    }
+
+    /// <summary>
+    /// Engineering prefix for a magnitude: factor to multiply with, and the
+    /// prefix for the unit. 0.0000032 gives (1e6, "\u00B5"), i.e. 3.2 micro.
+    /// </summary>
+    public static (double Factor, string Prefix) PrefixFor(double magnitude)
+    {
+        double abs = Math.Abs(magnitude);
+        if (abs == 0 || double.IsNaN(abs) || double.IsInfinity(abs))
         {
-            0 => (1d, string.Empty),
+            return (1d, string.Empty);
+        }
+
+        return abs switch
+        {
             >= 1e9 => (1e-9, "G"),
             >= 1e6 => (1e-6, "M"),
             >= 1e3 => (1e-3, "k"),
             >= 1 => (1d, string.Empty),
             >= 1e-3 => (1e3, "m"),
-            >= 1e-6 => (1e6, "µ"),
+            >= 1e-6 => (1e6, "\u00B5"),
             >= 1e-9 => (1e9, "n"),
             _ => (1e12, "p"),
         };
+    }
 
-        return (FormatNumber(reading.Value * factor), prefix + unit);
+    /// <summary>True for base units that take a prefix (V, A, Ohm, Hz, s, F). Not for degrees C.</summary>
+    public static bool TakesPrefix(string baseUnit) =>
+        baseUnit is "V" or "A" or "\u03A9" or "Hz" or "s" or "F";
+
+    /// <summary>
+    /// Value with unit and prefix instead of an exponent, e.g. "3.02 \u00B5V".
+    /// Up to 7 significant digits, trailing zeros are left out.
+    /// </summary>
+    public static string FormatScaled(double value, string baseUnit, IFormatProvider provider)
+    {
+        (double factor, string prefix) = TakesPrefix(baseUnit) ? PrefixFor(value) : (1d, string.Empty);
+        double scaled = value * factor;
+        double abs = Math.Abs(scaled);
+        int integerDigits = abs < 1 ? 1 : (int)Math.Floor(Math.Log10(abs)) + 1;
+        int decimals = Math.Clamp(Digits - integerDigits, 0, Digits - 1);
+        string pattern = decimals == 0 ? "0" : "0." + new string('#', decimals);
+        string number = scaled.ToString(pattern, provider);
+        string unit = prefix + baseUnit;
+        return unit.Length > 0 ? $"{number} {unit}" : number;
     }
 
     /// <summary>Unit of a function as reported by FUNC?, and whether a prefix (m, k ...) makes sense.</summary>

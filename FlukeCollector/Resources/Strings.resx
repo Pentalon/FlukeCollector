@@ -142,7 +142,7 @@
     <value>No logged data - press Start to begin logging</value>
   </data>
   <data name="PlotReadoutHint" xml:space="preserve">
-    <value>Mouse wheel: zoom (over an axis: only that axis, Shift: only Y, Ctrl: only time)   Drag: move   Move the mouse over the plot to read values</value>
+    <value>Move the mouse over the plot to read values. Mouse functions: button ?</value>
   </data>
   <data name="ErrorSavePng" xml:space="preserve">
     <value>The image could not be saved.</value>
@@ -191,5 +191,27 @@
   </data>
   <data name="PlotShowDate" xml:space="preserve">
     <value>Date on time axis</value>
+  </data>
+  <data name="PlotHelp" xml:space="preserve">
+    <value>Mouse wheel: zoom both axes
+Mouse wheel over the Y axis, or Shift + wheel: zoom Y only
+Mouse wheel over the time axis, or Ctrl + wheel: zoom time only
+Drag with the left button: move
+Drag with the right button: zoom
+Drag with the middle button: zoom into a rectangle
+Click with the middle button: show everything
+Click with the right button: menu of the plot (copy, save, ...)
+
+Fit all: show everything and follow new data again
+Absolute: Y axis from 0   Relative: only the range of the data</value>
+  </data>
+  <data name="TipPlotHelp" xml:space="preserve">
+    <value>Mouse functions</value>
+  </data>
+  <data name="TipZoomY" xml:space="preserve">
+    <value>Mouse wheel here: zoom Y only</value>
+  </data>
+  <data name="TipZoomTime" xml:space="preserve">
+    <value>Mouse wheel here: zoom time only</value>
   </data>
 </root>
