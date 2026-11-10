@@ -505,10 +505,11 @@ public partial class MainForm : Form
         SetStatus(reading.Zero ? $"{UiText.StatusRemote}   ZERO" : UiText.StatusRemote);
         _zeroKey.Lit = reading.Zero;
 
-        // Top right: the range. Functions without one show the address.
+        // Top right: function and range, e.g. "DCV   AUTO 10 V" or "DIODE".
         _lastReading = reading;
         string rangeLabel = ReadingFormatter.RangeLabel(reading);
-        _display.RangeText = rangeLabel.Length > 0 ? rangeLabel : TargetText;
+        string functionName = ReadingFormatter.DisplayName(reading.Function);
+        _display.RangeText = rangeLabel.Length > 0 ? $"{functionName}   {rangeLabel}" : functionName;
         LightFunctionKey(reading.Function);
     }
 

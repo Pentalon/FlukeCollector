@@ -50,6 +50,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.8.2 | Plot: Einheiten-Vorsatz statt Exponent, Tooltips an den Achsen, Hilfe-Knopf |
 | 0.9.0 | Funktionstasten und RANGE schalten das Gerät, Anzeige folgt dem Bereich |
 | 0.10.0 | ZERO, Diagnose-Protokoll (SCPI-Trace), Neusynchronisieren nach unbeantworteter Abfrage |
+| 0.10.1 | Display zeigt die aktive Funktion, `OPEN` in Durchgang/Diode |
 
 ## 3. Funktionsumfang Version 1
 
@@ -195,7 +196,8 @@ Umsetzung in `Device\MeterFunctions.cs`, mit simuliertem Gerät getestet, am ech
 - RANGE ▲/▼ wählt den nächsten festen Bereich (`<Funktion>:RANG <Wert>`), RANGE schaltet auf Autorange (`<Funktion>:RANG:AUTO ON`). Bereiche gibt es für DCV, ACV, DCI, ACI, Ω 2W/4W und CAP
 - Bereichstabellen (aus dem Datenblatt, am Gerät zu prüfen): Spannung 100 mV bis 1000 V, Strom 100 µA / 1 mA / 10 mA / 100 mA / 400 mA / 1 A / 3 A / 10 A, Widerstand 10 Ω bis 1 GΩ, Kapazität 1 nF bis 100 mF
 - Die App fragt Bereich und Autorange-Zustand ab (`:RANG?`, `:RANG:AUTO?`), nach jedem Befehl und bei Autorange einmal pro Sekunde. Beantwortet das Gerät die Abfrage für eine Funktion nicht, wird sie für diese Funktion nicht wiederholt
-- Display rechts oben: Bereich, z. B. `AUTO 10 V` oder `MAN 400 mA`. Funktionen ohne Bereich zeigen dort die Adresse
+- Display rechts oben: Funktion und Bereich, z. B. `DCV   AUTO 10 V`, `Ω 4W   MAN 10 kΩ`, `DIODE`, `CONT`, `PERIOD`. Damit sind auch die Funktionen unterscheidbar, die sich eine Taste teilen. Das Gerät zeigt für Diode und Durchgang Symbole, die App Text
+- In Durchgang und Diode zeigt die App bei offenem Kreis `OPEN` statt `OVERLOAD`. Die Einheit im Diodentest ist `V`
 - Vorsatz und Nachkommastellen des Messwertes richten sich nach dem Bereich wie am Gerät (10-V-Bereich: `5.00325 V DC`, 100-mV-Bereich: `xx.xxxx mV DC`). Ohne bekannten Bereich (Frequenz, Periode) richtet sich der Vorsatz nach der Größe des Messwertes
 
 ### ZERO (ab 0.10.0)
@@ -321,7 +323,6 @@ Ablage:
 
 ## 13. Offene Punkte
 
-- CONT/DIODE: Das Gerät schaltet um, die Anzeige der App bleibt aber beim vorigen Modus (gemeldet 2026-11-10). Per PuTTY antwortet das Gerät korrekt, Ursache offen. Klärung über das Diagnose-Protokoll
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden

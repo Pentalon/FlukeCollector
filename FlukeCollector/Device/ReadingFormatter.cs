@@ -7,6 +7,9 @@ internal static class ReadingFormatter
 {
     public const string Overload = "OVERLOAD";
 
+    /// <summary>Shown in continuity and diode test when nothing conducts.</summary>
+    public const string Open = "OPEN";
+
     /// <summary>Number of significant digits, like the 6 1/2 digit display.</summary>
     private const int Digits = 7;
 
@@ -15,7 +18,8 @@ internal static class ReadingFormatter
         (string unit, bool scalable) = UnitFor(reading.Function);
         if (reading.IsOverload)
         {
-            return (Overload, unit);
+            // In continuity and diode test an overload simply means an open circuit.
+            return (reading.Function is "CONT" or "DIOD" ? Open : Overload, unit);
         }
 
         if (!scalable)
@@ -120,7 +124,7 @@ internal static class ReadingFormatter
         "FREQ" => ("Hz", true),
         "PER" => ("s", true),
         "CAP" => ("F", true),
-        "DIOD" => ("V DC", true),
+        "DIOD" => ("V", true),
         "TEMP" or "TEMP:RTD" or "TEMP:FRTD" => ("°C", false),
         _ => (string.Empty, false),
     };
@@ -145,6 +149,29 @@ internal static class ReadingFormatter
         "CONT" => "CONT",
         "DIOD" => "DIODE",
         "VOLT:RAT" or "VOLT:DC:RAT" => "DCVRATIO",
+        _ => function,
+    };
+
+    /// <summary>
+    /// Name of a function for the display, e.g. DIODE or \u03A9 4W. Tells apart
+    /// the functions that share one key (2-wire / 4-wire, continuity / diode,
+    /// frequency / period).
+    /// </summary>
+    public static string DisplayName(string function) => function switch
+    {
+        "VOLT" or "VOLT:DC" => "DCV",
+        "VOLT:AC" => "ACV",
+        "CURR" or "CURR:DC" => "DCI",
+        "CURR:AC" => "ACI",
+        "RES" => "\u03A9 2W",
+        "FRES" => "\u03A9 4W",
+        "CONT" => "CONT",
+        "DIOD" => "DIODE",
+        "FREQ" => "FREQ",
+        "PER" => "PERIOD",
+        "CAP" => "CAP",
+        "TEMP" or "TEMP:RTD" => "TEMP 2W",
+        "TEMP:FRTD" => "TEMP 4W",
         _ => function,
     };
 
