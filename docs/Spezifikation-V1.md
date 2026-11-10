@@ -46,6 +46,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.7.0 | Plot: CSV laden, Y-Achse ab 0 |
 | 0.7.1 | Plot: Umschalter Absolute/Relative, Abstand zum Rahmen |
 | 0.8.0 | Logging und Plot gemeinsam im Analyze-Fenster, MEMORY wieder frei |
+| 0.8.1 | Plot: Zeitachse ohne Datum (einstellbar), `Open CSV` beim Logging gesperrt |
 
 ## 3. Funktionsumfang Version 1
 
@@ -137,6 +138,9 @@ Umsetzung (`PlotForm.cs`, ScottPlot.WinForms 5.1.59 als NuGet-Paket):
 - Cursor: Fadenkreuz rastet auf den zeitlich nächsten Messpunkt ein, darunter stehen Zeit, Wert, Funktion und Vermerk
 - `Save PNG...` speichert die aktuelle Ansicht, Vorgabe ist der Datenordner mit dem Namen der CSV
 - Mausbedienung von ScottPlot: Ziehen links = Schieben, Mausrad = Zoom, Ziehen rechts = Zoom
+- Achsen getrennt zoomen (in ScottPlot eingebaut): Mausrad über einer Achse zoomt nur diese Achse, Shift + Mausrad nur Y, Ctrl + Mausrad nur die Zeitachse. Der Hinweis steht in der Fußzeile des Fensters
+- Zeitachse zeigt nur die Uhrzeit, bei kurzem Ausschnitt mit Sekundenbruchteilen. `Date on time axis` schaltet das Datum zu (`PlotShowDate`, wird gespeichert)
+- `Open CSV...` ist während des Loggings gesperrt
 
 - `Open CSV...` lädt eine gespeicherte CSV zur Auswertung (`Logging\CsvReader.cs`). Das laufende Logging ist davon nicht betroffen, `Live` schaltet zurück. Der Titel zeigt Dateiname und Modus (`live` oder `loaded file`). Nicht lesbare Zeilen werden übersprungen und im Titel gezählt. Auch die Dateien des Python-Prototyps (drei Spalten) werden gelesen
 - Y-Achse umschaltbar zwischen `Absolute` und `Relative`. Absolute: Die Achse beginnt bei 0, die Messwerte stehen im Verhältnis zu Null. Über den Daten bleiben 10 % Abstand, damit die Linie nicht auf dem Rahmen liegt, an der Null-Seite 5 %. Relative: Die Achse zeigt nur den Wertebereich der Daten, kleinste Änderungen werden sichtbar. Die Wahl wird gespeichert (`PlotYFromZero`). Nicht zu verwechseln mit der Relativmessung des Geräts (Taste ZERO), die einen Bezugswert vom Messwert abzieht
