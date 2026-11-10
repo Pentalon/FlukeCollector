@@ -120,7 +120,7 @@ Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert d
 - Das Programm verbindet automatisch beim Start mit der eingestellten Adresse
 - Im Konfigurationsfenster gibt es zusätzlich `Connect` bzw. `Disconnect`. Damit lässt sich das Gerät freigeben, ohne das Programm zu beenden. Beide speichern die Eingaben wie OK
 - Ändert sich die Adresse bei bestehender Verbindung, verbindet das Programm neu
-- Beim Beenden (X oder Power-Taste) wird `SYST:LOC` gesendet und der Socket geschlossen
+- Beim Beenden (X oder Power-Taste) und bei `Disconnect` wird das Gerät geordnet freigegeben: laufende Messung abwarten (höchstens 4 s), `SYST:LOC` senden, mit `*IDN?` auf die Bestätigung warten, erst dann den Socket schließen. Grund: Am Gerät blieben die Tasten gesperrt, als der Socket direkt nach `SYST:LOC` geschlossen wurde (Test 2026-11-10)
 
 Umsetzung im Ordner `Device`: `ScpiClient` (TCP, Zeilenprotokoll, Timeouts), `MeterSession` (Hintergrundschleife, Zustände, Befehlswarteschlange, Neuverbinden), `ReadingFormatter` (Anzeigeformat). Mit einem simulierten Gerät getestet: Start ohne Gerät, Verbindungsaufbau, Abbruch, Wiederverbindung, `SYST:LOC` beim Beenden.
 
@@ -230,4 +230,5 @@ Ablage:
 ## 13. Offene Punkte
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
-- Ob das 8846A nach einem Verbindungsabbruch den alten Socket sofort freigibt oder die neue Verbindung zunächst ablehnt (beim Prototyp war nach PuTTY ein Schließen der alten Verbindung nötig). Am Gerät testen
+- Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
+- Am Gerät prüfen: Sind die Tasten nach Beenden bzw. `Disconnect` mit der geordneten Freigabe wieder bedienbar

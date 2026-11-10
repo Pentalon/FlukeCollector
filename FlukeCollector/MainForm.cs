@@ -283,7 +283,8 @@ public partial class MainForm : Form
 
         try
         {
-            _session.StopAsync().Wait(TimeSpan.FromSeconds(2));
+            // Waits for a running measurement and for the meter to confirm local mode.
+            _session.StopAsync().Wait(TimeSpan.FromSeconds(7));
         }
         catch (AggregateException)
         {

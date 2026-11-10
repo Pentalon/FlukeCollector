@@ -16,13 +16,18 @@ internal sealed class MeterSession
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan ExitTimeout = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>How long a stop waits for a running measurement before it aborts it.</summary>
+    private static readonly TimeSpan GracefulStopTimeout = TimeSpan.FromSeconds(4);
 
     /// <summary>Upper limit of about 4 readings per second.</summary>
     private const int MinPeriodMs = 250;
 
     private readonly ConcurrentQueue<string> _commands = new();
-    private CancellationTokenSource? _stop;
+    // Soft stop: finish the running measurement, then leave. Hard stop: abort socket I/O.
+    private CancellationTokenSource? _softStop;
+    private CancellationTokenSource? _hardStop;
     private Task? _loop;
 
     /// <summary>Pause between two connection attempts.</summary>
@@ -48,9 +53,11 @@ internal sealed class MeterSession
             return;
         }
 
-        _stop = new CancellationTokenSource();
-        CancellationToken ct = _stop.Token;
-        _loop = Task.Run(() => RunAsync(host, port, ct));
+        _softStop = new CancellationTokenSource();
+        _hardStop = new CancellationTokenSource();
+        CancellationToken soft = _softStop.Token;
+        CancellationToken hard = _hardStop.Token;
+        _loop = Task.Run(() => RunAsync(host, port, soft, hard));
     }
 
     /// <summary>Stops the loop, returns the meter to local operation and closes the socket.</summary>
@@ -62,23 +69,32 @@ internal sealed class MeterSession
             return;
         }
 
-        _stop?.Cancel();
+        _softStop?.Cancel();
+        Task finished = await Task.WhenAny(loop, Task.Delay(GracefulStopTimeout)).ConfigureAwait(false);
+        if (finished != loop)
+        {
+            // A very slow measurement is still running. Abort it.
+            _hardStop?.Cancel();
+        }
+
         await loop.ConfigureAwait(false);
-        _stop?.Dispose();
-        _stop = null;
+        _softStop?.Dispose();
+        _hardStop?.Dispose();
+        _softStop = null;
+        _hardStop = null;
         _loop = null;
     }
 
     /// <summary>Queues a command without answer. It is sent between two readings.</summary>
     public void Enqueue(string command) => _commands.Enqueue(command);
 
-    private async Task RunAsync(string host, int port, CancellationToken ct)
+    private async Task RunAsync(string host, int port, CancellationToken soft, CancellationToken hard)
     {
         bool everConnected = false;
         bool firstAttempt = true;
         try
         {
-            while (!ct.IsCancellationRequested)
+            while (!soft.IsCancellationRequested)
             {
                 ScpiClient? client = null;
                 try
@@ -89,13 +105,13 @@ internal sealed class MeterSession
                         firstAttempt = false;
                     }
 
-                    client = await ScpiClient.ConnectAsync(host, port, ConnectTimeout, ct).ConfigureAwait(false);
-                    string function = await InitializeAsync(client, ct).ConfigureAwait(false);
+                    client = await ScpiClient.ConnectAsync(host, port, ConnectTimeout, soft).ConfigureAwait(false);
+                    string function = await InitializeAsync(client, hard).ConfigureAwait(false);
                     everConnected = true;
                     SetState(MeterState.Connected, InstrumentId);
-                    await PollAsync(client, function, ct).ConfigureAwait(false);
+                    await PollAsync(client, function, soft, hard).ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                catch (OperationCanceledException) when (soft.IsCancellationRequested)
                 {
                     // Stop requested.
                 }
@@ -108,10 +124,10 @@ internal sealed class MeterSession
                 {
                     if (client is not null)
                     {
-                        if (ct.IsCancellationRequested)
+                        if (soft.IsCancellationRequested)
                         {
                             // Give the front panel keys back.
-                            await client.TryWriteAsync("SYST:LOC", ExitTimeout).ConfigureAwait(false);
+                            await client.ReleaseAsync(ReleaseTimeout).ConfigureAwait(false);
                         }
 
                         client.Dispose();
@@ -120,7 +136,7 @@ internal sealed class MeterSession
 
                 try
                 {
-                    await Task.Delay(ReconnectDelay, ct).ConfigureAwait(false);
+                    await Task.Delay(ReconnectDelay, soft).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -152,12 +168,12 @@ internal sealed class MeterSession
         return await QueryFunctionAsync(client, ct).ConfigureAwait(false);
     }
 
-    private async Task PollAsync(ScpiClient client, string function, CancellationToken ct)
+    /// <summary>Reads continuously. Returns when a stop is requested, between two measurements.</summary>
+    private async Task PollAsync(ScpiClient client, string function, CancellationToken soft, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
-        while (true)
+        while (!soft.IsCancellationRequested)
         {
-            ct.ThrowIfCancellationRequested();
             long started = clock.ElapsedMilliseconds;
 
             bool sent = false;
@@ -180,7 +196,14 @@ internal sealed class MeterSession
             int rest = MinPeriodMs - (int)(clock.ElapsedMilliseconds - started);
             if (rest > 0)
             {
-                await Task.Delay(rest, ct).ConfigureAwait(false);
+                try
+                {
+                    await Task.Delay(rest, soft).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
             }
         }
     }
