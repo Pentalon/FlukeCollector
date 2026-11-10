@@ -30,6 +30,11 @@ internal sealed class MeterSession
     // Functions whose range query the meter did not answer.
     private readonly HashSet<string> _noRangeQuery = new();
 
+    // Functions in which the meter did not answer the query for the zero state.
+    private readonly HashSet<string> _noZeroQuery = new();
+
+    private ScpiTrace? _trace;
+
     private readonly ConcurrentQueue<string> _commands = new();
     // Soft stop: finish the running measurement, then leave. Hard stop: abort socket I/O.
     private CancellationTokenSource? _softStop;
@@ -38,6 +43,12 @@ internal sealed class MeterSession
 
     /// <summary>Pause between two connection attempts.</summary>
     public TimeSpan ReconnectDelay { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// File for the diagnostic trace of all commands and answers, or null for
+    /// none. Takes effect at the next <see cref="Start"/>.
+    /// </summary>
+    public string? TracePath { get; set; }
 
     /// <summary>State changed. The text is the *IDN? answer (Connected) or the error message.</summary>
     public event Action<MeterState, string?>? StateChanged;
@@ -59,6 +70,7 @@ internal sealed class MeterSession
             return;
         }
 
+        _trace = TracePath is null ? null : ScpiTrace.Create(TracePath);
         _softStop = new CancellationTokenSource();
         _hardStop = new CancellationTokenSource();
         CancellationToken soft = _softStop.Token;
@@ -111,7 +123,7 @@ internal sealed class MeterSession
                         firstAttempt = false;
                     }
 
-                    client = await ScpiClient.ConnectAsync(host, port, ConnectTimeout, soft).ConfigureAwait(false);
+                    client = await ScpiClient.ConnectAsync(host, port, ConnectTimeout, soft, _trace).ConfigureAwait(false);
                     string function = await InitializeAsync(client, hard).ConfigureAwait(false);
                     everConnected = true;
                     SetState(MeterState.Connected, InstrumentId);
@@ -154,6 +166,8 @@ internal sealed class MeterSession
         {
             InstrumentId = null;
             SetState(MeterState.Disconnected, null);
+            _trace?.Dispose();
+            _trace = null;
         }
     }
 
@@ -163,6 +177,7 @@ internal sealed class MeterSession
         // Commands queued for an earlier connection are obsolete.
         _commands.Clear();
         _noRangeQuery.Clear();
+        _noZeroQuery.Clear();
 
         // Over LAN the meter does not switch to remote by itself.
         // Without this, READ? fails with +550 "Command not allowed in local".
@@ -181,6 +196,7 @@ internal sealed class MeterSession
         var clock = Stopwatch.StartNew();
         double range = double.NaN;
         bool autoRange = true;
+        bool zero = false;
         long rangeCheckedAt = 0;
         bool refresh = true; // function and range have to be read from the meter
 
@@ -197,6 +213,7 @@ internal sealed class MeterSession
             if (refresh)
             {
                 function = await QueryFunctionAsync(client, ct).ConfigureAwait(false);
+                zero = await QueryZeroAsync(client, function, ct).ConfigureAwait(false);
             }
 
             // With autoranging the meter changes the range by itself, so it is
@@ -210,7 +227,7 @@ internal sealed class MeterSession
 
             string answer = await client.QueryAsync("READ?", ReadTimeout, ct).ConfigureAwait(false);
             double value = double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture);
-            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function, range, autoRange));
+            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function, range, autoRange, zero));
 
             int rest = MinPeriodMs - (int)(clock.ElapsedMilliseconds - started);
             if (rest > 0)
@@ -250,8 +267,39 @@ internal sealed class MeterSession
         catch (Exception ex) when (ex is TimeoutException or FormatException)
         {
             _noRangeQuery.Add(function);
-            await client.WriteAsync("*CLS", ct).ConfigureAwait(false);
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
             return (double.NaN, true);
+        }
+    }
+
+    /// <summary>
+    /// True when the zero (null) function of the meter is on. Asked after every
+    /// command, because changing the function may switch it off.
+    /// </summary>
+    private async Task<bool> QueryZeroAsync(ScpiClient client, string function, CancellationToken ct)
+    {
+        if (_noZeroQuery.Contains(function))
+        {
+            return false;
+        }
+
+        try
+        {
+            string state = await client.QueryAsync("CALC:STAT?", RangeTimeout, ct).ConfigureAwait(false);
+            if (state.Trim() is not ("1" or "ON"))
+            {
+                return false;
+            }
+
+            // The math register may also hold dB, min/max or a limit test.
+            string math = await client.QueryAsync("CALC:FUNC?", RangeTimeout, ct).ConfigureAwait(false);
+            return math.Trim('"', ' ').StartsWith("NULL", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (TimeoutException)
+        {
+            _noZeroQuery.Add(function);
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return false;
         }
     }
 
@@ -265,6 +313,7 @@ internal sealed class MeterSession
     private void SetState(MeterState state, string? text)
     {
         State = state;
+        _trace?.Event($"state {state}{(text is null ? string.Empty : ": " + text)}");
         StateChanged?.Invoke(state, text);
     }
 }

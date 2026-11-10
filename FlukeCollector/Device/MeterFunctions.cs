@@ -107,6 +107,11 @@ internal static class MeterFunctions
         _ => null,
     };
 
+    /// <summary>Commands that switch the zero (null) function on: the next reading becomes the reference.</summary>
+    public static readonly string[] ZeroOnCommands = { "CALC:FUNC NULL", "CALC:STAT ON" };
+
+    public const string ZeroOffCommand = "CALC:STAT OFF";
+
     /// <summary>Command that selects a function. Other settings of the meter stay as they are.</summary>
     public static string FunctionCommand(string function) => $"FUNC \"{function}\"";
 }

@@ -34,6 +34,9 @@ internal sealed class AppSettings
     /// <summary>Plot: true = time axis labelled with date and time, false = time only.</summary>
     public bool PlotShowDate { get; set; }
 
+    /// <summary>Writes all commands and answers of the meter to scpi-trace.log in the data folder.</summary>
+    public bool DiagnosticLog { get; set; }
+
     public const double DefaultLogIntervalSeconds = 5;
 
     public const double MinLogIntervalSeconds = 0.25;

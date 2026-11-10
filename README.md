@@ -6,7 +6,8 @@ Windows tool for the Fluke 8846A bench multimeter: reads measurements over LAN (
 
 Working: connection with automatic reconnect, live reading in the front-panel window, logging to CSV and plot with CSV loading in the Analyze window (ANALYZE).
 Function keys and RANGE switch the meter.
-Open: MEAS SETUP, softkeys, ZERO, TRIG, MEMORY.
+ZERO works. Diagnostic SCPI trace can be switched on in the setup window.
+Open: MEAS SETUP, softkeys, TRIG, MEMORY.
 
 ## Requirements
 

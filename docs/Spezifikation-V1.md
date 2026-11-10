@@ -49,6 +49,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.8.1 | Plot: Zeitachse ohne Datum (einstellbar), `Open CSV` beim Logging gesperrt |
 | 0.8.2 | Plot: Einheiten-Vorsatz statt Exponent, Tooltips an den Achsen, Hilfe-Knopf |
 | 0.9.0 | Funktionstasten und RANGE schalten das Gerät, Anzeige folgt dem Bereich |
+| 0.10.0 | ZERO, Diagnose-Protokoll (SCPI-Trace), Neusynchronisieren nach unbeantworteter Abfrage |
 
 ## 3. Funktionsumfang Version 1
 
@@ -82,7 +83,8 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | Softkeys F1–F5 | Fünf Buttons unter dem Display, Beschriftung je nach Messfunktion |
 | DCV, ACV, DCI, ACI, Ω, Durchgang/Diode, FREQ/PERIOD, Kapazität, TEMP | Tastenblock im Originalraster, aktive Funktion hervorgehoben |
 | RANGE ▲/▼ | Nächster fester Bereich. Die Taste RANGE dazwischen schaltet auf Autorange |
-| ZERO, TRIG | Direkt als Buttons |
+| ZERO | Schaltet die Nullfunktion des Geräts ein/aus. Eingeschaltet ist die Taste hervorgehoben und im Display steht `ZERO` |
+| TRIG | Noch ohne Funktion |
 | ANALYZE | Öffnet das Analyze-Fenster mit Logging (Intervall, Start/Stopp) und Plot. Die Taste ist während des Loggings hervorgehoben |
 | MEMORY | Reserviert für die Speicherfunktionen des Geräts (interner Speicher, USB), noch ohne Funktion |
 | INSTR SETUP | Reserviert für die Einstellungen des Geräts (Beeper, Display, Reset usw.), noch ohne Funktion |
@@ -196,6 +198,19 @@ Umsetzung in `Device\MeterFunctions.cs`, mit simuliertem Gerät getestet, am ech
 - Display rechts oben: Bereich, z. B. `AUTO 10 V` oder `MAN 400 mA`. Funktionen ohne Bereich zeigen dort die Adresse
 - Vorsatz und Nachkommastellen des Messwertes richten sich nach dem Bereich wie am Gerät (10-V-Bereich: `5.00325 V DC`, 100-mV-Bereich: `xx.xxxx mV DC`). Ohne bekannten Bereich (Frequenz, Periode) richtet sich der Vorsatz nach der Größe des Messwertes
 
+### ZERO (ab 0.10.0)
+
+- ZERO ein: `CALC:FUNC NULL`, dann `CALC:STAT ON`. Das Gerät nimmt den nächsten Messwert als Bezug und liefert danach relative Werte. ZERO aus: `CALC:STAT OFF`
+- Den Zustand fragt die App nach jedem Befehl ab (`CALC:STAT?`, `CALC:FUNC?`), weil ein Funktionswechsel die Nullfunktion ausschalten kann
+- Bei eingeschaltetem ZERO stehen relative Werte in Anzeige, CSV und Plot. Die CSV vermerkt das nicht
+
+### Diagnose-Protokoll (ab 0.10.0)
+
+- Im Konfigurationsfenster einschaltbar (`DiagnosticLog`). Die App schreibt dann alle Befehle (`>`), Antworten (`<`) und Ereignisse (`#`) mit Zeitstempel in `scpi-trace.log` im CSV-Ordner. Die Datei beginnt bei jedem Verbinden neu
+- Zweck: Verhalten des echten Geräts nachvollziehen, weil die Befehle aus dem Handbuch stammen und hier nur gegen ein simuliertes Gerät getestet werden
+- Das Protokoll wächst um etwa 30 KB pro Minute und sollte nach der Fehlersuche wieder ausgeschaltet werden
+- Beantwortet das Gerät eine Abfrage nicht rechtzeitig, synchronisiert die App neu (`*CLS`, `*IDN?`, alle Zeilen bis zur Kennung verwerfen). Eine verspätete Antwort kann so nicht einer späteren Abfrage zugeordnet werden
+
 ### Verbindungsabbruch
 
 - Erkennung über Socket-Fehler oder Timeout in der Abfrage-Schleife
@@ -275,6 +290,11 @@ Ablage:
 - `FUNC?` liefert z. B. `"VOLT"`
 - `SYST:ERR?` liefert den Fehlerspeicher
 
+### Am Gerät getestet (PuTTY, 2026-11-10)
+- `FUNC "CONT"` und `FUNC "DIOD"` schalten um, `FUNC?` liefert `"CONT"` bzw. `"DIOD"`, `READ?` liefert in beiden einen Messwert
+- `CALC:FUNC NULL` und `CALC:STAT ON` schalten die Nullfunktion ein, `CALC:STAT?` liefert `1`, `READ?` danach `+0.00000000E+00`
+- Mehrere Abfragen in einem Zug gesendet (eingefügter Block) ergeben Fehler `-410 "488.2 interrupted query"` und Pieptöne. Die Antworten kommen trotzdem. Die App sendet eine Abfrage erst, wenn die vorige beantwortet ist
+
 ### Aus dem Programmers Manual, am Gerät noch zu prüfen
 - Befehlssatz orientiert sich am Agilent 34401A
 - Funktionen: `CONF:VOLT:DC`, `CONF:VOLT:AC`, `CONF:CURR:DC`, `CONF:CURR:AC`, `CONF:RES`, `CONF:FRES`, `CONF:FREQ`, `CONF:PER`, `CONF:CAP`, `CONF:TEMP:RTD`, `CONF:TEMP:FRTD`, `CONF:DIOD`, `CONF:CONT`
@@ -300,6 +320,8 @@ Ablage:
 5. Test mit PuTTY, Verbindungstyp **Raw**, Port 3490, Befehl `*IDN?`
 
 ## 13. Offene Punkte
+
+- CONT/DIODE: Das Gerät schaltet um, die Anzeige der App bleibt aber beim vorigen Modus (gemeldet 2026-11-10). Per PuTTY antwortet das Gerät korrekt, Ursache offen. Klärung über das Diagnose-Protokoll
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden

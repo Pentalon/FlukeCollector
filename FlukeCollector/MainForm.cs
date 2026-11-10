@@ -23,6 +23,7 @@ public partial class MainForm : Form
     private readonly MeterSession _session = new();
     private readonly CsvLogger _logger;
     private PanelButton _analyzeKey = null!;
+    private PanelButton _zeroKey = null!;
     private PlotForm? _plotForm;
     private string _status = string.Empty;
     private string _shownFunction = string.Empty;
@@ -133,7 +134,8 @@ public partial class MainForm : Form
         AddFunctionKey(block, "FREQ\nPERIOD", 2, 3);
         AddFunctionKey(block, "CAP", 3, 3);
         AddFunctionKey(block, "TEMP", 4, 3);
-        AddKey(block, CreateKey("ZERO", KeyStyle.Dark, OnZeroClicked), 5, 3, 3);
+        _zeroKey = CreateKey("ZERO", KeyStyle.Dark, OnZeroClicked);
+        AddKey(block, _zeroKey, 5, 3, 3);
         _analyzeKey = CreateKey("ANALYZE", KeyStyle.Accent, OnAnalyzeClicked);
         AddKey(block, _analyzeKey, 6, 3, 3);
         AddKey(block, CreateKey("MEAS\nSETUP", KeyStyle.Light, OnMeasSetupClicked), 7, 3, 3);
@@ -288,7 +290,30 @@ public partial class MainForm : Form
 
     private void OnTrigClicked(object? sender, EventArgs e) => _display.StatusText = "TRIG";
 
-    private void OnZeroClicked(object? sender, EventArgs e) => _display.StatusText = "ZERO";
+    /// <summary>
+    /// ZERO: switches the zero (null) function of the meter on or off. When
+    /// switched on, the meter takes the next reading as the reference and
+    /// reports all following readings relative to it.
+    /// </summary>
+    private void OnZeroClicked(object? sender, EventArgs e)
+    {
+        if (_session.State != MeterState.Connected || _lastReading is not { } reading)
+        {
+            return;
+        }
+
+        if (reading.Zero)
+        {
+            _session.Enqueue(MeterFunctions.ZeroOffCommand);
+        }
+        else
+        {
+            foreach (string command in MeterFunctions.ZeroOnCommands)
+            {
+                _session.Enqueue(command);
+            }
+        }
+    }
 
     /// <summary>ANALYZE: opens the Analyze window (logging and plot), or brings it to the front.</summary>
     private void OnAnalyzeClicked(object? sender, EventArgs e)
@@ -317,6 +342,7 @@ public partial class MainForm : Form
     {
         string oldHost = _settings.Host;
         int oldPort = _settings.Port;
+        bool oldTrace = _settings.DiagnosticLog;
         ConnectionRequest request;
 
         using (var dialog = new SettingsForm(_settings, _session.IsActive, _session.InstrumentId))
@@ -332,7 +358,10 @@ public partial class MainForm : Form
         SaveSettings();
         _display.RangeText = TargetText;
 
-        bool addressChanged = !string.Equals(oldHost, _settings.Host, StringComparison.OrdinalIgnoreCase) || oldPort != _settings.Port;
+        // A changed trace setting also needs a new connection to take effect.
+        bool addressChanged = !string.Equals(oldHost, _settings.Host, StringComparison.OrdinalIgnoreCase)
+            || oldPort != _settings.Port
+            || oldTrace != _settings.DiagnosticLog;
         bool wasActive = _session.IsActive;
         bool shouldRun = request switch
         {
@@ -352,7 +381,7 @@ public partial class MainForm : Form
 
         if (shouldRun)
         {
-            _session.Start(_settings.Host, _settings.Port);
+            StartSession();
         }
     }
 
@@ -364,6 +393,14 @@ public partial class MainForm : Form
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        StartSession();
+    }
+
+    private void StartSession()
+    {
+        _session.TracePath = _settings.DiagnosticLog
+            ? Path.Combine(_settings.DataFolder, ScpiTrace.FileName)
+            : null;
         _session.Start(_settings.Host, _settings.Port);
     }
 
@@ -416,6 +453,7 @@ public partial class MainForm : Form
         if (state != MeterState.Connected)
         {
             _lastReading = null;
+            _zeroKey.Lit = false;
         }
 
         switch (state)
@@ -464,7 +502,8 @@ public partial class MainForm : Form
         _display.IsError = false;
         _display.ValueText = value;
         _display.UnitText = unit;
-        SetStatus(UiText.StatusRemote);
+        SetStatus(reading.Zero ? $"{UiText.StatusRemote}   ZERO" : UiText.StatusRemote);
+        _zeroKey.Lit = reading.Zero;
 
         // Top right: the range. Functions without one show the address.
         _lastReading = reading;

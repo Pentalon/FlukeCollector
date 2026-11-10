@@ -14,14 +14,16 @@ internal sealed class ScpiClient : IDisposable
     private readonly NetworkStream _stream;
     private readonly byte[] _buffer = new byte[1024];
     private readonly StringBuilder _pending = new();
+    private readonly ScpiTrace? _trace;
 
-    private ScpiClient(TcpClient tcp)
+    private ScpiClient(TcpClient tcp, ScpiTrace? trace)
     {
         _tcp = tcp;
+        _trace = trace;
         _stream = tcp.GetStream();
     }
 
-    public static async Task<ScpiClient> ConnectAsync(string host, int port, TimeSpan timeout, CancellationToken ct)
+    public static async Task<ScpiClient> ConnectAsync(string host, int port, TimeSpan timeout, CancellationToken ct, ScpiTrace? trace = null)
     {
         var tcp = new TcpClient { NoDelay = true };
         try
@@ -37,7 +39,8 @@ internal sealed class ScpiClient : IDisposable
                 throw new TimeoutException($"No answer from {host}:{port}.");
             }
 
-            return new ScpiClient(tcp);
+            trace?.Event($"connected to {host}:{port}");
+            return new ScpiClient(tcp, trace);
         }
         catch
         {
@@ -49,6 +52,7 @@ internal sealed class ScpiClient : IDisposable
     /// <summary>Sends a command that has no answer.</summary>
     public async Task WriteAsync(string command, CancellationToken ct)
     {
+        _trace?.Sent(command);
         byte[] bytes = Encoding.ASCII.GetBytes(command + "\n");
         await _stream.WriteAsync(bytes, ct).ConfigureAwait(false);
     }
@@ -58,6 +62,28 @@ internal sealed class ScpiClient : IDisposable
     {
         await WriteAsync(command, ct).ConfigureAwait(false);
         return await ReadLineAsync(command, timeout, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Brings commands and answers back in step after a query was not answered
+    /// in time: clears the error state, asks *IDN? and discards every line up
+    /// to that answer. A late answer to the failed query is dropped this way
+    /// and cannot be mistaken for the answer to a later query.
+    /// </summary>
+    public async Task ResyncAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        await WriteAsync("*CLS", ct).ConfigureAwait(false);
+        await WriteAsync("*IDN?", ct).ConfigureAwait(false);
+
+        // The *IDN? answer contains commas, a reading or a state does not.
+        while (true)
+        {
+            string line = await ReadLineAsync("*IDN?", timeout, ct).ConfigureAwait(false);
+            if (line.Contains(','))
+            {
+                return;
+            }
+        }
     }
 
     /// <summary>
@@ -114,7 +140,9 @@ internal sealed class ScpiClient : IDisposable
             if (end >= 0)
             {
                 _pending.Remove(0, end + 1);
-                return text[..end].Trim();
+                string line = text[..end].Trim();
+                _trace?.Received(line);
+                return line;
             }
 
             int count;
@@ -124,11 +152,13 @@ internal sealed class ScpiClient : IDisposable
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
+                _trace?.Event($"timeout, no answer to {command}");
                 throw new TimeoutException($"No answer to {command}.");
             }
 
             if (count == 0)
             {
+                _trace?.Event("connection closed by the instrument");
                 throw new IOException("Connection closed by the instrument.");
             }
 

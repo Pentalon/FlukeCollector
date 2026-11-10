@@ -214,4 +214,10 @@ Absolute: Y axis from 0   Relative: only the range of the data</value>
   <data name="TipZoomTime" xml:space="preserve">
     <value>Mouse wheel here: zoom time only</value>
   </data>
+  <data name="LabelDiagnostics" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="CheckTrace" xml:space="preserve">
+    <value>Write all commands and answers to scpi-trace.log in the CSV folder</value>
+  </data>
 </root>

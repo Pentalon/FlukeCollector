@@ -24,6 +24,7 @@ internal sealed class SettingsForm : Form
     private readonly TextBox _host = new() { Width = 200, Anchor = AnchorStyles.Left };
     private readonly NumericUpDown _port = new() { Minimum = 1, Maximum = 65535, Width = 90, Anchor = AnchorStyles.Left };
     private readonly TextBox _folder = new() { Width = 380, Anchor = AnchorStyles.Left | AnchorStyles.Right };
+    private readonly CheckBox _trace = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 8) };
     private readonly ErrorProvider _errors = new();
 
     /// <param name="settings">Settings to edit. Changed only when the dialog is closed with OK.</param>
@@ -98,7 +99,14 @@ internal sealed class SettingsForm : Form
         grid.Controls.Add(version, 1, 4);
         grid.SetColumnSpan(version, 2);
 
-        // Row 5: buttons
+        // Row 5: diagnostics
+        _trace.Text = UiText.CheckTrace;
+        _trace.Checked = settings.DiagnosticLog;
+        grid.Controls.Add(CreateLabel(UiText.LabelDiagnostics), 0, 5);
+        grid.Controls.Add(_trace, 1, 5);
+        grid.SetColumnSpan(_trace, 2);
+
+        // Row 6: buttons
         var ok = new Button { Text = UiText.ButtonOk, AutoSize = true, MinimumSize = new Size(86, 0) };
         var cancel = new Button { Text = UiText.ButtonCancel, AutoSize = true, MinimumSize = new Size(86, 0), DialogResult = DialogResult.Cancel };
         var defaults = new Button { Text = UiText.ButtonDefaults, AutoSize = true, MinimumSize = new Size(86, 0) };
@@ -126,7 +134,7 @@ internal sealed class SettingsForm : Form
         buttons.Controls.Add(ok);
         buttons.Controls.Add(defaults);
         buttons.Controls.Add(connection);
-        grid.Controls.Add(buttons, 0, 5);
+        grid.Controls.Add(buttons, 0, 6);
         grid.SetColumnSpan(buttons, 3);
 
         Controls.Add(grid);
@@ -210,6 +218,7 @@ internal sealed class SettingsForm : Form
         _settings.Host = host;
         _settings.Port = (int)_port.Value;
         _settings.DataFolder = folder;
+        _settings.DiagnosticLog = _trace.Checked;
         Request = request;
         DialogResult = DialogResult.OK;
     }
