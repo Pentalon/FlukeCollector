@@ -1,0 +1,75 @@
+using System.Globalization;
+
+namespace FlukeCollector.Device;
+
+/// <summary>Turns a reading into the text for the display.</summary>
+internal static class ReadingFormatter
+{
+    public const string Overload = "OVERLOAD";
+
+    /// <summary>Number of significant digits, like the 6 1/2 digit display.</summary>
+    private const int Digits = 7;
+
+    public static (string Value, string Unit) Format(Reading reading)
+    {
+        (string unit, bool scalable) = UnitFor(reading.Function);
+        if (reading.IsOverload)
+        {
+            return (Overload, unit);
+        }
+
+        if (!scalable)
+        {
+            return (FormatNumber(reading.Value), unit);
+        }
+
+        // Prefix by magnitude. Interim solution: the meter itself goes by the
+        // selected range. That follows with the range handling.
+        (double factor, string prefix) = Math.Abs(reading.Value) switch
+        {
+            0 => (1d, string.Empty),
+            >= 1e9 => (1e-9, "G"),
+            >= 1e6 => (1e-6, "M"),
+            >= 1e3 => (1e-3, "k"),
+            >= 1 => (1d, string.Empty),
+            >= 1e-3 => (1e3, "m"),
+            >= 1e-6 => (1e6, "µ"),
+            >= 1e-9 => (1e9, "n"),
+            _ => (1e12, "p"),
+        };
+
+        return (FormatNumber(reading.Value * factor), prefix + unit);
+    }
+
+    /// <summary>Unit of a function as reported by FUNC?, and whether a prefix (m, k ...) makes sense.</summary>
+    public static (string Unit, bool Scalable) UnitFor(string function) => function switch
+    {
+        "VOLT" or "VOLT:DC" => ("V DC", true),
+        "VOLT:AC" => ("V AC", true),
+        "CURR" or "CURR:DC" => ("A DC", true),
+        "CURR:AC" => ("A AC", true),
+        "RES" or "FRES" or "CONT" => ("Ω", true),
+        "FREQ" => ("Hz", true),
+        "PER" => ("s", true),
+        "CAP" => ("F", true),
+        "DIOD" => ("V DC", true),
+        "TEMP" or "TEMP:RTD" or "TEMP:FRTD" => ("°C", false),
+        _ => (string.Empty, false),
+    };
+
+    private static string FormatNumber(double value)
+    {
+        double abs = Math.Abs(value);
+        int integerDigits = abs < 1 ? 1 : (int)Math.Floor(Math.Log10(abs)) + 1;
+        int decimals = Math.Clamp(Digits - integerDigits, 0, Digits - 1);
+        string text = value.ToString("F" + decimals, CultureInfo.InvariantCulture);
+
+        // Rounding can add a digit (999.99996 -> 1000.0000). Drop one decimal then.
+        if (decimals > 0 && text.Count(char.IsDigit) > Digits)
+        {
+            text = value.ToString("F" + (decimals - 1), CultureInfo.InvariantCulture);
+        }
+
+        return text;
+    }
+}

@@ -1,0 +1,48 @@
+using System.Globalization;
+using System.Resources;
+
+namespace FlukeCollector.Resources;
+
+/// <summary>
+/// All texts of the user interface. They live in Strings.resx (English).
+/// A further language is added with a file like Strings.de.resx that
+/// contains the same keys. No code change is needed for that.
+/// Key labels of the meter (DCV, RANGE ...) are not translated and stay in code.
+/// </summary>
+internal static class UiText
+{
+    private static readonly ResourceManager Manager =
+        new("FlukeCollector.Resources.Strings", typeof(UiText).Assembly);
+
+    public static string Get(string key) =>
+        Manager.GetString(key, CultureInfo.CurrentUICulture) ?? key;
+
+    public static string StatusNotConnected => Get(nameof(StatusNotConnected));
+    public static string StatusSettingsUnreadable => Get(nameof(StatusSettingsUnreadable));
+
+    public static string StatusConnecting => Get(nameof(StatusConnecting));
+    public static string StatusRemote => Get(nameof(StatusRemote));
+    public static string StatusRetrying => Get(nameof(StatusRetrying));
+    public static string DisplayNoConnection => Get(nameof(DisplayNoConnection));
+    public static string DisplayConnectionLost => Get(nameof(DisplayConnectionLost));
+    public static string ButtonConnect => Get(nameof(ButtonConnect));
+    public static string ButtonDisconnect => Get(nameof(ButtonDisconnect));
+
+    public static string TipAppSetup => Get(nameof(TipAppSetup));
+    public static string TipExit => Get(nameof(TipExit));
+
+    public static string SettingsTitle => Get(nameof(SettingsTitle));
+    public static string LabelHost => Get(nameof(LabelHost));
+    public static string LabelPort => Get(nameof(LabelPort));
+    public static string LabelDataFolder => Get(nameof(LabelDataFolder));
+    public static string LabelInstrument => Get(nameof(LabelInstrument));
+    public static string InstrumentNotConnected => Get(nameof(InstrumentNotConnected));
+    public static string ButtonBrowse => Get(nameof(ButtonBrowse));
+    public static string ButtonDefaults => Get(nameof(ButtonDefaults));
+    public static string ButtonOk => Get(nameof(ButtonOk));
+    public static string ButtonCancel => Get(nameof(ButtonCancel));
+    public static string BrowseDescription => Get(nameof(BrowseDescription));
+    public static string ErrorHost => Get(nameof(ErrorHost));
+    public static string ErrorFolder => Get(nameof(ErrorFolder));
+    public static string ErrorSaveSettings => Get(nameof(ErrorSaveSettings));
+}

@@ -1,5 +1,8 @@
 using System.Runtime.InteropServices;
 using FlukeCollector.Controls;
+using FlukeCollector.Device;
+using FlukeCollector.Resources;
+using FlukeCollector.Settings;
 
 namespace FlukeCollector;
 
@@ -15,10 +18,17 @@ public partial class MainForm : Form
     private readonly Dictionary<string, PanelButton> _functionKeys = new();
     private readonly PanelButton[] _softkeys = new PanelButton[5];
     private PanelButton _powerKey = null!;
+    private readonly ToolTip _toolTip = new();
+    private readonly MeterSession _session = new();
+    private string _shownFunction = string.Empty;
+    private const string NoValue = "-.------";
+    private readonly AppSettings _settings;
+    private readonly string? _settingsLoadError;
 
     public MainForm()
     {
         InitializeComponent();
+        _settings = AppSettings.Load(out _settingsLoadError);
         BuildFrontPanel();
 
         // AutoScaleMode is None: the panel scales itself with the window.
@@ -29,6 +39,9 @@ public partial class MainForm : Form
         MaximizeBox = false; // a maximized window cannot keep the aspect ratio
 
         ShowPlaceholder();
+
+        _session.StateChanged += (state, text) => Post(() => OnMeterStateChanged(state));
+        _session.ReadingReceived += reading => Post(() => OnReadingReceived(reading));
     }
 
     private static Size ClientSizeForWidth(int width) => new(width, (int)Math.Round(width / AspectRatio));
@@ -84,7 +97,7 @@ public partial class MainForm : Form
     /// <summary>
     /// Key block in the arrangement of the meter:
     /// column 0 = RANGE up / RANGE / RANGE down, columns 1..7 = two rows of keys,
-    /// column 8 = power key (connect / disconnect).
+    /// column 8 = gear (program settings) and power key (exit).
     /// </summary>
     private BufferedTable BuildKeyBlock()
     {
@@ -115,8 +128,14 @@ public partial class MainForm : Form
         AddKey(block, CreateKey("ANALYZE", KeyStyle.Accent, OnAnalyzeClicked), 6, 3, 3);
         AddKey(block, CreateKey("MEAS\nSETUP", KeyStyle.Light, OnMeasSetupClicked), 7, 3, 3);
 
-        // Power key = connect / disconnect
-        _powerKey = CreateKey("I/O", KeyStyle.Power, OnPowerClicked);
+        // Program settings, at the place of the USB port of the meter
+        PanelButton appSetupKey = CreateKey(string.Empty, KeyStyle.Gear, OnAppSetupClicked);
+        _toolTip.SetToolTip(appSetupKey, UiText.TipAppSetup);
+        AddKey(block, appSetupKey, 8, 0, 3);
+
+        // Power key = exit the program
+        _powerKey = CreateKey(string.Empty, KeyStyle.Power, OnPowerClicked);
+        _toolTip.SetToolTip(_powerKey, UiText.TipExit);
         AddKey(block, _powerKey, 8, 3, 3);
 
         return block;
@@ -147,25 +166,24 @@ public partial class MainForm : Form
     // key was recognized. The real functions follow step by step.
     // ---------------------------------------------------------------------
 
+    /// <summary>Address of the meter as shown top right in the display.</summary>
+    private string TargetText => $"{_settings.Host}:{_settings.Port}";
+
     private void ShowPlaceholder()
     {
-        _display.ValueText = "-.------";
+        _display.IsError = false;
+        _display.ValueText = NoValue;
         _display.UnitText = string.Empty;
-        _display.StatusText = "NOT CONNECTED";
-        _display.RangeText = string.Empty;
+        _display.StatusText = _settingsLoadError is null ? UiText.StatusNotConnected : UiText.StatusSettingsUnreadable;
+        _display.RangeText = TargetText;
         _display.SetSoftkeys();
         _terminals.Selection = TerminalSelection.Unknown;
+        LightFunctionKey(string.Empty);
     }
 
-    private void OnFunctionClicked(string function)
-    {
-        foreach (KeyValuePair<string, PanelButton> pair in _functionKeys)
-        {
-            pair.Value.Lit = pair.Key == function;
-        }
-
-        _display.RangeText = function.Replace('\n', '/');
-    }
+    // The lit function key follows the meter (FUNC?). Switching the function
+    // with these keys follows in the next step.
+    private void OnFunctionClicked(string function) => _display.StatusText = function.Replace('\n', '/');
 
     private void OnSoftkeyClicked(int index) => _display.StatusText = $"F{index + 1}";
 
@@ -185,11 +203,196 @@ public partial class MainForm : Form
 
     private void OnAnalyzeClicked(object? sender, EventArgs e) => _display.StatusText = "ANALYZE";
 
+    // Reserved for the settings of the meter itself.
     private void OnInstrSetupClicked(object? sender, EventArgs e) => _display.StatusText = "INSTR SETUP";
+
+    /// <summary>Program settings: address of the meter and data folder.</summary>
+    private async void OnAppSetupClicked(object? sender, EventArgs e)
+    {
+        string oldHost = _settings.Host;
+        int oldPort = _settings.Port;
+        ConnectionRequest request;
+
+        using (var dialog = new SettingsForm(_settings, _session.IsActive, _session.InstrumentId))
+        {
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            request = dialog.Request;
+        }
+
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"{UiText.ErrorSaveSettings}\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        _display.RangeText = TargetText;
+
+        bool addressChanged = !string.Equals(oldHost, _settings.Host, StringComparison.OrdinalIgnoreCase) || oldPort != _settings.Port;
+        bool wasActive = _session.IsActive;
+        bool shouldRun = request switch
+        {
+            ConnectionRequest.Connect => true,
+            ConnectionRequest.Disconnect => false,
+            _ => wasActive,
+        };
+
+        if (wasActive && (!shouldRun || addressChanged))
+        {
+            await _session.StopAsync();
+            if (IsDisposed)
+            {
+                return;
+            }
+        }
+
+        if (shouldRun)
+        {
+            _session.Start(_settings.Host, _settings.Port);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Connection
+    // ---------------------------------------------------------------------
+
+    /// <summary>Connects automatically when the window appears.</summary>
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        _session.Start(_settings.Host, _settings.Port);
+    }
+
+    /// <summary>
+    /// Runs for the X of the window and for the power key: stops the
+    /// connection, which also returns the meter to local operation.
+    /// </summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.Cancel)
+        {
+            return;
+        }
+
+        try
+        {
+            _session.StopAsync().Wait(TimeSpan.FromSeconds(2));
+        }
+        catch (AggregateException)
+        {
+            // Closing must not fail because of the connection.
+        }
+    }
+
+    /// <summary>Runs an action on the UI thread. The session raises its events on a background thread.</summary>
+    private void Post(Action action)
+    {
+        if (IsDisposed || !IsHandleCreated)
+        {
+            return;
+        }
+
+        try
+        {
+            BeginInvoke(action);
+        }
+        catch (InvalidOperationException)
+        {
+            // Window is closing.
+        }
+    }
+
+    private void OnMeterStateChanged(MeterState state)
+    {
+        switch (state)
+        {
+            case MeterState.Connecting:
+                ShowPlaceholder();
+                _display.StatusText = UiText.StatusConnecting;
+                break;
+
+            case MeterState.Connected:
+                _display.StatusText = UiText.StatusRemote;
+                break;
+
+            case MeterState.NoConnection:
+                ShowConnectionError(UiText.DisplayNoConnection);
+                break;
+
+            case MeterState.ConnectionLost:
+                ShowConnectionError(UiText.DisplayConnectionLost);
+                break;
+
+            default:
+                ShowPlaceholder();
+                break;
+        }
+    }
+
+    private void ShowConnectionError(string message)
+    {
+        _display.IsError = true;
+        _display.ValueText = message;
+        _display.UnitText = string.Empty;
+        _display.StatusText = UiText.StatusRetrying;
+        LightFunctionKey(string.Empty);
+    }
+
+    private void OnReadingReceived(Reading reading)
+    {
+        if (_session.State != MeterState.Connected)
+        {
+            return; // late reading after the connection ended
+        }
+
+        (string value, string unit) = ReadingFormatter.Format(reading);
+        _display.IsError = false;
+        _display.ValueText = value;
+        _display.UnitText = unit;
+        _display.StatusText = UiText.StatusRemote;
+        LightFunctionKey(reading.Function);
+    }
+
+    /// <summary>Lights the key that belongs to the function reported by the meter.</summary>
+    private void LightFunctionKey(string function)
+    {
+        if (function == _shownFunction)
+        {
+            return;
+        }
+
+        _shownFunction = function;
+        string key = function switch
+        {
+            "VOLT" or "VOLT:DC" => "DCV",
+            "VOLT:AC" => "ACV",
+            "CURR" or "CURR:DC" => "DCI",
+            "CURR:AC" => "ACI",
+            "RES" or "FRES" => "\u03A9",
+            "CONT" or "DIOD" => "CONT\nDIODE",
+            "FREQ" or "PER" => "FREQ\nPERIOD",
+            "CAP" => "CAP",
+            "TEMP" or "TEMP:RTD" or "TEMP:FRTD" => "TEMP",
+            _ => string.Empty,
+        };
+
+        foreach (KeyValuePair<string, PanelButton> pair in _functionKeys)
+        {
+            pair.Value.Lit = pair.Key == key;
+        }
+    }
 
     private void OnMeasSetupClicked(object? sender, EventArgs e) => _display.StatusText = "MEAS SETUP";
 
-    private void OnPowerClicked(object? sender, EventArgs e) => _display.StatusText = "POWER";
+    /// <summary>Power key: closes the program, like the X of the window.</summary>
+    private void OnPowerClicked(object? sender, EventArgs e) => Close();
 
     // ---------------------------------------------------------------------
     // Fixed aspect ratio while resizing

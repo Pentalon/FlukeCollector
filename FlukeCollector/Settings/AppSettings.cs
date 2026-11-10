@@ -1,0 +1,88 @@
+using System.Text.Json;
+
+namespace FlukeCollector.Settings;
+
+/// <summary>
+/// User settings, stored per Windows user in
+/// %AppData%\Flukecollector\settings.json.
+/// </summary>
+internal sealed class AppSettings
+{
+    /// <summary>Factory default IP address of the 8846A.</summary>
+    public const string DefaultHost = "169.254.1.1";
+
+    /// <summary>Factory default socket port of the 8846A.</summary>
+    public const int DefaultPort = 3490;
+
+    private const string FolderName = "Flukecollector";
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    public string Host { get; set; } = DefaultHost;
+
+    public int Port { get; set; } = DefaultPort;
+
+    /// <summary>Folder for the CSV files.</summary>
+    public string DataFolder { get; set; } = DefaultDataFolder;
+
+    /// <summary>Documents\Flukecollector of the current user.</summary>
+    public static string DefaultDataFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), FolderName);
+
+    public static string SettingsPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), FolderName, "settings.json");
+
+    public static bool IsValidHost(string? host) =>
+        !string.IsNullOrWhiteSpace(host) && Uri.CheckHostName(host.Trim()) != UriHostNameType.Unknown;
+
+    public static bool IsValidPort(int port) => port is >= 1 and <= 65535;
+
+    public static bool IsValidFolder(string? folder) =>
+        !string.IsNullOrWhiteSpace(folder)
+        && folder.IndexOfAny(Path.GetInvalidPathChars()) < 0
+        && Path.IsPathFullyQualified(folder.Trim());
+
+    /// <summary>
+    /// Loads the settings. A missing file gives the defaults. An unreadable
+    /// file also gives the defaults and reports the reason in <paramref name="error"/>.
+    /// </summary>
+    public static AppSettings Load(out string? error) => Load(SettingsPath, out error);
+
+    internal static AppSettings Load(string path, out string? error)
+    {
+        error = null;
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return new AppSettings();
+            }
+
+            AppSettings settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), JsonOptions) ?? new AppSettings();
+            settings.Normalize();
+            return settings;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            error = ex.Message;
+            return new AppSettings();
+        }
+    }
+
+    /// <summary>Saves the settings. Throws IOException / UnauthorizedAccessException on failure.</summary>
+    public void Save() => Save(SettingsPath);
+
+    internal void Save(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOptions));
+    }
+
+    /// <summary>Replaces invalid values (e.g. from a hand-edited file) by the defaults.</summary>
+    private void Normalize()
+    {
+        Host = IsValidHost(Host) ? Host.Trim() : DefaultHost;
+        Port = IsValidPort(Port) ? Port : DefaultPort;
+        DataFolder = IsValidFolder(DataFolder) ? DataFolder.Trim() : DefaultDataFolder;
+    }
+}

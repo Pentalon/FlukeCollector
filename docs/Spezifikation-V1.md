@@ -42,7 +42,8 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 - Bereich: RANGE auf/ab, Autorange
 - ZERO (Null-Offset), TRIG
 - MEAS SETUP: NPLC, Filter, Eingangsimpedanz, Trigger-Delay
-- INSTR SETUP: Verbindung, Geräte-Info
+- INSTR SETUP: Einstellungen des Geräts (Umfang noch festzulegen)
+- APP SETUP: Programmeinstellungen (Verbindung, Speicherort, Geräte-Info)
 
 ### Später
 - Stufe 3 – Auswertung: Min/Max/Mittelwert, Grenzwert-Alarm, CSV wieder laden
@@ -61,12 +62,23 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | ZERO, TRIG | Direkt als Buttons |
 | ANALYZE | Öffnet das Plot-Fenster |
 | MEMORY | Logging: Intervall, Start/Stopp |
-| INSTR SETUP | Öffnet das Konfigurationsfenster |
+| INSTR SETUP | Reserviert für die Einstellungen des Geräts (Beeper, Display, Reset usw.), noch ohne Funktion |
+| Freier Platz über der Power-Taste (am Gerät der USB-Anschluss) | Zahnrad-Symbol ohne Beschriftung (intern APP SETUP): öffnet das Konfigurationsfenster des Programms |
+| Netzschalter | Runde grüne Taste mit Power-Symbol: beendet das Programm, wie das X des Fensters |
 | MEAS SETUP | NPLC, Filter, Eingangsimpedanz, Trigger-Delay |
 | Buchsenfeld links | Nur Anzeige Front/Rear |
 | BACK | Zurück in Softkey-Menüs |
 
 Statt des Fluke-Logos ein eigener Schriftzug.
+
+### Umsetzung (Stand 2026-11-10, läuft)
+
+- Das Raster entsteht im Code (`MainForm.cs`), nicht im Designer. Der Designer zeigt ein leeres Fenster
+- Eigene Controls im Ordner `Controls`: `DisplayPanel`, `PanelButton`, `TerminalPanel`, `BufferedTable`, Farben in `PanelTheme`
+- Seitenverhältnis der Client-Fläche 2,6:1, Maximieren ist deaktiviert
+- Runde grüne Power-Taste am Platz des Netzschalters: beendet das Programm. Darüber das Zahnrad für die Programmeinstellungen. Beide ohne Text, mit Tooltip
+- Durchgang/Diode und Kapazität sind als Text beschriftet (`CONT DIODE`, `CAP`)
+- Öffentliche Eigenschaften eigener Controls brauchen `[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]`, sonst Build-Fehler `WFO1000`
 
 ### Softkeys
 
@@ -74,13 +86,15 @@ Die Belegung von F1–F5 hängt von der aktiven Messfunktion ab und wird in eine
 
 ## 5. Konfigurationsfenster
 
-Geöffnet über INSTR SETUP.
+Geöffnet über das Zahnrad-Symbol (Fenstertitel „Application Setup“). INSTR SETUP bleibt den Geräteeinstellungen vorbehalten.
 
 - Verbindung: IP-Adresse und Port, beide einstellbar. Vorgaben sind die Werkswerte des Herstellers: IP `169.254.1.1`, Port `3490`
 - Speicherort der CSV-Dateien mit Ordnerauswahl. Vorgabe: `Dokumente\Flukecollector` des angemeldeten Benutzers (`Environment.SpecialFolder.MyDocuments`). Der Ordner wird bei Bedarf angelegt
 - Geräte-Info (Antwort auf `*IDN?`)
 
 Die Einstellungen werden pro Benutzer gespeichert: `%AppData%\Flukecollector\settings.json`.
+
+Umsetzung: `Settings\AppSettings.cs` (Felder `Host`, `Port`, `DataFolder`) und `SettingsForm.cs`. Statt einer IP ist auch ein Hostname zulässig. Eine fehlende Datei ergibt die Vorgaben, ungültige Werte in der Datei werden durch die Vorgaben ersetzt, eine unlesbare Datei ergibt die Vorgaben mit Hinweis im Display. Der Datenordner wird erst beim Logging-Start angelegt.
 
 ## 6. Plot-Fenster
 
@@ -100,6 +114,30 @@ Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert d
 - **Logger** übernimmt im eingestellten Intervall den aktuellen Wert mit Zeitstempel in die CSV.
 - **Befehlswarteschlange (command queue)**: Tastenbefehle werden in die Schleife eingereiht, damit sich Abfrage und Konfiguration auf dem Socket nicht überschneiden.
 - Ist das Intervall kürzer als die Messzeit, gilt die Messzeit als Untergrenze. Die App zeigt das tatsächlich erreichte Intervall an.
+
+### Verbinden und Trennen
+
+- Das Programm verbindet automatisch beim Start mit der eingestellten Adresse
+- Im Konfigurationsfenster gibt es zusätzlich `Connect` bzw. `Disconnect`. Damit lässt sich das Gerät freigeben, ohne das Programm zu beenden. Beide speichern die Eingaben wie OK
+- Ändert sich die Adresse bei bestehender Verbindung, verbindet das Programm neu
+- Beim Beenden (X oder Power-Taste) wird `SYST:LOC` gesendet und der Socket geschlossen
+
+Umsetzung im Ordner `Device`: `ScpiClient` (TCP, Zeilenprotokoll, Timeouts), `MeterSession` (Hintergrundschleife, Zustände, Befehlswarteschlange, Neuverbinden), `ReadingFormatter` (Anzeigeformat). Mit einem simulierten Gerät getestet: Start ohne Gerät, Verbindungsaufbau, Abbruch, Wiederverbindung, `SYST:LOC` beim Beenden.
+
+Anzeige:
+
+| Zustand | Display |
+|---|---|
+| Erster Verbindungsversuch | `-.------`, Status `CONNECTING` |
+| Verbunden | Messwert mit Einheit, Status `REMOTE`, Funktionstaste laut `FUNC?` hervorgehoben |
+| Gerät noch nie erreicht | Rot „No connection“, Status `RETRYING` |
+| Verbindung abgebrochen | Rot „Connection lost“, Status `RETRYING` |
+| Manuell getrennt | `-.------`, Status `NOT CONNECTED` |
+| Überlast (Gerät meldet 9.9E+37) | `OVERLOAD` |
+
+Zeiten: Verbindungsaufbau 3 s Timeout, neuer Versuch alle 3 s, Antwort auf `READ?` 10 s Timeout. Ein gezogenes LAN-Kabel wird deshalb erst nach bis zu 10 s erkannt.
+
+Vorläufig: Der Vorsatz der Einheit (m, µ, k, M) richtet sich nach der Größe des Messwertes, nicht nach dem eingestellten Bereich. Das wird mit der Bereichsbehandlung (Stufe 2) angeglichen.
 
 ### Verbindungsabbruch
 
@@ -147,8 +185,8 @@ Ablage:
 ## 10. Sprache und Lokalisierung
 
 - Oberfläche in Englisch, Begriffe wie am Messgerät
-- Alle Texte der Oberfläche liegen von Anfang an in einer Ressourcendatei (`Strings.resx`), nicht fest im Code
-- Eine weitere Sprache entsteht später durch eine zusätzliche Datei (z. B. `Strings.de.resx`), ohne Änderung am Code
+- Alle Texte der Oberfläche liegen von Anfang an in einer Ressourcendatei (`Resources\Strings.resx`), nicht fest im Code. Der Zugriff läuft über die Klasse `UiText` (`Resources\UiText.cs`). Ein neuer Text braucht einen Eintrag in der resx und eine Zeile in `UiText`
+- Eine weitere Sprache entsteht später durch eine zusätzliche Datei (z. B. `Resources\Strings.de.resx`) mit denselben Schlüsseln, ohne Änderung am Code
 - Tastenbeschriftungen des Geräts (DCV, ACV, RANGE usw.) bleiben in allen Sprachen gleich
 - Die Vermerke in der CSV-Spalte `remark` bleiben in allen Sprachen englisch, damit die Dateien einheitlich auswertbar sind
 

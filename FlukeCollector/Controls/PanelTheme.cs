@@ -20,7 +20,10 @@ internal static class PanelTheme
     public static readonly Color KeyLightText = Color.FromArgb(30, 30, 30);
     public static readonly Color KeyAccent = Color.FromArgb(240, 160, 32);
     public static readonly Color KeyAccentText = Color.FromArgb(30, 30, 30);
-    public static readonly Color KeyPowerOn = Color.FromArgb(60, 190, 90);
+    public static readonly Color KeyPowerOff = Color.FromArgb(40, 150, 75);
+    public static readonly Color KeyPowerOn = Color.FromArgb(80, 225, 115);
+    public static readonly Color KeyPowerGlyph = Color.White;
+    public static readonly Color GearIcon = Color.FromArgb(70, 72, 76);
     public static readonly Color KeyBorder = Color.FromArgb(20, 20, 20);
 
     public static readonly Color JackRed = Color.FromArgb(200, 30, 40);

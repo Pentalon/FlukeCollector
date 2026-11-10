@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="StatusNotConnected" xml:space="preserve">
+    <value>NOT CONNECTED</value>
+  </data>
+  <data name="StatusSettingsUnreadable" xml:space="preserve">
+    <value>SETTINGS FILE UNREADABLE - DEFAULTS USED</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Application Setup</value>
+  </data>
+  <data name="LabelHost" xml:space="preserve">
+    <value>IP address or host name</value>
+  </data>
+  <data name="LabelPort" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="LabelDataFolder" xml:space="preserve">
+    <value>Folder for CSV files</value>
+  </data>
+  <data name="LabelInstrument" xml:space="preserve">
+    <value>Instrument</value>
+  </data>
+  <data name="InstrumentNotConnected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="ButtonBrowse" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="ButtonDefaults" xml:space="preserve">
+    <value>Defaults</value>
+  </data>
+  <data name="ButtonOk" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="ButtonCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="BrowseDescription" xml:space="preserve">
+    <value>Folder for the CSV files</value>
+  </data>
+  <data name="ErrorHost" xml:space="preserve">
+    <value>Enter a valid IP address or host name.</value>
+  </data>
+  <data name="ErrorFolder" xml:space="preserve">
+    <value>Enter a complete folder path, e.g. C:\Data\Fluke.</value>
+  </data>
+  <data name="ErrorSaveSettings" xml:space="preserve">
+    <value>The settings could not be saved.</value>
+  </data>
+  <data name="TipAppSetup" xml:space="preserve">
+    <value>Application setup</value>
+  </data>
+  <data name="TipExit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="StatusConnecting" xml:space="preserve">
+    <value>CONNECTING</value>
+  </data>
+  <data name="StatusRemote" xml:space="preserve">
+    <value>REMOTE</value>
+  </data>
+  <data name="StatusRetrying" xml:space="preserve">
+    <value>RETRYING</value>
+  </data>
+  <data name="DisplayNoConnection" xml:space="preserve">
+    <value>No connection</value>
+  </data>
+  <data name="DisplayConnectionLost" xml:space="preserve">
+    <value>Connection lost</value>
+  </data>
+  <data name="ButtonConnect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="ButtonDisconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+</root>

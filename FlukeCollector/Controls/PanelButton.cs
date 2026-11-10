@@ -10,7 +10,12 @@ internal enum KeyStyle
     Soft,
     Light,
     Accent,
+
+    /// <summary>Round green key with power symbol, no text.</summary>
     Power,
+
+    /// <summary>Gear icon without key face, no text.</summary>
+    Gear,
 }
 
 /// <summary>
@@ -90,6 +95,18 @@ internal sealed class PanelButton : Button
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
         g.Clear(Parent?.BackColor ?? PanelTheme.Body);
 
+        if (KeyStyle == KeyStyle.Power)
+        {
+            PaintPowerKey(g);
+            return;
+        }
+
+        if (KeyStyle == KeyStyle.Gear)
+        {
+            PaintGear(g);
+            return;
+        }
+
         // Gap around the key is part of the control, so it scales too.
         float gapX = Width * 0.10f;
         float gapY = Height * 0.14f;
@@ -104,7 +121,6 @@ internal sealed class PanelButton : Button
             KeyStyle.Soft => (PanelTheme.KeySoft, PanelTheme.KeySoftText),
             KeyStyle.Light => (PanelTheme.KeyLight, PanelTheme.KeyLightText),
             KeyStyle.Accent => (PanelTheme.KeyAccent, PanelTheme.KeyAccentText),
-            KeyStyle.Power => (PanelTheme.KeyLight, PanelTheme.KeyLightText),
             _ => (PanelTheme.KeyDark, PanelTheme.KeyDarkText),
         };
 
@@ -129,7 +145,7 @@ internal sealed class PanelButton : Button
         Color borderColor = PanelTheme.KeyBorder;
         if (_lit)
         {
-            borderColor = KeyStyle == KeyStyle.Power ? PanelTheme.KeyPowerOn : PanelTheme.Vfd;
+            borderColor = PanelTheme.Vfd;
             borderWidth *= 2.2f;
         }
 
@@ -140,6 +156,100 @@ internal sealed class PanelButton : Button
 
         DrawLabel(g, face, fore);
     }
+
+    /// <summary>Round green key with the power symbol.</summary>
+    private void PaintPowerKey(Graphics g)
+    {
+        float d = Math.Min(Width, Height) * 0.74f;
+        if (d < 6)
+        {
+            return;
+        }
+
+        float cx = Width / 2f;
+        float cy = Height / 2f + (_pressed ? Math.Max(1f, Height * 0.02f) : 0f);
+        var circle = new RectangleF(cx - d / 2, cy - d / 2, d, d);
+
+        Color back = _lit ? PanelTheme.KeyPowerOn : PanelTheme.KeyPowerOff;
+        if (_pressed)
+        {
+            back = ControlPaint.Dark(back, 0.10f);
+        }
+        else if (_hover)
+        {
+            back = ControlPaint.Light(back, 0.35f);
+        }
+
+        using (var brush = new SolidBrush(back))
+        {
+            g.FillEllipse(brush, circle);
+        }
+
+        using (var border = new Pen(PanelTheme.KeyBorder, Math.Max(1f, d * 0.04f)))
+        {
+            g.DrawEllipse(border, circle);
+        }
+
+        // Power symbol: open ring with a vertical bar in the gap.
+        float ring = d * 0.44f;
+        var arc = new RectangleF(cx - ring / 2, cy - ring / 2 + d * 0.03f, ring, ring);
+        using var pen = new Pen(PanelTheme.KeyPowerGlyph, Math.Max(1.5f, d * 0.085f))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+        };
+        g.DrawArc(pen, arc, -55f, 290f);
+        g.DrawLine(pen, cx, arc.Top - d * 0.06f, cx, arc.Top + ring * 0.42f);
+    }
+
+    /// <summary>Gear icon, drawn directly on the panel.</summary>
+    private void PaintGear(Graphics g)
+    {
+        float d = Math.Min(Width, Height) * 0.70f;
+        if (d < 6)
+        {
+            return;
+        }
+
+        float cx = Width / 2f;
+        float cy = Height / 2f + (_pressed ? Math.Max(1f, Height * 0.02f) : 0f);
+        float outer = d / 2f;
+        float inner = outer * 0.74f;
+        float hole = outer * 0.36f;
+
+        const int Teeth = 8;
+        double step = 2 * Math.PI / Teeth;
+        var points = new PointF[Teeth * 4];
+        for (int i = 0; i < Teeth; i++)
+        {
+            double a = i * step;
+            points[i * 4] = Polar(cx, cy, inner, a - 0.32 * step);
+            points[i * 4 + 1] = Polar(cx, cy, outer, a - 0.19 * step);
+            points[i * 4 + 2] = Polar(cx, cy, outer, a + 0.19 * step);
+            points[i * 4 + 3] = Polar(cx, cy, inner, a + 0.32 * step);
+        }
+
+        // Alternate fill mode punches the hole out of the gear.
+        using var path = new GraphicsPath(FillMode.Alternate);
+        path.AddPolygon(points);
+        path.AddEllipse(cx - hole, cy - hole, 2 * hole, 2 * hole);
+
+        Color color = PanelTheme.GearIcon;
+        if (_pressed)
+        {
+            color = ControlPaint.Dark(color, 0.20f);
+        }
+        else if (_hover)
+        {
+            color = ControlPaint.Light(color, 0.90f);
+        }
+
+        using var brush = new SolidBrush(color);
+        g.FillPath(brush, path);
+    }
+
+    private static PointF Polar(float cx, float cy, float radius, double angle) =>
+        new(cx + (float)(radius * Math.Cos(angle)), cy + (float)(radius * Math.Sin(angle)));
 
     private void DrawLabel(Graphics g, RectangleF face, Color fore)
     {

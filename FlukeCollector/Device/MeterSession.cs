@@ -1,0 +1,200 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
+using System.Net.Sockets;
+
+namespace FlukeCollector.Device;
+
+/// <summary>
+/// Owns the connection to the meter. One background loop does everything on
+/// the socket: connect, initialize, read continuously, send queued commands,
+/// reconnect after a failure.
+/// The events are raised on a background thread.
+/// </summary>
+internal sealed class MeterSession
+{
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ExitTimeout = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>Upper limit of about 4 readings per second.</summary>
+    private const int MinPeriodMs = 250;
+
+    private readonly ConcurrentQueue<string> _commands = new();
+    private CancellationTokenSource? _stop;
+    private Task? _loop;
+
+    /// <summary>Pause between two connection attempts.</summary>
+    public TimeSpan ReconnectDelay { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>State changed. The text is the *IDN? answer (Connected) or the error message.</summary>
+    public event Action<MeterState, string?>? StateChanged;
+
+    public event Action<Reading>? ReadingReceived;
+
+    public MeterState State { get; private set; } = MeterState.Disconnected;
+
+    /// <summary>Answer to *IDN? while connected, otherwise null.</summary>
+    public string? InstrumentId { get; private set; }
+
+    /// <summary>True while the loop runs, also during reconnect attempts.</summary>
+    public bool IsActive => _loop is { IsCompleted: false };
+
+    public void Start(string host, int port)
+    {
+        if (IsActive)
+        {
+            return;
+        }
+
+        _stop = new CancellationTokenSource();
+        CancellationToken ct = _stop.Token;
+        _loop = Task.Run(() => RunAsync(host, port, ct));
+    }
+
+    /// <summary>Stops the loop, returns the meter to local operation and closes the socket.</summary>
+    public async Task StopAsync()
+    {
+        Task? loop = _loop;
+        if (loop is null)
+        {
+            return;
+        }
+
+        _stop?.Cancel();
+        await loop.ConfigureAwait(false);
+        _stop?.Dispose();
+        _stop = null;
+        _loop = null;
+    }
+
+    /// <summary>Queues a command without answer. It is sent between two readings.</summary>
+    public void Enqueue(string command) => _commands.Enqueue(command);
+
+    private async Task RunAsync(string host, int port, CancellationToken ct)
+    {
+        bool everConnected = false;
+        bool firstAttempt = true;
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                ScpiClient? client = null;
+                try
+                {
+                    if (firstAttempt)
+                    {
+                        SetState(MeterState.Connecting, null);
+                        firstAttempt = false;
+                    }
+
+                    client = await ScpiClient.ConnectAsync(host, port, ConnectTimeout, ct).ConfigureAwait(false);
+                    string function = await InitializeAsync(client, ct).ConfigureAwait(false);
+                    everConnected = true;
+                    SetState(MeterState.Connected, InstrumentId);
+                    await PollAsync(client, function, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    // Stop requested.
+                }
+                catch (Exception ex) when (ex is IOException or SocketException or TimeoutException or FormatException)
+                {
+                    InstrumentId = null;
+                    SetState(everConnected ? MeterState.ConnectionLost : MeterState.NoConnection, ex.Message);
+                }
+                finally
+                {
+                    if (client is not null)
+                    {
+                        if (ct.IsCancellationRequested)
+                        {
+                            // Give the front panel keys back.
+                            await client.TryWriteAsync("SYST:LOC", ExitTimeout).ConfigureAwait(false);
+                        }
+
+                        client.Dispose();
+                    }
+                }
+
+                try
+                {
+                    await Task.Delay(ReconnectDelay, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Stop requested.
+                }
+            }
+        }
+        finally
+        {
+            InstrumentId = null;
+            SetState(MeterState.Disconnected, null);
+        }
+    }
+
+    /// <summary>Remote mode, identification, one reading per READ?. Returns the active function.</summary>
+    private async Task<string> InitializeAsync(ScpiClient client, CancellationToken ct)
+    {
+        // Commands queued for an earlier connection are obsolete.
+        _commands.Clear();
+
+        // Over LAN the meter does not switch to remote by itself.
+        // Without this, READ? fails with +550 "Command not allowed in local".
+        await client.WriteAsync("SYST:REM", ct).ConfigureAwait(false);
+        await client.WriteAsync("*CLS", ct).ConfigureAwait(false);
+        InstrumentId = await client.QueryAsync("*IDN?", QueryTimeout, ct).ConfigureAwait(false);
+        await client.WriteAsync("TRIG:SOUR IMM", ct).ConfigureAwait(false);
+        await client.WriteAsync("TRIG:COUN 1", ct).ConfigureAwait(false);
+        await client.WriteAsync("SAMP:COUN 1", ct).ConfigureAwait(false);
+        return await QueryFunctionAsync(client, ct).ConfigureAwait(false);
+    }
+
+    private async Task PollAsync(ScpiClient client, string function, CancellationToken ct)
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            long started = clock.ElapsedMilliseconds;
+
+            bool sent = false;
+            while (_commands.TryDequeue(out string? command))
+            {
+                await client.WriteAsync(command, ct).ConfigureAwait(false);
+                sent = true;
+            }
+
+            if (sent)
+            {
+                // A command may have changed the function.
+                function = await QueryFunctionAsync(client, ct).ConfigureAwait(false);
+            }
+
+            string answer = await client.QueryAsync("READ?", ReadTimeout, ct).ConfigureAwait(false);
+            double value = double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture);
+            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function));
+
+            int rest = MinPeriodMs - (int)(clock.ElapsedMilliseconds - started);
+            if (rest > 0)
+            {
+                await Task.Delay(rest, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task<string> QueryFunctionAsync(ScpiClient client, CancellationToken ct)
+    {
+        // The answer is quoted, e.g. "VOLT".
+        string answer = await client.QueryAsync("FUNC?", QueryTimeout, ct).ConfigureAwait(false);
+        return answer.Trim('"', ' ').ToUpperInvariant();
+    }
+
+    private void SetState(MeterState state, string? text)
+    {
+        State = state;
+        StateChanged?.Invoke(state, text);
+    }
+}
