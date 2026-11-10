@@ -1,0 +1,226 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using FlukeCollector.Device;
+
+namespace FlukeCollector.Logging;
+
+/// <summary>
+/// Writes one row per interval to a CSV file. The display keeps running at
+/// full speed; the logger only picks the current reading at each tick.
+/// Columns: timestamp;value;function;remark - semicolon and decimal comma,
+/// so the file opens directly in a German Excel.
+/// </summary>
+internal sealed class CsvLogger
+{
+    public const string Header = "timestamp;value;function;remark";
+    public const string RemarkConnectionLost = "connection lost";
+    public const string RemarkReconnected = "reconnected";
+    public const string RemarkNotConnected = "not connected";
+    public const string RemarkOverload = "overload";
+
+    private static readonly NumberFormatInfo DecimalComma = new() { NumberDecimalSeparator = "," };
+
+    private readonly MeterSession _session;
+    private readonly object _sync = new();
+    private Reading? _latest;
+    private CancellationTokenSource? _stop;
+    private Task? _loop;
+    private string? _error;
+    private volatile bool _running;
+
+    public CsvLogger(MeterSession session)
+    {
+        _session = session;
+        _session.ReadingReceived += OnReadingReceived;
+        _session.StateChanged += OnStateChanged;
+    }
+
+    /// <summary>A row was written or the logging ended. Raised on a background thread.</summary>
+    public event Action? Changed;
+
+    public bool IsRunning => _running;
+
+    /// <summary>File of the running or of the last logging.</summary>
+    public string? FilePath { get; private set; }
+
+    /// <summary>Rows written to the current file, without the header.</summary>
+    public int RowCount { get; private set; }
+
+    public TimeSpan Interval { get; private set; }
+
+    /// <summary>File name for a logging started at the given time, e.g. 20261110-135030.csv.</summary>
+    public static string FileNameFor(DateTime start) =>
+        start.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".csv";
+
+    /// <summary>
+    /// Starts a new file in the folder. The folder is created when missing.
+    /// Throws IOException or UnauthorizedAccessException when that fails.
+    /// </summary>
+    public void Start(string folder, TimeSpan interval)
+    {
+        if (IsRunning)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, FileNameFor(DateTime.Now));
+
+        // FileShare.Read: the file can be opened in a viewer while logging runs.
+        var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+        var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        writer.WriteLine(Header);
+        writer.Flush();
+
+        FilePath = path;
+        RowCount = 0;
+        Interval = interval;
+        _error = null;
+        _stop = new CancellationTokenSource();
+        CancellationToken ct = _stop.Token;
+        _running = true;
+        _loop = Task.Run(() => RunAsync(writer, interval, ct));
+    }
+
+    public async Task StopAsync()
+    {
+        Task? loop = _loop;
+        if (loop is null)
+        {
+            return;
+        }
+
+        _stop?.Cancel();
+        await loop.ConfigureAwait(false);
+        _stop?.Dispose();
+        _stop = null;
+        _loop = null;
+    }
+
+    /// <summary>Returns the error that ended the logging, once.</summary>
+    public string? TakeError() => Interlocked.Exchange(ref _error, null);
+
+    private void OnReadingReceived(Reading reading)
+    {
+        lock (_sync)
+        {
+            _latest = reading;
+        }
+    }
+
+    private void OnStateChanged(MeterState state, string? text)
+    {
+        if (state != MeterState.Connected)
+        {
+            // A reading from before the interruption must not be logged afterwards.
+            lock (_sync)
+            {
+                _latest = null;
+            }
+        }
+    }
+
+    private async Task RunAsync(StreamWriter writer, TimeSpan interval, CancellationToken ct)
+    {
+        var clock = Stopwatch.StartNew();
+        long tick = 0;
+        DateTime lastLogged = DateTime.MinValue;
+        string function = string.Empty;
+        bool interrupted = false;
+
+        try
+        {
+            while (true)
+            {
+                WriteRow(writer, ref lastLogged, ref function, ref interrupted);
+
+                // Drift-free schedule: tick n is due at n * interval after the start.
+                tick++;
+                TimeSpan wait = interval * tick - clock.Elapsed;
+                if (wait < TimeSpan.Zero)
+                {
+                    // Late (e.g. PC was asleep): continue with the next tick in the future.
+                    tick = (long)(clock.Elapsed / interval) + 1;
+                    wait = interval * tick - clock.Elapsed;
+                }
+
+                await Task.Delay(wait, ct).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stop requested.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            try
+            {
+                writer.Dispose();
+            }
+            catch (IOException)
+            {
+                // Disk problem while closing. The rows written so far were flushed.
+            }
+
+            _running = false;
+            Changed?.Invoke();
+        }
+    }
+
+    private void WriteRow(StreamWriter writer, ref DateTime lastLogged, ref string function, ref bool interrupted)
+    {
+        MeterState state = _session.State;
+        Reading? latest;
+        lock (_sync)
+        {
+            latest = _latest;
+        }
+
+        string row;
+        if (state != MeterState.Connected)
+        {
+            string remark = state == MeterState.Disconnected ? RemarkNotConnected : RemarkConnectionLost;
+            row = FormatRow(DateTime.Now, null, function, remark);
+            interrupted = true;
+        }
+        else if (latest is { } reading && reading.Timestamp > lastLogged)
+        {
+            function = ReadingFormatter.FunctionName(reading.Function);
+            lastLogged = reading.Timestamp;
+            string remark = interrupted ? RemarkReconnected : string.Empty;
+            interrupted = false;
+            if (reading.IsOverload)
+            {
+                remark = remark.Length == 0 ? RemarkOverload : remark + ", " + RemarkOverload;
+                row = FormatRow(reading.Timestamp, null, function, remark);
+            }
+            else
+            {
+                row = FormatRow(reading.Timestamp, reading.Value, function, remark);
+            }
+        }
+        else
+        {
+            // Connected, but no new reading since the last row: the measurement
+            // takes longer than the interval. No row for this tick.
+            return;
+        }
+
+        writer.WriteLine(row);
+        writer.Flush(); // nothing is lost when the program is aborted
+        RowCount++;
+        Changed?.Invoke();
+    }
+
+    internal static string FormatRow(DateTime timestamp, double? value, string function, string remark)
+    {
+        string time = timestamp.ToString("yyyy-MM-ddTHH:mm:ss.fff", CultureInfo.InvariantCulture);
+        string number = value is { } v ? v.ToString("G9", DecimalComma) : string.Empty;
+        return $"{time};{number};{function};{remark}";
+    }
+}

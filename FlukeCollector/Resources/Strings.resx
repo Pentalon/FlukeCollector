@@ -87,4 +87,58 @@
   <data name="ButtonDisconnect" xml:space="preserve">
     <value>Disconnect</value>
   </data>
+  <data name="LabelVersion" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="LoggingTitle" xml:space="preserve">
+    <value>Data Logging</value>
+  </data>
+  <data name="LabelInterval" xml:space="preserve">
+    <value>Interval</value>
+  </data>
+  <data name="LabelLogFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="LabelLogRows" xml:space="preserve">
+    <value>Rows</value>
+  </data>
+  <data name="LabelLogState" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="LogStateRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="LogStateStopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="ButtonStart" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="ButtonStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="ButtonClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="StatusLog" xml:space="preserve">
+    <value>LOG</value>
+  </data>
+  <data name="UnitSeconds" xml:space="preserve">
+    <value>s</value>
+  </data>
+  <data name="UnitMinutes" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="UnitHours" xml:space="preserve">
+    <value>h</value>
+  </data>
+  <data name="ErrorInterval" xml:space="preserve">
+    <value>Enter an interval between 0.25 s and 24 h.</value>
+  </data>
+  <data name="ErrorLogStart" xml:space="preserve">
+    <value>Logging could not be started.</value>
+  </data>
+  <data name="ErrorLogWrite" xml:space="preserve">
+    <value>Logging stopped: the file could not be written.</value>
+  </data>
 </root>

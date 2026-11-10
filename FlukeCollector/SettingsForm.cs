@@ -86,7 +86,19 @@ internal sealed class SettingsForm : Form
         grid.Controls.Add(instrument, 1, 3);
         grid.SetColumnSpan(instrument, 2);
 
-        // Row 4: buttons
+        // Row 4: program version
+        var version = new Label
+        {
+            Text = AppInfo.Title,
+            AutoSize = true,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(3, 8, 3, 8),
+        };
+        grid.Controls.Add(CreateLabel(UiText.LabelVersion), 0, 4);
+        grid.Controls.Add(version, 1, 4);
+        grid.SetColumnSpan(version, 2);
+
+        // Row 5: buttons
         var ok = new Button { Text = UiText.ButtonOk, AutoSize = true, MinimumSize = new Size(86, 0) };
         var cancel = new Button { Text = UiText.ButtonCancel, AutoSize = true, MinimumSize = new Size(86, 0), DialogResult = DialogResult.Cancel };
         var defaults = new Button { Text = UiText.ButtonDefaults, AutoSize = true, MinimumSize = new Size(86, 0) };
@@ -114,7 +126,7 @@ internal sealed class SettingsForm : Form
         buttons.Controls.Add(ok);
         buttons.Controls.Add(defaults);
         buttons.Controls.Add(connection);
-        grid.Controls.Add(buttons, 0, 4);
+        grid.Controls.Add(buttons, 0, 5);
         grid.SetColumnSpan(buttons, 3);
 
         Controls.Add(grid);

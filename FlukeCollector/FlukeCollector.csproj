@@ -10,7 +10,8 @@
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
     <RootNamespace>FlukeCollector</RootNamespace>
     <AssemblyName>FlukeCollector</AssemblyName>
-    <Version>0.1.0</Version>
+    <!-- The one place where the version number is maintained (major.minor.patch). -->
+    <Version>0.5.0</Version>
   </PropertyGroup>
 
 </Project>

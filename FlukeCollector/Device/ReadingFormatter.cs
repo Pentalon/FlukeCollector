@@ -57,6 +57,29 @@ internal static class ReadingFormatter
         _ => (string.Empty, false),
     };
 
+    /// <summary>
+    /// Readable name of a function for the CSV file. The meter itself reports
+    /// SCPI names (FUNC? gives VOLT, VOLT:AC, CURR ...). Unknown names are passed on unchanged.
+    /// </summary>
+    public static string FunctionName(string function) => function switch
+    {
+        "VOLT" or "VOLT:DC" => "DCV",
+        "VOLT:AC" => "ACV",
+        "CURR" or "CURR:DC" => "DCI",
+        "CURR:AC" => "ACI",
+        "RES" => "OHM2W",
+        "FRES" => "OHM4W",
+        "FREQ" => "FREQ",
+        "PER" => "PERIOD",
+        "CAP" => "CAP",
+        "TEMP" or "TEMP:RTD" => "TEMP2W",
+        "TEMP:FRTD" => "TEMP4W",
+        "CONT" => "CONT",
+        "DIOD" => "DIODE",
+        "VOLT:RAT" or "VOLT:DC:RAT" => "DCVRATIO",
+        _ => function,
+    };
+
     private static string FormatNumber(double value)
     {
         double abs = Math.Abs(value);

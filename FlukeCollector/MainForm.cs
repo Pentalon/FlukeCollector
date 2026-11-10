@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using FlukeCollector.Controls;
 using FlukeCollector.Device;
+using FlukeCollector.Logging;
 using FlukeCollector.Resources;
 using FlukeCollector.Settings;
 
@@ -20,6 +21,9 @@ public partial class MainForm : Form
     private PanelButton _powerKey = null!;
     private readonly ToolTip _toolTip = new();
     private readonly MeterSession _session = new();
+    private readonly CsvLogger _logger;
+    private PanelButton _memoryKey = null!;
+    private string _status = string.Empty;
     private string _shownFunction = string.Empty;
     private const string NoValue = "-.------";
     private readonly AppSettings _settings;
@@ -28,7 +32,9 @@ public partial class MainForm : Form
     public MainForm()
     {
         InitializeComponent();
+        Text = AppInfo.Title;
         _settings = AppSettings.Load(out _settingsLoadError);
+        _logger = new CsvLogger(_session);
         BuildFrontPanel();
 
         // AutoScaleMode is None: the panel scales itself with the window.
@@ -42,6 +48,7 @@ public partial class MainForm : Form
 
         _session.StateChanged += (state, text) => Post(() => OnMeterStateChanged(state));
         _session.ReadingReceived += reading => Post(() => OnReadingReceived(reading));
+        _logger.Changed += () => Post(OnLoggerChanged);
     }
 
     private static Size ClientSizeForWidth(int width) => new(width, (int)Math.Round(width / AspectRatio));
@@ -66,7 +73,7 @@ public partial class MainForm : Form
         right.SetRows(52f, 12f, 36f);
         root.Controls.Add(right, 1, 0);
 
-        _display.HeaderTitle = "FlukeCollector";
+        _display.HeaderTitle = AppInfo.Name;
         _display.HeaderSubtitle = "LAN data collector for the 8846A";
         right.Controls.Add(_display, 0, 0);
         right.Controls.Add(BuildSoftkeyRow(), 0, 1);
@@ -90,7 +97,8 @@ public partial class MainForm : Form
             row.Controls.Add(_softkeys[i], i + 1, 0);
         }
 
-        row.Controls.Add(CreateKey("MEMORY", KeyStyle.Light, OnMemoryClicked), 6, 0);
+        _memoryKey = CreateKey("MEMORY", KeyStyle.Light, OnMemoryClicked);
+        row.Controls.Add(_memoryKey, 6, 0);
         return row;
     }
 
@@ -174,7 +182,7 @@ public partial class MainForm : Form
         _display.IsError = false;
         _display.ValueText = NoValue;
         _display.UnitText = string.Empty;
-        _display.StatusText = _settingsLoadError is null ? UiText.StatusNotConnected : UiText.StatusSettingsUnreadable;
+        SetStatus(_settingsLoadError is null ? UiText.StatusNotConnected : UiText.StatusSettingsUnreadable);
         _display.RangeText = TargetText;
         _display.SetSoftkeys();
         _terminals.Selection = TerminalSelection.Unknown;
@@ -189,7 +197,77 @@ public partial class MainForm : Form
 
     private void OnBackClicked(object? sender, EventArgs e) => _display.StatusText = "BACK";
 
-    private void OnMemoryClicked(object? sender, EventArgs e) => _display.StatusText = "MEMORY";
+    /// <summary>MEMORY: logging dialog with interval, start and stop.</summary>
+    private async void OnMemoryClicked(object? sender, EventArgs e)
+    {
+        LoggingRequest request;
+        using (var dialog = new LoggingForm(_settings, _logger))
+        {
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            request = dialog.Request;
+        }
+
+        if (request == LoggingRequest.Start)
+        {
+            SaveSettings(); // keeps the interval for the next start
+            try
+            {
+                _logger.Start(_settings.DataFolder, TimeSpan.FromSeconds(_settings.LogIntervalSeconds));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                MessageBox.Show(this, $"{UiText.ErrorLogStart}\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+        else if (request == LoggingRequest.Stop)
+        {
+            await _logger.StopAsync();
+            if (IsDisposed)
+            {
+                return;
+            }
+        }
+
+        OnLoggerChanged();
+    }
+
+    /// <summary>A row was written or the logging ended.</summary>
+    private void OnLoggerChanged()
+    {
+        _memoryKey.Lit = _logger.IsRunning;
+        SetStatus(_status);
+
+        string? error = _logger.TakeError();
+        if (error is not null)
+        {
+            MessageBox.Show(this, $"{UiText.ErrorLogWrite}\n\n{error}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    /// <summary>Status top left in the display, followed by the row counter while logging.</summary>
+    private void SetStatus(string status)
+    {
+        _status = status;
+        _display.StatusText = _logger.IsRunning
+            ? $"{status}   {UiText.StatusLog} {_logger.RowCount}"
+            : status;
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"{UiText.ErrorSaveSettings}\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
 
     private void OnRangeUpClicked(object? sender, EventArgs e) => _display.StatusText = "RANGE UP";
 
@@ -223,15 +301,7 @@ public partial class MainForm : Form
             request = dialog.Request;
         }
 
-        try
-        {
-            _settings.Save();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(this, $"{UiText.ErrorSaveSettings}\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-
+        SaveSettings();
         _display.RangeText = TargetText;
 
         bool addressChanged = !string.Equals(oldHost, _settings.Host, StringComparison.OrdinalIgnoreCase) || oldPort != _settings.Port;
@@ -283,6 +353,9 @@ public partial class MainForm : Form
 
         try
         {
+            // Closes the CSV file first, then releases the meter.
+            _logger.StopAsync().Wait(TimeSpan.FromSeconds(2));
+
             // Waits for a running measurement and for the meter to confirm local mode.
             _session.StopAsync().Wait(TimeSpan.FromSeconds(7));
         }
@@ -316,11 +389,11 @@ public partial class MainForm : Form
         {
             case MeterState.Connecting:
                 ShowPlaceholder();
-                _display.StatusText = UiText.StatusConnecting;
+                SetStatus(UiText.StatusConnecting);
                 break;
 
             case MeterState.Connected:
-                _display.StatusText = UiText.StatusRemote;
+                SetStatus(UiText.StatusRemote);
                 break;
 
             case MeterState.NoConnection:
@@ -342,7 +415,7 @@ public partial class MainForm : Form
         _display.IsError = true;
         _display.ValueText = message;
         _display.UnitText = string.Empty;
-        _display.StatusText = UiText.StatusRetrying;
+        SetStatus(UiText.StatusRetrying);
         LightFunctionKey(string.Empty);
     }
 
@@ -357,7 +430,7 @@ public partial class MainForm : Form
         _display.IsError = false;
         _display.ValueText = value;
         _display.UnitText = unit;
-        _display.StatusText = UiText.StatusRemote;
+        SetStatus(UiText.StatusRemote);
         LightFunctionKey(reading.Function);
     }
 

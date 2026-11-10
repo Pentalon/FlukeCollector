@@ -25,6 +25,18 @@ internal sealed class AppSettings
     /// <summary>Folder for the CSV files.</summary>
     public string DataFolder { get; set; } = DefaultDataFolder;
 
+    /// <summary>Time between two rows in the CSV file.</summary>
+    public double LogIntervalSeconds { get; set; } = DefaultLogIntervalSeconds;
+
+    public const double DefaultLogIntervalSeconds = 5;
+
+    public const double MinLogIntervalSeconds = 0.25;
+
+    public const double MaxLogIntervalSeconds = 24 * 3600;
+
+    public static bool IsValidLogInterval(double seconds) =>
+        seconds is >= MinLogIntervalSeconds and <= MaxLogIntervalSeconds;
+
     /// <summary>Documents\Flukecollector of the current user.</summary>
     public static string DefaultDataFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), FolderName);
@@ -84,5 +96,6 @@ internal sealed class AppSettings
         Host = IsValidHost(Host) ? Host.Trim() : DefaultHost;
         Port = IsValidPort(Port) ? Port : DefaultPort;
         DataFolder = IsValidFolder(DataFolder) ? DataFolder.Trim() : DefaultDataFolder;
+        LogIntervalSeconds = IsValidLogInterval(LogIntervalSeconds) ? LogIntervalSeconds : DefaultLogIntervalSeconds;
     }
 }

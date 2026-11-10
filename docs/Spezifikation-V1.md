@@ -27,6 +27,22 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | Sprache der Oberfläche | Englisch, wie am Messgerät. Lokalisierung wird vorbereitet |
 | Name / Repo | `FlukeCollector`, privates GitHub-Repo (Benutzer Pentalon), lokal unter `P:\DEV\SW\GITHUB\FlukeCollector` |
 
+## 2a. Versionierung
+
+- Schema: Semantic Versioning von Hand, `Hauptversion.Funktion.Korrektur`
+- Die Nummer steht an genau einer Stelle: Zeile `<Version>` in `FlukeCollector.csproj`
+- Zu jedem Versionsstand ein Git-Tag `vX.Y.Z`
+- `0.x` während der Entwicklung, `1.0.0`, sobald Stufe 1 + 2 vollständig laufen
+- Anzeige im Fenstertitel und im Konfigurationsfenster (`AppInfo.cs` liest die Nummer aus dem Build)
+
+| Version | Inhalt |
+|---|---|
+| 0.1.0 | Grundgerüst |
+| 0.2.0 | Frontplatten-Layout |
+| 0.3.0 | Konfigurationsfenster, Zahnrad, Power-Taste |
+| 0.4.0 | Verbindung, Live-Messwert, automatisches Neuverbinden, geordnete Freigabe |
+| 0.5.0 | Logging in CSV über MEMORY |
+
 ## 3. Funktionsumfang Version 1
 
 ### Stufe 1 – Kern
@@ -61,7 +77,7 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | RANGE ▲/▼ | Bereich hoch/runter, Autorange |
 | ZERO, TRIG | Direkt als Buttons |
 | ANALYZE | Öffnet das Plot-Fenster |
-| MEMORY | Logging: Intervall, Start/Stopp |
+| MEMORY | Öffnet „Data Logging“: Intervall, Start/Stopp, Zustand. Die Taste ist während des Loggings hervorgehoben |
 | INSTR SETUP | Reserviert für die Einstellungen des Geräts (Beeper, Display, Reset usw.), noch ohne Funktion |
 | Freier Platz über der Power-Taste (am Gerät der USB-Anschluss) | Zahnrad-Symbol ohne Beschriftung (intern APP SETUP): öffnet das Konfigurationsfenster des Programms |
 | Netzschalter | Runde grüne Taste mit Power-Symbol: beendet das Programm, wie das X des Fensters |
@@ -162,11 +178,24 @@ Beispiel:
 
 ```
 timestamp;value;function;remark
-2026-11-10T13:50:30.000;6,869337;VOLT;
-2026-11-10T13:50:35.000;;VOLT;connection lost
-2026-11-10T13:50:40.000;;VOLT;connection lost
-2026-11-10T13:50:45.000;6,870055;VOLT;reconnected
+2026-11-10T13:50:30.000;6,869337;DCV;
+2026-11-10T13:50:35.000;;DCV;connection lost
+2026-11-10T13:50:40.000;;DCV;connection lost
+2026-11-10T13:50:45.000;6,870055;DCV;reconnected
 ```
+
+Umsetzung (`Logging\CsvLogger.cs`, `LoggingForm.cs`), mit simuliertem Gerät getestet:
+
+- Intervall 0,25 s bis 24 h, Eingabe in s, min oder h. Das zuletzt verwendete Intervall wird gespeichert (`LogIntervalSeconds`, Vorgabe 5 s)
+- Zeitplan ohne Drift: Zeile n ist n × Intervall nach dem Start fällig. Als Zeitstempel steht der Zeitpunkt des Messwertes in der Datei
+- Dauert eine Messung länger als das Intervall, entfällt die Zeile für diesen Takt (keine doppelten Werte)
+- Weitere Vermerke: `overload` (ohne Wert), `not connected` (manuell getrennt)
+- Spalte `function` mit lesbaren Namen statt der SCPI-Namen des Geräts: `DCV`, `ACV`, `DCI`, `ACI` (wie die Tasten des Geräts), `OHM2W`, `OHM4W`, `FREQ`, `PERIOD`, `CAP`, `TEMP2W`, `TEMP4W`, `CONT`, `DIODE`, `DCVRATIO` (Zuordnung in `ReadingFormatter.FunctionName`)
+- Zahlen mit bis zu 9 signifikanten Stellen, sehr kleine Werte in Exponentialschreibweise (z. B. `1,234E-10`)
+- Datei in UTF-8 mit BOM, während des Loggings zum Lesen freigegeben
+- Im Display steht während des Loggings `LOG` mit der Zeilenzahl
+- Ein Schreibfehler (z. B. Datenträger voll) beendet das Logging mit einer Meldung
+- Beim Beenden des Programms wird die Datei geschlossen
 
 Ablage:
 
@@ -231,4 +260,4 @@ Ablage:
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
-- Am Gerät prüfen: Sind die Tasten nach Beenden bzw. `Disconnect` mit der geordneten Freigabe wieder bedienbar
+- Erledigt (Test 2026-11-10): Mit der geordneten Freigabe sind die Tasten am Gerät nach dem Beenden der App wieder bedienbar

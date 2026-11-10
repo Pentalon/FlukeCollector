@@ -35,6 +35,7 @@ internal static class UiText
     public static string LabelHost => Get(nameof(LabelHost));
     public static string LabelPort => Get(nameof(LabelPort));
     public static string LabelDataFolder => Get(nameof(LabelDataFolder));
+    public static string LabelVersion => Get(nameof(LabelVersion));
     public static string LabelInstrument => Get(nameof(LabelInstrument));
     public static string InstrumentNotConnected => Get(nameof(InstrumentNotConnected));
     public static string ButtonBrowse => Get(nameof(ButtonBrowse));
@@ -42,6 +43,24 @@ internal static class UiText
     public static string ButtonOk => Get(nameof(ButtonOk));
     public static string ButtonCancel => Get(nameof(ButtonCancel));
     public static string BrowseDescription => Get(nameof(BrowseDescription));
+    public static string LoggingTitle => Get(nameof(LoggingTitle));
+    public static string LabelInterval => Get(nameof(LabelInterval));
+    public static string LabelLogFile => Get(nameof(LabelLogFile));
+    public static string LabelLogRows => Get(nameof(LabelLogRows));
+    public static string LabelLogState => Get(nameof(LabelLogState));
+    public static string LogStateRunning => Get(nameof(LogStateRunning));
+    public static string LogStateStopped => Get(nameof(LogStateStopped));
+    public static string ButtonStart => Get(nameof(ButtonStart));
+    public static string ButtonStop => Get(nameof(ButtonStop));
+    public static string ButtonClose => Get(nameof(ButtonClose));
+    public static string StatusLog => Get(nameof(StatusLog));
+    public static string UnitSeconds => Get(nameof(UnitSeconds));
+    public static string UnitMinutes => Get(nameof(UnitMinutes));
+    public static string UnitHours => Get(nameof(UnitHours));
+    public static string ErrorInterval => Get(nameof(ErrorInterval));
+    public static string ErrorLogStart => Get(nameof(ErrorLogStart));
+    public static string ErrorLogWrite => Get(nameof(ErrorLogWrite));
+
     public static string ErrorHost => Get(nameof(ErrorHost));
     public static string ErrorFolder => Get(nameof(ErrorFolder));
     public static string ErrorSaveSettings => Get(nameof(ErrorSaveSettings));
