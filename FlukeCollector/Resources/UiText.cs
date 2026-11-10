@@ -71,7 +71,11 @@ internal static class UiText
 
     public static string PlotOpenCsv => Get(nameof(PlotOpenCsv));
     public static string PlotLive => Get(nameof(PlotLive));
-    public static string PlotYFromZero => Get(nameof(PlotYFromZero));
+    public static string PlotAxisLabel => Get(nameof(PlotAxisLabel));
+    public static string PlotAbsolute => Get(nameof(PlotAbsolute));
+    public static string PlotRelative => Get(nameof(PlotRelative));
+    public static string TipPlotAbsolute => Get(nameof(TipPlotAbsolute));
+    public static string TipPlotRelative => Get(nameof(TipPlotRelative));
     public static string PlotModeFile => Get(nameof(PlotModeFile));
     public static string PlotModeLive => Get(nameof(PlotModeLive));
     public static string ErrorOpenCsv => Get(nameof(ErrorOpenCsv));

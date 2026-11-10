@@ -37,7 +37,9 @@ internal sealed class PlotForm : Form
     private readonly ScottPlot.WinForms.FormsPlot _plot = new() { Dock = DockStyle.Fill };
     private readonly ScottPlot.Plottables.Crosshair _crosshair;
     private readonly CheckBox _follow;
-    private readonly CheckBox _fromZero;
+    private readonly RadioButton _absolute;
+    private readonly RadioButton _relative;
+    private readonly ToolTip _toolTip = new();
     private readonly Button _live;
 
     // Null in live mode, otherwise the loaded file.
@@ -50,6 +52,10 @@ internal sealed class PlotForm : Form
     // Rows that have a value, in time order, for the cursor readout.
     private readonly List<double> _pointTimes = new();
     private readonly List<LogRow> _pointRows = new();
+
+    // Range of all values in the plot, for the absolute Y axis.
+    private double _minY = double.PositiveInfinity;
+    private double _maxY = double.NegativeInfinity;
 
     private int _session = -1;
     private int _rowCount;
@@ -74,12 +80,18 @@ internal sealed class PlotForm : Form
         var save = new Button { Text = UiText.PlotSavePng, AutoSize = true, MinimumSize = new Size(86, 0) };
         var open = new Button { Text = UiText.PlotOpenCsv, AutoSize = true, MinimumSize = new Size(86, 0) };
         _live = new Button { Text = UiText.PlotLive, AutoSize = true, MinimumSize = new Size(86, 0), Enabled = false };
-        _fromZero = new CheckBox { Text = UiText.PlotYFromZero, Checked = settings.PlotYFromZero, AutoSize = true, Margin = new Padding(12, 8, 12, 4) };
+        // Y axis: absolute = from 0, relative = only the range of the data.
+        // Two radio buttons in the same panel switch each other off.
+        var axisLabel = new Label { Text = UiText.PlotAxisLabel, AutoSize = true, Margin = new Padding(12, 10, 0, 4) };
+        _absolute = new RadioButton { Text = UiText.PlotAbsolute, Checked = settings.PlotYFromZero, AutoSize = true, Margin = new Padding(6, 8, 0, 4) };
+        _relative = new RadioButton { Text = UiText.PlotRelative, Checked = !settings.PlotYFromZero, AutoSize = true, Margin = new Padding(6, 8, 12, 4) };
+        _toolTip.SetToolTip(_absolute, UiText.TipPlotAbsolute);
+        _toolTip.SetToolTip(_relative, UiText.TipPlotRelative);
         fit.Click += (_, _) => FitAll();
         save.Click += (_, _) => SavePng();
         open.Click += (_, _) => OpenCsv();
         _live.Click += (_, _) => ShowLive();
-        _fromZero.CheckedChanged += (_, _) => OnFromZeroChanged();
+        _absolute.CheckedChanged += (_, _) => OnAxisModeChanged();
         _follow.CheckedChanged += (_, _) =>
         {
             if (_follow.Checked)
@@ -97,7 +109,9 @@ internal sealed class PlotForm : Form
         };
         toolbar.Controls.Add(_follow);
         toolbar.Controls.Add(fit);
-        toolbar.Controls.Add(_fromZero);
+        toolbar.Controls.Add(axisLabel);
+        toolbar.Controls.Add(_absolute);
+        toolbar.Controls.Add(_relative);
         toolbar.Controls.Add(open);
         toolbar.Controls.Add(_live);
         toolbar.Controls.Add(save);
@@ -185,6 +199,8 @@ internal sealed class PlotForm : Form
             Segment segment = _segments[^1];
             segment.Xs.Add(time);
             segment.Ys.Add(value);
+            _minY = Math.Min(_minY, value);
+            _maxY = Math.Max(_maxY, value);
             segment.Dirty = true;
             _pointTimes.Add(time);
             _pointRows.Add(row);
@@ -224,26 +240,42 @@ internal sealed class PlotForm : Form
     }
 
     /// <summary>
-    /// Fits the view to the data. With "Y axis from 0" the Y axis is extended
-    /// to include 0, so the readings are seen in relation to zero and small
-    /// fluctuations do not fill the whole height.
+    /// Fits the view to the data.
+    /// Relative: the Y axis shows only the range of the data, so even the
+    /// smallest changes fill the height.
+    /// Absolute: the Y axis starts at 0, so the readings are seen in relation
+    /// to zero. Some room is left beyond the data so the line does not lie
+    /// on the frame.
     /// </summary>
     private void AutoScale()
     {
         _plot.Plot.Axes.AutoScale();
-        if (!_fromZero.Checked || _pointTimes.Count == 0)
+        if (!_absolute.Checked || _pointTimes.Count == 0)
         {
             return;
         }
 
-        ScottPlot.AxisLimits limits = _plot.Plot.Axes.GetLimits();
-        _plot.Plot.Axes.SetLimitsY(Math.Min(0, limits.Bottom), Math.Max(0, limits.Top));
+        double bottom = Math.Min(0, _minY);
+        double top = Math.Max(0, _maxY);
+        double span = top - bottom;
+        if (span <= 0)
+        {
+            span = 1; // all readings are exactly 0
+        }
+
+        // 10 % room on a side that holds data, 5 % on a side that ends at 0.
+        top += span * (_maxY > 0 ? AbsoluteDataMargin : AbsoluteZeroMargin);
+        bottom -= span * (_minY < 0 ? AbsoluteDataMargin : AbsoluteZeroMargin);
+        _plot.Plot.Axes.SetLimitsY(bottom, top);
     }
 
-    private void OnFromZeroChanged()
+    private const double AbsoluteDataMargin = 0.10;
+    private const double AbsoluteZeroMargin = 0.05;
+
+    private void OnAxisModeChanged()
     {
         FitAll();
-        _settings.PlotYFromZero = _fromZero.Checked;
+        _settings.PlotYFromZero = _absolute.Checked;
         try
         {
             _settings.Save();
@@ -326,6 +358,8 @@ internal sealed class PlotForm : Form
         _segments.Clear();
         _pointTimes.Clear();
         _pointRows.Clear();
+        _minY = double.PositiveInfinity;
+        _maxY = double.NegativeInfinity;
         _rowCount = 0;
         _gap = true;
         _crosshair.IsVisible = false;
@@ -419,6 +453,7 @@ internal sealed class PlotForm : Form
         if (disposing)
         {
             _timer.Dispose();
+            _toolTip.Dispose();
         }
 
         base.Dispose(disposing);

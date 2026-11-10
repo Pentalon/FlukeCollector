@@ -168,8 +168,20 @@
   <data name="PlotLive" xml:space="preserve">
     <value>Live</value>
   </data>
-  <data name="PlotYFromZero" xml:space="preserve">
-    <value>Y axis from 0</value>
+  <data name="PlotAxisLabel" xml:space="preserve">
+    <value>Y axis:</value>
+  </data>
+  <data name="PlotAbsolute" xml:space="preserve">
+    <value>Absolute</value>
+  </data>
+  <data name="PlotRelative" xml:space="preserve">
+    <value>Relative</value>
+  </data>
+  <data name="TipPlotAbsolute" xml:space="preserve">
+    <value>Y axis starts at 0: readings in relation to zero</value>
+  </data>
+  <data name="TipPlotRelative" xml:space="preserve">
+    <value>Y axis shows only the range of the data: smallest changes become visible</value>
   </data>
   <data name="PlotModeFile" xml:space="preserve">
     <value>loaded file</value>

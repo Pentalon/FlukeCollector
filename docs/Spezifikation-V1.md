@@ -44,6 +44,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.5.0 | Logging in CSV über MEMORY |
 | 0.6.0 | Plot-Fenster über ANALYZE |
 | 0.7.0 | Plot: CSV laden, Y-Achse ab 0 |
+| 0.7.1 | Plot: Umschalter Absolute/Relative, Abstand zum Rahmen |
 
 ## 3. Funktionsumfang Version 1
 
@@ -135,7 +136,7 @@ Umsetzung (`PlotForm.cs`, ScottPlot.WinForms 5.1.59 als NuGet-Paket):
 - Mausbedienung von ScottPlot: Ziehen links = Schieben, Mausrad = Zoom, Ziehen rechts = Zoom
 
 - `Open CSV...` lädt eine gespeicherte CSV zur Auswertung (`Logging\CsvReader.cs`). Das laufende Logging ist davon nicht betroffen, `Live` schaltet zurück. Der Titel zeigt Dateiname und Modus (`live` oder `loaded file`). Nicht lesbare Zeilen werden übersprungen und im Titel gezählt. Auch die Dateien des Python-Prototyps (drei Spalten) werden gelesen
-- `Y axis from 0`: Die Y-Achse reicht immer bis 0, die Messwerte stehen damit im Verhältnis zu Null und kleinste Schwankungen füllen nicht die ganze Höhe. Ausgeschaltet zeigt die Achse nur den Wertebereich der Daten. Die Wahl wird gespeichert (`PlotYFromZero`)
+- Y-Achse umschaltbar zwischen `Absolute` und `Relative`. Absolute: Die Achse beginnt bei 0, die Messwerte stehen im Verhältnis zu Null. Über den Daten bleiben 10 % Abstand, damit die Linie nicht auf dem Rahmen liegt, an der Null-Seite 5 %. Relative: Die Achse zeigt nur den Wertebereich der Daten, kleinste Änderungen werden sichtbar. Die Wahl wird gespeichert (`PlotYFromZero`). Nicht zu verwechseln mit der Relativmessung des Geräts (Taste ZERO), die einen Bezugswert vom Messwert abzieht
 
 Der Plot-Code ist gegen den Quelltext von ScottPlot geprüft, aber nicht kompiliert worden.
 
