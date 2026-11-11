@@ -36,6 +36,12 @@ internal sealed class MeterSession
 
     private ScpiTrace? _trace;
 
+    // A measurement got no answer. Until a reading arrives the state stays
+    // NoReading across the reconnects that restart the measurement.
+    private bool _awaitingReading;
+
+    private static readonly TimeSpan RetryReadingDelay = TimeSpan.FromMilliseconds(300);
+
     private readonly ConcurrentQueue<string> _commands = new();
     // Soft stop: finish the running measurement, then leave. Hard stop: abort socket I/O.
     private CancellationTokenSource? _softStop;
@@ -72,6 +78,7 @@ internal sealed class MeterSession
         }
 
         _trace = TracePath is null ? null : ScpiTrace.Create(TracePath);
+        _awaitingReading = false;
         _softStop = new CancellationTokenSource();
         _hardStop = new CancellationTokenSource();
         CancellationToken soft = _softStop.Token;
@@ -127,15 +134,31 @@ internal sealed class MeterSession
                     client = await ScpiClient.ConnectAsync(host, port, ConnectTimeout, soft, _trace).ConfigureAwait(false);
                     string function = await InitializeAsync(client, hard).ConfigureAwait(false);
                     everConnected = true;
-                    SetState(MeterState.Connected, InstrumentId);
+                    if (!_awaitingReading)
+                    {
+                        SetState(MeterState.Connected, InstrumentId);
+                    }
+
                     await PollAsync(client, function, soft, hard).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (soft.IsCancellationRequested)
                 {
                     // Stop requested.
                 }
+                catch (MissingReadingException ex)
+                {
+                    // The meter answered everything except the measurement. With
+                    // an open input and autoranging it waits for a valid reading
+                    // and answers nothing else meanwhile. Closing the connection
+                    // ends that measurement on the meter. The new connection
+                    // shows whether the meter is still there: if so, the state
+                    // stays NoReading until a reading arrives.
+                    _awaitingReading = true;
+                    SetState(MeterState.NoReading, ex.Message);
+                }
                 catch (Exception ex) when (ex is IOException or SocketException or TimeoutException or FormatException)
                 {
+                    _awaitingReading = false;
                     InstrumentId = null;
                     SetState(everConnected ? MeterState.ConnectionLost : MeterState.NoConnection, ex.Message);
                 }
@@ -155,7 +178,7 @@ internal sealed class MeterSession
 
                 try
                 {
-                    await Task.Delay(ReconnectDelay, soft).ConfigureAwait(false);
+                    await Task.Delay(_awaitingReading ? RetryReadingDelay : ReconnectDelay, soft).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -189,53 +212,27 @@ internal sealed class MeterSession
         return await QueryFunctionAsync(client, ct).ConfigureAwait(false);
     }
 
+    /// <summary>The meter did not answer READ? in time.</summary>
+    private sealed class MissingReadingException(string message) : Exception(message);
+
+    /// <summary>
+    /// Value of a READ? answer. Normally that is one number. After an overload
+    /// with autoranging the 8846A was seen to answer with a list: one 9.9E+37
+    /// per failed attempt, then the valid reading. The last entry counts.
+    /// </summary>
+    internal static double ParseReading(string answer)
+    {
+        int comma = answer.LastIndexOf(',');
+        string last = comma >= 0 ? answer[(comma + 1)..] : answer;
+        return double.Parse(last.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture);
+    }
+
     /// <summary>One reading per READ?, started immediately.</summary>
     private static async Task ConfigureTriggerAsync(ScpiClient client, CancellationToken ct)
     {
         await client.WriteAsync("TRIG:SOUR IMM", ct).ConfigureAwait(false);
         await client.WriteAsync("TRIG:COUN 1", ct).ConfigureAwait(false);
         await client.WriteAsync("SAMP:COUN 1", ct).ConfigureAwait(false);
-    }
-
-    // Asked after a measurement without answer. The answers go to the trace.
-    private static readonly string[] DiagnosticQueries =
-    {
-        "TRIG:SOUR?", "TRIG:DEL?", "TRIG:COUN?", "SAMP:COUN?", "*STB?",
-    };
-
-    /// <summary>
-    /// A measurement did not deliver a reading, while the meter may well be
-    /// reachable. Records what the meter says about it, then brings commands
-    /// and answers back in step and sets the trigger up again.
-    /// Throws TimeoutException when the meter does not answer at all: then the
-    /// connection really is gone.
-    /// </summary>
-    private async Task RecoverFromMissingReadingAsync(ScpiClient client, CancellationToken ct)
-    {
-        try
-        {
-            // Error queue first, *CLS in the resync would empty it.
-            for (int i = 0; i < 5; i++)
-            {
-                string error = await client.QueryAsync("SYST:ERR?", RangeTimeout, ct).ConfigureAwait(false);
-                if (error.TrimStart('+').StartsWith('0'))
-                {
-                    break;
-                }
-            }
-
-            foreach (string query in DiagnosticQueries)
-            {
-                await client.QueryAsync(query, RangeTimeout, ct).ConfigureAwait(false);
-            }
-        }
-        catch (TimeoutException)
-        {
-            // Diagnostics are a bonus. The resync decides whether the meter is there.
-        }
-
-        await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
-        await ConfigureTriggerAsync(client, ct).ConfigureAwait(false);
     }
 
     /// <summary>Reads continuously. Returns when a stop is requested, between two measurements.</summary>
@@ -280,15 +277,11 @@ internal sealed class MeterSession
             }
             catch (TimeoutException ex)
             {
-                // No reading, but that alone does not mean the connection is
-                // lost: keep it and try the measurement again.
-                SetState(MeterState.NoReading, ex.Message);
-                await RecoverFromMissingReadingAsync(client, ct).ConfigureAwait(false);
-                refresh = true;
-                continue;
+                throw new MissingReadingException(ex.Message);
             }
 
-            double value = double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture);
+            double value = ParseReading(answer);
+            _awaitingReading = false;
             if (State != MeterState.Connected)
             {
                 SetState(MeterState.Connected, InstrumentId);

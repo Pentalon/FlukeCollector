@@ -30,8 +30,9 @@ internal enum MeterState
     ConnectionLost,
 
     /// <summary>
-    /// The meter answers, but a measurement did not deliver a reading in time.
-    /// The connection is kept and the measurement is tried again.
+    /// A measurement did not deliver a reading in time, typically with an
+    /// open input and autoranging. The measurement is started again. If the
+    /// meter turns out to be unreachable, the state becomes ConnectionLost.
     /// </summary>
     NoReading,
 }

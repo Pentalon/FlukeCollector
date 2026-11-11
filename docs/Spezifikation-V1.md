@@ -54,6 +54,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.10.2 | Funktionswechsel während des Loggings gesperrt |
 | 0.10.3 | ZERO während des Loggings gesperrt |
 | 0.10.4 | Ausbleibender Messwert wird von Verbindungsabbruch unterschieden, Gerätezustand wird protokolliert |
+| 0.10.5 | Ausbleibender Messwert: Neustart der Messung über neue Verbindung, `READ?`-Antwort mit mehreren Werten wird gelesen |
 
 ## 3. Funktionsumfang Version 1
 
@@ -217,14 +218,24 @@ Umsetzung in `Device\MeterFunctions.cs`, mit simuliertem Gerät getestet, am ech
 - Das Protokoll wächst um etwa 30 KB pro Minute und sollte nach der Fehlersuche wieder ausgeschaltet werden
 - Beantwortet das Gerät eine Abfrage nicht rechtzeitig, synchronisiert die App neu (`*CLS`, `*IDN?`, alle Zeilen bis zur Kennung verwerfen). Eine verspätete Antwort kann so nicht einer späteren Abfrage zugeordnet werden
 
-### Ausbleibender Messwert (ab 0.10.4)
+### Ausbleibender Messwert (ab 0.10.5)
 
-Befund aus dem Diagnose-Protokoll vom 2026-11-11: Das Gerät beantwortete alle Abfragen innerhalb von 20 bis 40 ms, nur `READ?` blieb zweimal 10 s lang ohne Antwort, beim dritten Versuch kam der Messwert nach 70 ms. Die Netzwerkverbindung war also in Ordnung, die Messung selbst lieferte nichts. Die Ursache ist offen.
+Befund aus zwei Diagnose-Protokollen vom 2026-11-11, am Gerät beobachtet:
 
-- Bleibt `READ?` ohne Antwort, hält die App die Verbindung und zeigt rot „No reading“ statt „Connection lost“
-- Sie fragt dann den Fehlerspeicher (`SYST:ERR?`) und den Trigger-Zustand ab (`TRIG:SOUR?`, `TRIG:DEL?`, `TRIG:COUN?`, `SAMP:COUN?`, `*STB?`). Die Antworten stehen im Diagnose-Protokoll
-- Danach synchronisiert sie neu, setzt den Trigger neu und misst wieder. Antwortet das Gerät auch darauf nicht, gilt die Verbindung als abgebrochen
+- Auslöser ist ein offener Eingang bei Autorange (Messleitungen von der Quelle getrennt). Das Gerätedisplay zeigt dann zeitweise Overload
+- In diesem Zustand beantwortet das Gerät `READ?` nicht, solange kein gültiger Messwert vorliegt. Währenddessen beantwortet es auf dieser Verbindung auch keine andere Abfrage (`SYST:ERR?`, `*IDN?` blieben ohne Antwort)
+- Eine neue Verbindung beendet die hängende Messung. Das Gerät beantwortet dort sofort wieder `*IDN?`, Funktion und Bereich
+- Kommt wieder ein gültiger Wert, antwortet `READ?` mit einer Liste: je Fehlversuch `+9.90000000E+37`, zuletzt der gültige Messwert (beobachtet: 18 Überlast-Einträge und ein Wert in einer Zeile)
+
+Verhalten der App:
+
+- Bleibt `READ?` 10 s ohne Antwort, zeigt die App rot „No reading“, schließt die Verbindung und baut sie sofort neu auf. Das startet die Messung neu
+- Antwortet das Gerät beim Neuaufbau, bleibt die Anzeige bei „No reading“, bis ein Messwert kommt. Antwortet es nicht, wechselt sie auf „Connection lost“
+- Aus einer `READ?`-Antwort mit mehreren Werten zählt der letzte
 - CSV: Zeilen ohne Wert mit Vermerk `no reading`, der erste Wert danach mit `resumed`
+- Der in 0.10.4 eingebaute Versuch, das Gerät auf derselben Verbindung zu befragen, ist wieder entfernt, weil es dort nicht antwortet
+
+Noch nicht geprüft: ob das Gerät bei festem Bereich und offenem Eingang sofort Überlast meldet, statt zu hängen.
 
 ### Verbindungsabbruch
 
@@ -337,7 +348,7 @@ Ablage:
 
 ## 13. Offene Punkte
 
-- `READ?` bleibt zeitweise ohne Antwort, obwohl das Gerät erreichbar ist (beobachtet 2026-11-11 direkt nach dem Verbinden). Ursache offen, Klärung über die Abfragen im Diagnose-Protokoll ab 0.10.4
+- Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
