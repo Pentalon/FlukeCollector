@@ -27,6 +27,9 @@ internal sealed class CsvLogger
     public const string RemarkNotConnected = "not connected";
     public const string RemarkOverload = "overload";
 
+    /// <summary>On the first value of a file when the zero function of the meter is on: the values are relative.</summary>
+    public const string RemarkZeroOn = "zero on";
+
     private static readonly NumberFormatInfo DecimalComma = new() { NumberDecimalSeparator = "," };
 
     private readonly MeterSession _session;
@@ -37,6 +40,7 @@ internal sealed class CsvLogger
     private string? _error;
     private volatile bool _running;
     private string _resumeRemark = RemarkReconnected;
+    private bool _zeroNoted;
     private readonly List<LogRow> _rows = new();
     private int _sessionId;
 
@@ -106,6 +110,7 @@ internal sealed class CsvLogger
         RowCount = 0;
         Interval = interval;
         _error = null;
+        _zeroNoted = false;
         _stop = new CancellationTokenSource();
         CancellationToken ct = _stop.Token;
         _running = true;
@@ -238,6 +243,14 @@ internal sealed class CsvLogger
             lastLogged = reading.Timestamp;
             string remark = interrupted ? _resumeRemark : string.Empty;
             interrupted = false;
+
+            // Zero cannot be switched while logging runs, so one note per file is enough.
+            if (reading.Zero && !_zeroNoted)
+            {
+                _zeroNoted = true;
+                remark = remark.Length == 0 ? RemarkZeroOn : remark + ", " + RemarkZeroOn;
+            }
+
             if (reading.IsOverload)
             {
                 remark = remark.Length == 0 ? RemarkOverload : remark + ", " + RemarkOverload;
