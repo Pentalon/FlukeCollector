@@ -28,4 +28,10 @@ internal enum MeterState
 
     /// <summary>Was connected, connection broke. Retries run automatically.</summary>
     ConnectionLost,
+
+    /// <summary>
+    /// The meter answers, but a measurement did not deliver a reading in time.
+    /// The connection is kept and the measurement is tried again.
+    /// </summary>
+    NoReading,
 }

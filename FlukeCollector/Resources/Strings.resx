@@ -223,4 +223,7 @@ Absolute: Y axis from 0   Relative: only the range of the data</value>
   <data name="StatusLockedWhileLogging" xml:space="preserve">
     <value>LOCKED WHILE LOGGING</value>
   </data>
+  <data name="DisplayNoReading" xml:space="preserve">
+    <value>No reading</value>
+  </data>
 </root>

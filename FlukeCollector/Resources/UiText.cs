@@ -25,6 +25,7 @@ internal static class UiText
     public static string StatusRemote => Get(nameof(StatusRemote));
     public static string StatusRetrying => Get(nameof(StatusRetrying));
     public static string DisplayNoConnection => Get(nameof(DisplayNoConnection));
+    public static string DisplayNoReading => Get(nameof(DisplayNoReading));
     public static string DisplayConnectionLost => Get(nameof(DisplayConnectionLost));
     public static string ButtonConnect => Get(nameof(ButtonConnect));
     public static string ButtonDisconnect => Get(nameof(ButtonDisconnect));

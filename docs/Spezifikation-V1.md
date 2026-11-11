@@ -53,6 +53,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.10.1 | Display zeigt die aktive Funktion, `OPEN` in Durchgang/Diode |
 | 0.10.2 | Funktionswechsel während des Loggings gesperrt |
 | 0.10.3 | ZERO während des Loggings gesperrt |
+| 0.10.4 | Ausbleibender Messwert wird von Verbindungsabbruch unterschieden, Gerätezustand wird protokolliert |
 
 ## 3. Funktionsumfang Version 1
 
@@ -216,6 +217,15 @@ Umsetzung in `Device\MeterFunctions.cs`, mit simuliertem Gerät getestet, am ech
 - Das Protokoll wächst um etwa 30 KB pro Minute und sollte nach der Fehlersuche wieder ausgeschaltet werden
 - Beantwortet das Gerät eine Abfrage nicht rechtzeitig, synchronisiert die App neu (`*CLS`, `*IDN?`, alle Zeilen bis zur Kennung verwerfen). Eine verspätete Antwort kann so nicht einer späteren Abfrage zugeordnet werden
 
+### Ausbleibender Messwert (ab 0.10.4)
+
+Befund aus dem Diagnose-Protokoll vom 2026-11-11: Das Gerät beantwortete alle Abfragen innerhalb von 20 bis 40 ms, nur `READ?` blieb zweimal 10 s lang ohne Antwort, beim dritten Versuch kam der Messwert nach 70 ms. Die Netzwerkverbindung war also in Ordnung, die Messung selbst lieferte nichts. Die Ursache ist offen.
+
+- Bleibt `READ?` ohne Antwort, hält die App die Verbindung und zeigt rot „No reading“ statt „Connection lost“
+- Sie fragt dann den Fehlerspeicher (`SYST:ERR?`) und den Trigger-Zustand ab (`TRIG:SOUR?`, `TRIG:DEL?`, `TRIG:COUN?`, `SAMP:COUN?`, `*STB?`). Die Antworten stehen im Diagnose-Protokoll
+- Danach synchronisiert sie neu, setzt den Trigger neu und misst wieder. Antwortet das Gerät auch darauf nicht, gilt die Verbindung als abgebrochen
+- CSV: Zeilen ohne Wert mit Vermerk `no reading`, der erste Wert danach mit `resumed`
+
 ### Verbindungsabbruch
 
 - Erkennung über Socket-Fehler oder Timeout in der Abfrage-Schleife
@@ -326,6 +336,8 @@ Ablage:
 5. Test mit PuTTY, Verbindungstyp **Raw**, Port 3490, Befehl `*IDN?`
 
 ## 13. Offene Punkte
+
+- `READ?` bleibt zeitweise ohne Antwort, obwohl das Gerät erreichbar ist (beobachtet 2026-11-11 direkt nach dem Verbinden). Ursache offen, Klärung über die Abfragen im Diagnose-Protokoll ab 0.10.4
 
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)

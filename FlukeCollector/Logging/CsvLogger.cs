@@ -22,6 +22,8 @@ internal sealed class CsvLogger
     public const string Header = "timestamp;value;function;remark";
     public const string RemarkConnectionLost = "connection lost";
     public const string RemarkReconnected = "reconnected";
+    public const string RemarkNoReading = "no reading";
+    public const string RemarkResumed = "resumed";
     public const string RemarkNotConnected = "not connected";
     public const string RemarkOverload = "overload";
 
@@ -34,6 +36,7 @@ internal sealed class CsvLogger
     private Task? _loop;
     private string? _error;
     private volatile bool _running;
+    private string _resumeRemark = RemarkReconnected;
     private readonly List<LogRow> _rows = new();
     private int _sessionId;
 
@@ -211,7 +214,20 @@ internal sealed class CsvLogger
         LogRow row;
         if (state != MeterState.Connected)
         {
-            string remark = state == MeterState.Disconnected ? RemarkNotConnected : RemarkConnectionLost;
+            string remark = state switch
+            {
+                MeterState.Disconnected => RemarkNotConnected,
+                MeterState.NoReading => RemarkNoReading,
+                _ => RemarkConnectionLost,
+            };
+
+            // After a real interruption of the connection the first row says
+            // "reconnected", after missing readings only "resumed".
+            if (!interrupted || state != MeterState.NoReading)
+            {
+                _resumeRemark = state == MeterState.NoReading ? RemarkResumed : RemarkReconnected;
+            }
+
             row = new LogRow(DateTime.Now, null, function, unit, remark);
             interrupted = true;
         }
@@ -220,7 +236,7 @@ internal sealed class CsvLogger
             function = ReadingFormatter.FunctionName(reading.Function);
             unit = ReadingFormatter.BaseUnit(reading.Function);
             lastLogged = reading.Timestamp;
-            string remark = interrupted ? RemarkReconnected : string.Empty;
+            string remark = interrupted ? _resumeRemark : string.Empty;
             interrupted = false;
             if (reading.IsOverload)
             {

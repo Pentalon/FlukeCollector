@@ -514,6 +514,10 @@ public partial class MainForm : Form
                 ShowConnectionError(UiText.DisplayConnectionLost);
                 break;
 
+            case MeterState.NoReading:
+                ShowConnectionError(UiText.DisplayNoReading);
+                break;
+
             default:
                 ShowPlaceholder();
                 break;

@@ -15,7 +15,8 @@ internal sealed class MeterSession
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(10);
+    /// <summary>How long a measurement may take before it counts as failed.</summary>
+    public TimeSpan ReadTimeout { get; set; } = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromMilliseconds(1500);
 
     /// <summary>How long a stop waits for a running measurement before it aborts it.</summary>
@@ -184,10 +185,57 @@ internal sealed class MeterSession
         await client.WriteAsync("SYST:REM", ct).ConfigureAwait(false);
         await client.WriteAsync("*CLS", ct).ConfigureAwait(false);
         InstrumentId = await client.QueryAsync("*IDN?", QueryTimeout, ct).ConfigureAwait(false);
+        await ConfigureTriggerAsync(client, ct).ConfigureAwait(false);
+        return await QueryFunctionAsync(client, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>One reading per READ?, started immediately.</summary>
+    private static async Task ConfigureTriggerAsync(ScpiClient client, CancellationToken ct)
+    {
         await client.WriteAsync("TRIG:SOUR IMM", ct).ConfigureAwait(false);
         await client.WriteAsync("TRIG:COUN 1", ct).ConfigureAwait(false);
         await client.WriteAsync("SAMP:COUN 1", ct).ConfigureAwait(false);
-        return await QueryFunctionAsync(client, ct).ConfigureAwait(false);
+    }
+
+    // Asked after a measurement without answer. The answers go to the trace.
+    private static readonly string[] DiagnosticQueries =
+    {
+        "TRIG:SOUR?", "TRIG:DEL?", "TRIG:COUN?", "SAMP:COUN?", "*STB?",
+    };
+
+    /// <summary>
+    /// A measurement did not deliver a reading, while the meter may well be
+    /// reachable. Records what the meter says about it, then brings commands
+    /// and answers back in step and sets the trigger up again.
+    /// Throws TimeoutException when the meter does not answer at all: then the
+    /// connection really is gone.
+    /// </summary>
+    private async Task RecoverFromMissingReadingAsync(ScpiClient client, CancellationToken ct)
+    {
+        try
+        {
+            // Error queue first, *CLS in the resync would empty it.
+            for (int i = 0; i < 5; i++)
+            {
+                string error = await client.QueryAsync("SYST:ERR?", RangeTimeout, ct).ConfigureAwait(false);
+                if (error.TrimStart('+').StartsWith('0'))
+                {
+                    break;
+                }
+            }
+
+            foreach (string query in DiagnosticQueries)
+            {
+                await client.QueryAsync(query, RangeTimeout, ct).ConfigureAwait(false);
+            }
+        }
+        catch (TimeoutException)
+        {
+            // Diagnostics are a bonus. The resync decides whether the meter is there.
+        }
+
+        await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+        await ConfigureTriggerAsync(client, ct).ConfigureAwait(false);
     }
 
     /// <summary>Reads continuously. Returns when a stop is requested, between two measurements.</summary>
@@ -225,8 +273,27 @@ internal sealed class MeterSession
                 refresh = false;
             }
 
-            string answer = await client.QueryAsync("READ?", ReadTimeout, ct).ConfigureAwait(false);
+            string answer;
+            try
+            {
+                answer = await client.QueryAsync("READ?", ReadTimeout, ct).ConfigureAwait(false);
+            }
+            catch (TimeoutException ex)
+            {
+                // No reading, but that alone does not mean the connection is
+                // lost: keep it and try the measurement again.
+                SetState(MeterState.NoReading, ex.Message);
+                await RecoverFromMissingReadingAsync(client, ct).ConfigureAwait(false);
+                refresh = true;
+                continue;
+            }
+
             double value = double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture);
+            if (State != MeterState.Connected)
+            {
+                SetState(MeterState.Connected, InstrumentId);
+            }
+
             ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function, range, autoRange, zero));
 
             int rest = MinPeriodMs - (int)(clock.ElapsedMilliseconds - started);
