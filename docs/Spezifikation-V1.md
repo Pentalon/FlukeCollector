@@ -56,6 +56,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.10.4 | Ausbleibender Messwert wird von Verbindungsabbruch unterschieden, Gerätezustand wird protokolliert |
 | 0.10.5 | Ausbleibender Messwert: Neustart der Messung über neue Verbindung, `READ?`-Antwort mit mehreren Werten wird gelesen |
 | 0.10.6 | CSV vermerkt eingeschaltetes ZERO |
+| 0.10.7 | ZERO-Vermerk in jeder Zeile |
 
 ## 3. Funktionsumfang Version 1
 
@@ -209,7 +210,7 @@ Umsetzung in `Device\MeterFunctions.cs`, mit simuliertem Gerät getestet, am ech
 
 - ZERO ein: `CALC:FUNC NULL`, dann `CALC:STAT ON`. Das Gerät nimmt den nächsten Messwert als Bezug und liefert danach relative Werte. ZERO aus: `CALC:STAT OFF`
 - Den Zustand fragt die App nach jedem Befehl ab (`CALC:STAT?`, `CALC:FUNC?`), weil ein Funktionswechsel die Nullfunktion ausschalten kann
-- Bei eingeschaltetem ZERO stehen relative Werte in Anzeige, CSV und Plot. Die CSV vermerkt das beim ersten Messwert der Datei mit `zero on` in der Spalte `remark`
+- Bei eingeschaltetem ZERO stehen relative Werte in Anzeige, CSV und Plot. Die CSV vermerkt das in jeder Zeile mit `zero on` in der Spalte `remark`, damit es in großen Dateien nicht übersehen wird. Zeilen ohne Messwert übernehmen den Zustand des letzten Messwertes, andere Vermerke stehen davor (z. B. `no reading, zero on`)
 - ZERO lässt sich während des Loggings nicht umschalten
 
 ### Diagnose-Protokoll (ab 0.10.0)
