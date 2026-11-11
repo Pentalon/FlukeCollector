@@ -21,7 +21,7 @@ internal static class UiText
     public static string StatusSettingsUnreadable => Get(nameof(StatusSettingsUnreadable));
 
     public static string StatusConnecting => Get(nameof(StatusConnecting));
-    public static string StatusFunctionLocked => Get(nameof(StatusFunctionLocked));
+    public static string StatusLockedWhileLogging => Get(nameof(StatusLockedWhileLogging));
     public static string StatusRemote => Get(nameof(StatusRemote));
     public static string StatusRetrying => Get(nameof(StatusRetrying));
     public static string DisplayNoConnection => Get(nameof(DisplayNoConnection));

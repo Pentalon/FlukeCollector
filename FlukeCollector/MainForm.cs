@@ -201,10 +201,8 @@ public partial class MainForm : Form
     private void OnFunctionClicked(string key)
     {
         // One file holds one quantity: no change of function while logging runs.
-        if (_logger.IsRunning)
+        if (RefuseWhileLogging())
         {
-            System.Media.SystemSounds.Beep.Play();
-            ShowNotice(UiText.StatusFunctionLocked);
             return;
         }
 
@@ -271,6 +269,19 @@ public partial class MainForm : Form
             : status;
     }
 
+    /// <summary>True while logging runs. Then the key press is refused with a beep and a notice.</summary>
+    private bool RefuseWhileLogging()
+    {
+        if (!_logger.IsRunning)
+        {
+            return false;
+        }
+
+        System.Media.SystemSounds.Beep.Play();
+        ShowNotice(UiText.StatusLockedWhileLogging);
+        return true;
+    }
+
     /// <summary>Shows a message in place of the status for a few seconds.</summary>
     private void ShowNotice(string text)
     {
@@ -318,6 +329,13 @@ public partial class MainForm : Form
     /// </summary>
     private void OnZeroClicked(object? sender, EventArgs e)
     {
+        // Zero is set before a measurement series, not during it: switching it
+        // while logging would shift the values in the middle of the file.
+        if (RefuseWhileLogging())
+        {
+            return;
+        }
+
         if (_session.State != MeterState.Connected || _lastReading is not { } reading)
         {
             return;

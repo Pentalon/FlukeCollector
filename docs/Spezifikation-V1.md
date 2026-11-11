@@ -52,6 +52,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.10.0 | ZERO, Diagnose-Protokoll (SCPI-Trace), Neusynchronisieren nach unbeantworteter Abfrage |
 | 0.10.1 | Display zeigt die aktive Funktion, `OPEN` in Durchgang/Diode |
 | 0.10.2 | Funktionswechsel während des Loggings gesperrt |
+| 0.10.3 | ZERO während des Loggings gesperrt |
 
 ## 3. Funktionsumfang Version 1
 
@@ -206,6 +207,7 @@ Umsetzung in `Device\MeterFunctions.cs`, mit simuliertem Gerät getestet, am ech
 - ZERO ein: `CALC:FUNC NULL`, dann `CALC:STAT ON`. Das Gerät nimmt den nächsten Messwert als Bezug und liefert danach relative Werte. ZERO aus: `CALC:STAT OFF`
 - Den Zustand fragt die App nach jedem Befehl ab (`CALC:STAT?`, `CALC:FUNC?`), weil ein Funktionswechsel die Nullfunktion ausschalten kann
 - Bei eingeschaltetem ZERO stehen relative Werte in Anzeige, CSV und Plot. Die CSV vermerkt das nicht
+- ZERO lässt sich während des Loggings nicht umschalten
 
 ### Diagnose-Protokoll (ab 0.10.0)
 
@@ -257,7 +259,7 @@ Umsetzung (`Logging\CsvLogger.cs`), mit simuliertem Gerät getestet:
 - Im Display steht während des Loggings `LOG` mit der Zeilenzahl
 - Ein Schreibfehler (z. B. Datenträger voll) beendet das Logging mit einer Meldung
 - Beim Beenden des Programms wird die Datei geschlossen
-- Während des Loggings sind die Funktionstasten gesperrt, eine Datei enthält damit nur eine Messgröße. Ein Druck gibt einen Ton und zeigt 3 s lang `FUNCTION LOCKED WHILE LOGGING`. RANGE und ZERO bleiben bedienbar
+- Während des Loggings sind die Funktionstasten und ZERO gesperrt. Eine Datei enthält damit nur eine Messgröße, und ZERO wird vor der Messreihe gesetzt, nicht währenddessen. Ein Druck gibt einen Ton und zeigt 3 s lang `LOCKED WHILE LOGGING`. RANGE bleibt bedienbar
 
 Ablage:
 
