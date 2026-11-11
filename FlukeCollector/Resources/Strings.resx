@@ -220,4 +220,7 @@ Absolute: Y axis from 0   Relative: only the range of the data</value>
   <data name="CheckTrace" xml:space="preserve">
     <value>Write all commands and answers to scpi-trace.log in the CSV folder</value>
   </data>
+  <data name="StatusFunctionLocked" xml:space="preserve">
+    <value>FUNCTION LOCKED WHILE LOGGING</value>
+  </data>
 </root>

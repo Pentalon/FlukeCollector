@@ -51,6 +51,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.9.0 | Funktionstasten und RANGE schalten das Gerät, Anzeige folgt dem Bereich |
 | 0.10.0 | ZERO, Diagnose-Protokoll (SCPI-Trace), Neusynchronisieren nach unbeantworteter Abfrage |
 | 0.10.1 | Display zeigt die aktive Funktion, `OPEN` in Durchgang/Diode |
+| 0.10.2 | Funktionswechsel während des Loggings gesperrt |
 
 ## 3. Funktionsumfang Version 1
 
@@ -256,6 +257,7 @@ Umsetzung (`Logging\CsvLogger.cs`), mit simuliertem Gerät getestet:
 - Im Display steht während des Loggings `LOG` mit der Zeilenzahl
 - Ein Schreibfehler (z. B. Datenträger voll) beendet das Logging mit einer Meldung
 - Beim Beenden des Programms wird die Datei geschlossen
+- Während des Loggings sind die Funktionstasten gesperrt, eine Datei enthält damit nur eine Messgröße. Ein Druck gibt einen Ton und zeigt 3 s lang `FUNCTION LOCKED WHILE LOGGING`. RANGE und ZERO bleiben bedienbar
 
 Ablage:
 

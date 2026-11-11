@@ -26,6 +26,7 @@ public partial class MainForm : Form
     private PanelButton _zeroKey = null!;
     private PlotForm? _plotForm;
     private string _status = string.Empty;
+    private DateTime _noticeUntil = DateTime.MinValue;
     private string _shownFunction = string.Empty;
     private Reading? _lastReading;
     private const string NoValue = "-.------";
@@ -199,6 +200,14 @@ public partial class MainForm : Form
     /// </summary>
     private void OnFunctionClicked(string key)
     {
+        // One file holds one quantity: no change of function while logging runs.
+        if (_logger.IsRunning)
+        {
+            System.Media.SystemSounds.Beep.Play();
+            ShowNotice(UiText.StatusFunctionLocked);
+            return;
+        }
+
         if (_session.State != MeterState.Connected)
         {
             _display.StatusText = key.Replace('\n', '/');
@@ -252,9 +261,21 @@ public partial class MainForm : Form
     private void SetStatus(string status)
     {
         _status = status;
+        if (DateTime.UtcNow < _noticeUntil)
+        {
+            return; // a notice is on display, the status follows afterwards
+        }
+
         _display.StatusText = _logger.IsRunning
             ? $"{status}   {UiText.StatusLog} {_logger.RowCount}"
             : status;
+    }
+
+    /// <summary>Shows a message in place of the status for a few seconds.</summary>
+    private void ShowNotice(string text)
+    {
+        _noticeUntil = DateTime.UtcNow.AddSeconds(3);
+        _display.StatusText = text;
     }
 
     private void SaveSettings()
