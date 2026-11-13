@@ -292,7 +292,14 @@ public partial class MainForm : Form
             return;
         }
 
-        _display.SetSoftkeys(_measMenu.IsOpen ? _measMenu.Labels() : Array.Empty<SoftkeyLabel>());
+        SoftkeyLabel[] labels = _measMenu.IsOpen ? _measMenu.Labels() : Array.Empty<SoftkeyLabel>();
+        _display.SetSoftkeys(labels);
+
+        // A label with an explanation shows it also over the key below.
+        for (int i = 0; i < _softkeys.Length; i++)
+        {
+            _toolTip.SetToolTip(_softkeys[i], i < labels.Length ? labels[i].Tip : string.Empty);
+        }
         _measSetupKey.Lit = _measMenu.IsOpen;
         SetStatus(_status);
     }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using FlukeCollector.Device;
+using FlukeCollector.Resources;
 
 namespace FlukeCollector.Menus;
 
@@ -164,8 +165,9 @@ internal sealed class MeasSetupMenu
                 // Each switch is shown inverse while it is on, like on the meter.
                 labels[0] = new SoftkeyLabel("BEEP\nON", _beeper == true, _beeper is not null);
 
-                // The command set of the meter has no command for the continuity threshold.
-                labels[1] = new SoftkeyLabel("CONTIN\nOHMS", false, false);
+                // The command set of the meter has no command for the continuity
+                // threshold. The tooltip says so.
+                labels[1] = new SoftkeyLabel("CONTIN\nOHMS", false, false, UiText.TipContinOhms);
                 labels[2] = new SoftkeyLabel("HIGH\nINPUT Z", _highInputZ == true, _highInputZ is not null);
                 break;
 

@@ -24,6 +24,10 @@ internal sealed class DisplayPanel : Control
     private string _headerSubtitle = string.Empty;
     private bool _isError;
 
+    // Tooltip for softkey labels that carry an explanation.
+    private readonly ToolTip _toolTip = new();
+    private int _tipIndex = -1;
+
     public DisplayPanel()
     {
         Dock = DockStyle.Fill;
@@ -79,6 +83,9 @@ internal sealed class DisplayPanel : Control
             _softkeys[i] = i < labels.Length ? labels[i] : SoftkeyLabel.None;
         }
 
+        // The labels changed under the mouse: the tooltip is found anew with the next move.
+        _tipIndex = -1;
+        _toolTip.SetToolTip(this, string.Empty);
         Invalidate();
     }
 
@@ -117,7 +124,7 @@ internal sealed class DisplayPanel : Control
         DrawHeader(g, new RectangleF(sideGap, 0, Width - 2 * sideGap, headerHeight));
 
         // Screen
-        var screen = new RectangleF(sideGap, headerHeight, Width - 2 * sideGap, Height - headerHeight - Height * 0.06f);
+        RectangleF screen = ScreenBounds();
         using (var screenBrush = new SolidBrush(PanelTheme.Screen))
         {
             g.FillRectangle(screenBrush, screen);
@@ -218,13 +225,65 @@ internal sealed class DisplayPanel : Control
         }
     }
 
+    /// <summary>The dark area of the display inside the bezel.</summary>
+    private RectangleF ScreenBounds()
+    {
+        float headerHeight = Height * 0.15f;
+        float sideGap = Width * 0.025f;
+        return new RectangleF(sideGap, headerHeight, Width - 2 * sideGap, Height - headerHeight - Height * 0.06f);
+    }
+
+    /// <summary>Height of a softkey label: room for two lines, like the menus of the meter.</summary>
+    private static float SoftkeyHeight(RectangleF screen) => screen.Height * 0.24f;
+
+    /// <summary>Area of the label above the key F1..F5 with the given index (0..4).</summary>
+    private RectangleF SoftkeyBounds(int index, RectangleF screen)
+    {
+        float columnWidth = Width / (float)KeyColumns;
+        float labelHeight = SoftkeyHeight(screen);
+        float top = screen.Bottom - labelHeight - screen.Height * 0.03f;
+        var box = new RectangleF(columnWidth * (index + 1) + columnWidth * 0.04f, top, columnWidth * 0.92f, labelHeight);
+        box.Intersect(screen);
+        return box;
+    }
+
+    /// <summary>Shows the explanation of the softkey label under the mouse as a tooltip.</summary>
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        RectangleF screen = ScreenBounds();
+        int index = -1;
+        for (int i = 0; i < _softkeys.Length; i++)
+        {
+            if (!string.IsNullOrEmpty(_softkeys[i].Tip) && SoftkeyBounds(i, screen).Contains(e.Location))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if (index != _tipIndex)
+        {
+            _tipIndex = index;
+            _toolTip.SetToolTip(this, index < 0 ? string.Empty : _softkeys[index].Tip);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _toolTip.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
     private void DrawSoftkeys(Graphics g, RectangleF screen)
     {
         // The key row below spans the full control width with KeyColumns
         // equal columns. F1..F5 are columns 1..5.
-        float columnWidth = Width / (float)KeyColumns;
-        float labelHeight = screen.Height * 0.24f; // room for two lines, like the menus of the meter
-        float top = screen.Bottom - labelHeight - screen.Height * 0.03f;
+        float labelHeight = SoftkeyHeight(screen);
         float px = Math.Max(6f, labelHeight * 0.38f);
 
         using var font = new Font(PanelTheme.DisplayFont, px, FontStyle.Bold, GraphicsUnit.Pixel);
@@ -247,9 +306,7 @@ internal sealed class DisplayPanel : Control
                 continue;
             }
 
-            float left = columnWidth * (i + 1) + columnWidth * 0.04f;
-            var box = new RectangleF(left, top, columnWidth * 0.92f, labelHeight);
-            box.Intersect(screen);
+            RectangleF box = SoftkeyBounds(i, screen);
             if (box.Width < 8)
             {
                 continue;

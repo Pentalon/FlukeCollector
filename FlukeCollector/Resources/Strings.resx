@@ -244,4 +244,8 @@ Absolute: Y axis from 0   Relative: only the range of the data</value>
   <data name="LabelHistorySize" xml:space="preserve">
     <value>Readings in the list (100 to 10000)</value>
   </data>
+  <data name="TipContinOhms" xml:space="preserve">
+    <value>The continuity threshold can only be set at the meter itself.
+The meter has no remote command for it.</value>
+  </data>
 </root>

@@ -63,6 +63,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.13.0 | Liste der letzten Messwerte anstelle des Buchsenfelds, Größe einstellbar |
 | 0.13.1 | Messwertliste: schmale, selbst gezeichnete Bildlaufleiste statt der von Windows |
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
+| 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.12.0 | MEAS SETUP: EXT TRIG und # SAMPLES bedienbar. Die App folgt Triggerquelle und Sample-Zahl des Geräts, eine laufende Messung ist durch einen Befehl unterbrechbar |
 
 ## 3. Funktionsumfang Version 1
@@ -246,7 +247,7 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 | F2 `TRIGGER` | `EXT TRIG`, `# SAMPLES`, –, `AUTO DELAY`, `SET DELAY` | `TRIG:SOUR EXT\|IMM`, `SAMP:COUN <n>`, `TRIG:DEL:AUTO ON`, `TRIG:DEL <s>`, Abfragen `TRIG:SOUR?`, `SAMP:COUN?`, `TRIG:DEL:AUTO?`, `TRIG:DEL?` | `EXT TRIG` ist ein eigener Schalter neben der Wahl AUTO DELAY / SET DELAY (so am Gerät, Auskunft 2026-11-13). `# SAMPLES` und `SET DELAY` fragen den Wert in einem kleinen Fenster ab (`NumberForm`) |
 | F3 `TEMP UNITS` | `C`, `F`, `K` | `UNIT:TEMP C\|F\|K`, Abfrage `UNIT:TEMP?` | Befehl aus dem Programmers Manual |
 | F4 `dBm REF` | Liste der Bezugswiderstände, drei sichtbar auf F2–F4, F1 und F5 blättern | `CALC:DBM:REF <Ohm>`, Abfrage `CALC:DBM:REF?` | Befehl steht im Programmers Manual, Werteliste (2 bis 8000 Ω) vom 34401A übernommen. Am Gerät bestätigt (2026-11-13). Ohne sichtbare Wirkung in der App, solange sie keine dBm-Anzeige hat |
-| F5 `MORE` (ab 0.14.0) | `BEEP ON`, `CONTIN OHMS`, `HIGH INPUT Z` (Belegung laut Joe, 2026-11-13) | `SYST:BEEP:STAT ON\|OFF`, `VOLT:IMP:AUTO ON\|OFF`, Abfragen mit `?` | Beide Schalter sind invers, solange sie eingeschaltet sind. `CONTIN OHMS` ist gedimmt: Das Programmers Manual nennt keinen Befehl für die Durchgangsschwelle (am Gerät 1, 10, 100, 1000 Ω) |
+| F5 `MORE` (ab 0.14.0) | `BEEP ON`, `CONTIN OHMS`, `HIGH INPUT Z` (Belegung laut Joe, 2026-11-13) | `SYST:BEEP:STAT ON\|OFF`, `VOLT:IMP:AUTO ON\|OFF`, Abfragen mit `?` | Beide Schalter sind invers, solange sie eingeschaltet sind. `CONTIN OHMS` ist gedimmt: Das Programmers Manual nennt keinen Befehl für die Durchgangsschwelle (am Gerät 1, 10, 100, 1000 Ω). Ein Tooltip über der Beschriftung im Display und über der Taste F2 sagt das (ab 0.14.1, `SoftkeyLabel.Tip`) |
 
 - Die aktive Einstellung wird nie angenommen: Beim Öffnen eines Untermenüs und nach jedem Tastendruck fragt die App das Gerät und zeigt, was es antwortet
 - Beantwortet das Gerät eine Abfrage nicht (Befehl in dieser Form unbekannt), sind die Tasten des Untermenüs gedimmt und im Display steht 3 s lang `NOT ANSWERED BY THE METER`. Die Verbindung bleibt bestehen (Neusynchronisieren wie bei der Bereichsabfrage). So zeigt der erste Lauf am Gerät, welche Befehle stimmen
