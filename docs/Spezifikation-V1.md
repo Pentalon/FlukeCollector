@@ -61,6 +61,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.11.0 | MEAS SETUP als Softkey-Menü (RESOLUTN, TRIGGER, TEMP UNITS, dBm REF), Temperatureinheit in Anzeige und CSV |
 | 0.11.1 | Anzeige folgt der gewählten Auflösung (4½, 5½ oder 6½ Stellen) |
 | 0.13.0 | Liste der letzten Messwerte anstelle des Buchsenfelds, Größe einstellbar |
+| 0.13.1 | Messwertliste: schmale, selbst gezeichnete Bildlaufleiste statt der von Windows |
 | 0.12.0 | MEAS SETUP: EXT TRIG und # SAMPLES bedienbar. Die App folgt Triggerquelle und Sample-Zahl des Geräts, eine laufende Messung ist durch einen Befehl unterbrechbar |
 
 ## 3. Funktionsumfang Version 1
@@ -124,7 +125,8 @@ Links neben dem Display, am Platz des Buchsenfelds: eine Liste der zuletzt geles
 - Inhalt: jeder Messwert, den die App empfängt, unabhängig vom Logging und vom Logging-Intervall. Bei mehreren Samples je Trigger eine Zeile je Sample
 - Vermerke im Wortlaut der CSV: `zero on`, `overload` (ohne Wert), `unit F` / `unit K`, `no reading`, `connection lost`, `not connected`, `resumed`, `reconnected`. Eine Unterbrechung ergibt eine Zeile ohne Wert in Rot. Sie wird nicht mit jedem Wiederholungsversuch wiederholt (anders als in der CSV, die im Takt eine Zeile schreibt)
 - Neueste Zeile unten. Die Liste folgt neuen Messwerten, solange sie am Ende steht. Nach dem Zurückblättern bleibt der Ausschnitt stehen, bis wieder ans Ende geblättert wird
-- Blättern: Bildlaufleiste, Mausrad (drei Zeilen), nach einem Klick in die Liste auch Pfeiltasten, Bild auf/ab, Pos1, Ende
+- Blättern: Mausrad (drei Zeilen), Bildlaufleiste, nach einem Klick in die Liste auch Pfeiltasten, Bild auf/ab, Pos1, Ende
+- Bildlaufleiste (ab 0.13.1): selbst gezeichnet, ein schmaler Balken am rechten Rand (2 % der Listenbreite, mindestens 3 Pixel) ohne sichtbare Laufbahn. Er erscheint nur, wenn die Liste mehr Zeilen hat, als sichtbar sind, und wird heller, solange die Maus über der Liste steht. Ziehen verschiebt die Liste, ein Klick neben den Balken springt an diese Stelle. Als Griffzone zählt ein breiterer Streifen am rechten Rand. Die Bildlaufleiste von Windows (0.13.0) nahm der schmalen Liste zu viel Platz
 - Größe im Konfigurationsfenster einstellbar (`HistorySize`): 100 bis 10000 Zeilen, Vorgabe 500. Die ältesten Zeilen fallen heraus. Die Liste liegt nur im Speicher und beginnt bei jedem Programmstart leer
 - Die Schrift richtet sich nach der Breite der Liste (32 Zeichen je Zeile: Uhrzeit 8, Wert 12, Vermerk 10). Längere Vermerke werden mit `…` gekürzt. Die Einheit steht ohne `DC`/`AC`, die Funktion steht im Display
 - Die Anzeige von REAR/FRONT (`ROUT:TERM?`) hat damit keinen Platz mehr im Fenster

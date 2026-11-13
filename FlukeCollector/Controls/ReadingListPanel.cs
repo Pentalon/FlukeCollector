@@ -10,6 +10,8 @@ namespace FlukeCollector.Controls;
 /// with time, value and remark, the newest at the bottom. Drawn relative to
 /// the control size like the rest of the panel. The list follows new
 /// readings as long as it is scrolled to the end.
+/// The scroll bar is drawn by the control itself: a narrow bar at the right
+/// edge that only appears when there are more lines than fit.
 /// </summary>
 internal sealed class ReadingListPanel : Control
 {
@@ -22,10 +24,11 @@ internal sealed class ReadingListPanel : Control
     private const float CharAspect = 0.55f;
 
     private readonly ReadingHistory _history;
-    private readonly VScrollBar _scroll = new() { Minimum = 0, SmallChange = 1, Enabled = false, TabStop = false };
     private int _top;              // index of the first visible line
     private bool _follow = true;   // keep the newest line in view
-    private bool _updatingScroll;
+    private bool _hover;           // mouse is over the list: the scroll bar is drawn brighter
+    private bool _dragging;        // the thumb of the scroll bar is being dragged
+    private float _dragOffset;     // distance from the top of the thumb to the mouse at the start of the drag
 
     public ReadingListPanel(ReadingHistory history)
     {
@@ -37,9 +40,6 @@ internal sealed class ReadingListPanel : Control
                  | ControlStyles.OptimizedDoubleBuffer
                  | ControlStyles.ResizeRedraw
                  | ControlStyles.Selectable, true);
-
-        _scroll.ValueChanged += OnScrollChanged;
-        Controls.Add(_scroll);
 
         _history.Added += OnRowAdded;
         _history.Reset += OnHistoryReset;
@@ -59,6 +59,9 @@ internal sealed class ReadingListPanel : Control
         }
     }
 
+    /// <summary>Width of the scroll bar: narrow, it only shows the position.</summary>
+    private float BarWidth => Math.Max(3f, Screen.Width * 0.02f);
+
     /// <summary>Area of the text: the screen without the scroll bar.</summary>
     private RectangleF TextArea
     {
@@ -66,9 +69,38 @@ internal sealed class ReadingListPanel : Control
         {
             RectangleF screen = Screen;
             float pad = Math.Max(2f, screen.Width * 0.02f);
-            return new RectangleF(screen.X + pad, screen.Y, screen.Width - _scroll.Width - 2 * pad, screen.Height);
+            return new RectangleF(screen.X + pad, screen.Y, screen.Width - BarWidth - 2.5f * pad, screen.Height);
         }
     }
+
+    /// <summary>Path of the scroll bar thumb at the right edge of the screen.</summary>
+    private RectangleF Track
+    {
+        get
+        {
+            RectangleF screen = Screen;
+            float width = BarWidth;
+            float inset = width * 0.6f;
+            return new RectangleF(screen.Right - width - inset, screen.Y + inset, width, screen.Height - 2 * inset);
+        }
+    }
+
+    /// <summary>The thumb: its length shows the visible share of the list, its place the position.</summary>
+    private RectangleF Thumb
+    {
+        get
+        {
+            RectangleF track = Track;
+            int count = Math.Max(1, _history.Count);
+            float height = Math.Clamp(track.Height * VisibleRows / count, Math.Min(track.Height, track.Width * 4), track.Height);
+            int maxTop = MaxTop;
+            float y = maxTop == 0 ? track.Y : track.Y + (track.Height - height) * _top / maxTop;
+            return new RectangleF(track.X, y, track.Width, height);
+        }
+    }
+
+    /// <summary>More lines than fit: there is something to scroll.</summary>
+    private bool CanScroll => _history.Count > VisibleRows;
 
     private float FontPx => Math.Max(7f, TextArea.Width / (LineChars * CharAspect));
 
@@ -77,13 +109,10 @@ internal sealed class ReadingListPanel : Control
     /// <summary>Lines that fit below the header line.</summary>
     private int VisibleRows => Math.Max(1, (int)((TextArea.Height - RowHeight * 1.4f) / RowHeight));
 
-    protected override void OnLayout(LayoutEventArgs levent)
+    protected override void OnResize(EventArgs e)
     {
-        base.OnLayout(levent);
-        RectangleF screen = Screen;
-        int width = SystemInformation.VerticalScrollBarWidth;
-        _scroll.SetBounds((int)(screen.Right - width), (int)screen.Y, width, (int)screen.Height);
-        UpdateScroll();
+        base.OnResize(e);
+        ClampTop(); // the number of visible lines changed
     }
 
     // ---------------------------------------------------------------------
@@ -97,51 +126,25 @@ internal sealed class ReadingListPanel : Control
         if (!_follow)
         {
             // Keep the same lines in view while old ones drop out at the top.
-            _top = Math.Max(0, _top - dropped);
+            _top -= dropped;
         }
 
-        UpdateScroll();
+        ClampTop();
         Invalidate();
     }
 
     private void OnHistoryReset()
     {
         _follow = true;
-        UpdateScroll();
+        ClampTop();
         Invalidate();
     }
 
-    /// <summary>Brings position and range of the scroll bar in line with the list.</summary>
-    private void UpdateScroll()
+    /// <summary>Keeps the first visible line inside the list, at its end while following.</summary>
+    private void ClampTop()
     {
-        int visible = VisibleRows;
         int maxTop = MaxTop;
         _top = _follow ? maxTop : Math.Clamp(_top, 0, maxTop);
-
-        _updatingScroll = true;
-        try
-        {
-            _scroll.Enabled = _history.Count > visible;
-            _scroll.LargeChange = visible;
-
-            // The bar reaches Maximum - LargeChange + 1 at most.
-            _scroll.Maximum = Math.Max(0, _history.Count - 1);
-            _scroll.Value = Math.Clamp(_top, 0, Math.Max(0, _scroll.Maximum - _scroll.LargeChange + 1));
-        }
-        finally
-        {
-            _updatingScroll = false;
-        }
-    }
-
-    private void OnScrollChanged(object? sender, EventArgs e)
-    {
-        if (_updatingScroll)
-        {
-            return;
-        }
-
-        ScrollTo(_scroll.Value);
     }
 
     private void ScrollTo(int top)
@@ -149,7 +152,6 @@ internal sealed class ReadingListPanel : Control
         int maxTop = MaxTop;
         _top = Math.Clamp(top, 0, maxTop);
         _follow = _top >= maxTop; // back at the end: follow new readings again
-        UpdateScroll();
         Invalidate();
     }
 
@@ -167,6 +169,64 @@ internal sealed class ReadingListPanel : Control
     {
         base.OnMouseDown(e);
         Focus(); // the mouse wheel goes to the focused control
+
+        // The bar is narrow, so a wider strip at the right edge counts as the bar.
+        RectangleF track = Track;
+        if (e.Button != MouseButtons.Left || !CanScroll || e.X < track.X - track.Width * 2)
+        {
+            return;
+        }
+
+        RectangleF thumb = Thumb;
+        _dragging = true;
+        Capture = true;
+
+        // On the thumb: drag it from where it was caught. Beside it: the thumb jumps to the mouse.
+        _dragOffset = e.Y >= thumb.Top && e.Y <= thumb.Bottom ? e.Y - thumb.Top : thumb.Height / 2f;
+        DragTo(e.Y);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (_dragging)
+        {
+            DragTo(e.Y);
+        }
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (_dragging)
+        {
+            _dragging = false;
+            Capture = false;
+            Invalidate();
+        }
+    }
+
+    /// <summary>Moves the thumb so that it follows the mouse, and the list with it.</summary>
+    private void DragTo(float mouseY)
+    {
+        RectangleF track = Track;
+        float range = track.Height - Thumb.Height;
+        float position = range <= 0 ? 0 : Math.Clamp((mouseY - _dragOffset - track.Y) / range, 0f, 1f);
+        ScrollTo((int)Math.Round(position * MaxTop));
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        base.OnMouseEnter(e);
+        _hover = true;
+        Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hover = false;
+        Invalidate();
     }
 
     protected override bool IsInputKey(Keys keyData) =>
@@ -260,6 +320,22 @@ internal sealed class ReadingListPanel : Control
                 g.DrawString(row.Remark, font, errorBrush, new RectangleF(x, y, area.Right - x, rowHeight), left);
             }
         }
+
+        DrawScrollBar(g);
+    }
+
+    /// <summary>The thumb alone, without a visible track. Brighter while the mouse is over the list.</summary>
+    private void DrawScrollBar(Graphics g)
+    {
+        if (!CanScroll)
+        {
+            return;
+        }
+
+        RectangleF thumb = Thumb;
+        using GraphicsPath path = PanelButton.RoundedRect(thumb, thumb.Width / 2f);
+        using var brush = new SolidBrush(_hover || _dragging ? PanelTheme.Vfd : PanelTheme.VfdDim);
+        g.FillPath(brush, path);
     }
 
     protected override void Dispose(bool disposing)
