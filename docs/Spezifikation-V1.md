@@ -268,7 +268,9 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 
 ### Trigger und Samples (ab 0.12.0, Samples einzeln ab 0.16.0)
 
-Entscheidungen vom 2026-11-13: EXT TRIG verhält sich wie am Gerät (die App wartet auf den Impuls an der Triggerbuchse). Bei mehreren Samples je Trigger kommt jeder Wert in Anzeige, Liste und Logging, und zwar sofort, wenn er gemessen ist, nicht erst am Ende des Triggers. Mit simuliertem Gerät getestet, am echten Gerät noch zu prüfen.
+Entscheidungen vom 2026-11-13: EXT TRIG verhält sich wie am Gerät (die App wartet auf den Impuls an der Triggerbuchse). Bei mehreren Samples je Trigger kommt jeder Wert in Anzeige, Liste und Logging, und zwar sofort, wenn er gemessen ist, nicht erst am Ende des Triggers. Mit simuliertem Gerät getestet.
+
+Am Gerät bestätigt (Joe, 2026-11-13, Version 0.16.0): Bei eingeschaltetem EXT TRIG löst die Taste TRIG der App eine Messung aus wie die Taste am Gerät. Nach dem Beenden der App ist die TRIG-Taste am Gerät wieder bedienbar. Damit trägt auch die Annahme, dass eine neue Verbindung das Warten auf den Trigger beendet. „Connection lost“ nach einer Unterbrechung ist seit 0.16.0 nicht mehr aufgetreten. Nicht geprüft ist ein Impuls an der Triggerbuchse.
 
 - Triggerquelle (EXT TRIG ein/aus) und Sample-Zahl sind seit 0.16.0 Einstellungen der App. Beim ersten Verbinden übernimmt sie, was am Gerät steht (`TRIG:SOUR?`, `SAMP:COUN?`, ohne Antwort: Sofort-Trigger, 1 Sample). Danach gelten die Werte der App, auch nach einem Neuaufbau der Verbindung
 - Das Gerät selbst läuft immer mit `TRIG:COUN 1` und `SAMP:COUN 1`. Die App holt die Samples einzeln mit je einem `READ?`. Grund: Mit `SAMP:COUN n` liefert `READ?` alle Werte erst am Ende in einem Block (so in 0.12.0 bis 0.15.0, mit geschätzten Zeitstempeln). Jetzt trägt jeder Messwert seinen echten Zeitpunkt
@@ -435,7 +437,7 @@ Ablage:
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
-- Am Gerät prüfen (Diagnose-Protokoll einschalten): externer Trigger (`TRIG:SOUR EXT`, wartet `READ?`, beendet eine neue Verbindung das Warten, werden die Tasten nach dem Beenden frei), mehrere Samples (`SAMP:COUN`, Format der Antwort)
+- Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)
 - MEAS SETUP am Gerät prüfen: `NPLC` in DCI und Ω (DCV ist bestätigt), `TRIG:DEL`, `UNIT:TEMP`, `CALC:DBM:REF`. Dauer einer Messung bei 100 PLC, auch beim Beenden der App (Freigabe der Tasten)
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
 - Erledigt (Test 2026-11-10): Mit der geordneten Freigabe sind die Tasten am Gerät nach dem Beenden der App wieder bedienbar
