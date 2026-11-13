@@ -10,7 +10,8 @@ namespace FlukeCollector.Device;
 /// <param name="TempUnit">Unit of a temperature value as set on the meter: C, F or K.</param>
 /// <param name="Nplc">Integration time in power line cycles, NaN when the function has none or it is unknown. It sets the number of digits the meter shows.</param>
 /// <param name="ExternalTrigger">True when the meter measures on an external trigger instead of continuously.</param>
-internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C', double Nplc = double.NaN, bool ExternalTrigger = false)
+/// <param name="Triggered">True for the reading an external trigger (or the TRIG key) started: the first of its samples.</param>
+internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C', double Nplc = double.NaN, bool ExternalTrigger = false, bool Triggered = false)
 {
     /// <summary>The meter reports 9.9E+37 for an overload.</summary>
     public bool IsOverload => Math.Abs(Value) >= 9.0e37;

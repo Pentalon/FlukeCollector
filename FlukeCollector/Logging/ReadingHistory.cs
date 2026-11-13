@@ -5,7 +5,9 @@ namespace FlukeCollector.Logging;
 /// <summary>One line of the reading list: time, value with unit, remark.</summary>
 /// <param name="Value">Empty for lines without a value (interruption, overload).</param>
 /// <param name="Remark">Same wording as the remark column of the CSV file.</param>
-internal readonly record struct HistoryRow(DateTime Time, string Value, string Remark);
+/// <param name="Number">The value in the base unit as the meter reported it, for saving. Null for lines without a value.</param>
+/// <param name="Function">Name of the function as written to a CSV file, e.g. DCV.</param>
+internal readonly record struct HistoryRow(DateTime Time, string Value, string Remark, double? Number = null, string Function = "");
 
 /// <summary>
 /// The last readings for the list in the main window, independent of the
@@ -31,6 +33,9 @@ internal sealed class ReadingHistory
     // Remark of the interruption line written last, so it is not repeated
     // with every retry.
     private string _lastEvent = string.Empty;
+
+    // Function of the last reading, for lines without a value.
+    private string _function = string.Empty;
 
     public ReadingHistory(int capacity)
     {
@@ -81,6 +86,11 @@ internal sealed class ReadingHistory
         _interrupted = false;
         _lastEvent = string.Empty;
 
+        if (reading.Triggered)
+        {
+            remark = Join(remark, CsvLogger.RemarkExtTrigger);
+        }
+
         string value = string.Empty;
         if (reading.IsOverload)
         {
@@ -102,7 +112,32 @@ internal sealed class ReadingHistory
             remark = Join(remark, reading.TempUnit == 'F' ? ReadingFormatter.RemarkUnitF : ReadingFormatter.RemarkUnitK);
         }
 
-        Append(new HistoryRow(reading.Timestamp, value, remark));
+        _function = ReadingFormatter.FunctionName(reading.Function);
+        Append(new HistoryRow(reading.Timestamp, value, remark, reading.IsOverload ? null : reading.Value, _function));
+    }
+
+    /// <summary>Empties the list.</summary>
+    public void Clear()
+    {
+        _start = 0;
+        Count = 0;
+        Reset?.Invoke();
+    }
+
+    /// <summary>
+    /// Writes the list to a file in the format of the logging files
+    /// (timestamp;value;function;remark), so it can be opened like one.
+    /// Throws IOException or UnauthorizedAccessException when that fails.
+    /// </summary>
+    public void Save(string path)
+    {
+        using var writer = new StreamWriter(path, append: false, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        writer.WriteLine(CsvLogger.Header);
+        for (int i = 0; i < Count; i++)
+        {
+            HistoryRow row = this[i];
+            writer.WriteLine(CsvLogger.FormatRow(row.Time, row.Number, row.Function, row.Remark));
+        }
     }
 
     /// <summary>
@@ -137,7 +172,7 @@ internal sealed class ReadingHistory
         }
 
         _lastEvent = remark;
-        Append(new HistoryRow(time, string.Empty, remark));
+        Append(new HistoryRow(time, string.Empty, remark, null, _function));
     }
 
     private void Append(HistoryRow row)

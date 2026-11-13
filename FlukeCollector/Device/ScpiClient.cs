@@ -97,11 +97,17 @@ internal sealed class ScpiClient : IDisposable
     /// the socket is closed only after that answer has arrived. Then the meter
     /// has processed SYST:LOC for sure.
     /// </remarks>
-    public async Task ReleaseAsync(TimeSpan timeout)
+    /// <param name="settings">Commands sent first, to leave the meter with the wanted settings.</param>
+    public async Task ReleaseAsync(TimeSpan timeout, IReadOnlyList<string>? settings = null)
     {
         try
         {
             using var timeoutSource = new CancellationTokenSource(timeout);
+            foreach (string command in settings ?? Array.Empty<string>())
+            {
+                await WriteAsync(command, timeoutSource.Token).ConfigureAwait(false);
+            }
+
             await WriteAsync("SYST:LOC", timeoutSource.Token).ConfigureAwait(false);
             await WriteAsync("*IDN?", timeoutSource.Token).ConfigureAwait(false);
 

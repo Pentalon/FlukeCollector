@@ -46,6 +46,10 @@ internal static class UiText
     public static string LabelDataFolder => Get(nameof(LabelDataFolder));
     public static string LabelDiagnostics => Get(nameof(LabelDiagnostics));
     public static string LabelHistorySize => Get(nameof(LabelHistorySize));
+    public static string HistorySave => Get(nameof(HistorySave));
+    public static string HistoryClear => Get(nameof(HistoryClear));
+    public static string HistoryClearConfirm => Get(nameof(HistoryClearConfirm));
+    public static string ErrorSaveHistory => Get(nameof(ErrorSaveHistory));
     public static string CheckTrace => Get(nameof(CheckTrace));
     public static string LabelVersion => Get(nameof(LabelVersion));
     public static string LabelInstrument => Get(nameof(LabelInstrument));

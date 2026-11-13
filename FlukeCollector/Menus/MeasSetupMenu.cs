@@ -34,12 +34,6 @@ internal sealed class MeasSetupMenu
     /// </remarks>
     public const double MaxDelaySeconds = 3;
 
-    /// <summary>
-    /// The sample count is limited so that the samples of one trigger take
-    /// about this long at most, with the settings at the time of the entry.
-    /// </summary>
-    private const double MaxBlockSeconds = 8;
-
     // Integration times in power line cycles, as offered by the meter.
     private static readonly double[] NplcValues = { 0.02, 0.2, 1, 10, 100 };
 
@@ -76,7 +70,6 @@ internal sealed class MeasSetupMenu
     private int _samples = 1;
     private bool _autoDelay;
     private double _delay;
-    private double _nplc = double.NaN;
     private int _dbmStart;
 
     // Page MORE: state of the two switches, null when the meter did not answer.
@@ -250,13 +243,12 @@ internal sealed class MeasSetupMenu
                 }
                 else if (index == 1)
                 {
-                    int most = (int)Math.Clamp(MaxBlockSeconds / MeterFunctions.SampleSeconds(_nplc, _delay), 1, MeterFunctions.MaxSamples);
-                    if (_askSamples(Math.Min(_samples, most), most) is not { } samples)
+                    if (_askSamples(_samples, MeterFunctions.MaxSamples) is not { } samples)
                     {
                         return; // cancelled
                     }
 
-                    _send($"SAMP:COUN {Math.Clamp(samples, 1, most).ToString(CultureInfo.InvariantCulture)}");
+                    _send($"SAMP:COUN {Math.Clamp(samples, 1, MeterFunctions.MaxSamples).ToString(CultureInfo.InvariantCulture)}");
                 }
                 else if (index == 3)
                 {
@@ -341,13 +333,11 @@ internal sealed class MeasSetupMenu
             case Page.Trigger:
                 // All queries at once: while the meter waits for a trigger,
                 // every new round of queries interrupts that wait.
-                string? prefix = MeterFunctions.NplcPrefix(Function);
                 Task<string?> source = _query("TRIG:SOUR?");
                 Task<string?> count = _query("SAMP:COUN?");
                 Task<string?> auto = _query("TRIG:DEL:AUTO?");
                 Task<string?> delay = _query("TRIG:DEL?");
-                Task<string?> time = prefix is null ? Task.FromResult<string?>(null) : _query($"{prefix}:NPLC?");
-                await Task.WhenAll(source, count, auto, delay, time).ConfigureAwait(true);
+                await Task.WhenAll(source, count, auto, delay).ConfigureAwait(true);
 
                 if (epoch == _epoch
                     && source.Result is { } sourceText
@@ -359,7 +349,6 @@ internal sealed class MeasSetupMenu
                     _samples = (int)Math.Clamp(Math.Round(samples), 1, MeterFunctions.MaxSamples);
                     _autoDelay = autoText.Trim() is "1" or "ON";
                     _delay = Math.Max(0, seconds);
-                    _nplc = TryNumber(time.Result, out double cycles) ? cycles : double.NaN;
                     known = true;
                 }
 

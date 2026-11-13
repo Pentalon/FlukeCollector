@@ -48,7 +48,7 @@ public partial class MainForm : Form
         Text = AppInfo.Title;
         _settings = AppSettings.Load(out _settingsLoadError);
         _history = new ReadingHistory(_settings.HistorySize);
-        _readingList = new ReadingListPanel(_history);
+        _readingList = new ReadingListPanel(_history) { ContextMenuStrip = BuildHistoryMenu() };
         _logger = new CsvLogger(_session);
         _measMenu = new MeasSetupMenu(_session.QueryAsync, _session.Enqueue, AskTriggerDelay, AskSamples);
         BuildFrontPanel();
@@ -197,6 +197,57 @@ public partial class MainForm : Form
     // Key handlers. No device communication yet: they only show that the
     // key was recognized. The real functions follow step by step.
     // ---------------------------------------------------------------------
+
+    /// <summary>Right click on the list of readings: save it as a CSV file, or empty it.</summary>
+    private ContextMenuStrip BuildHistoryMenu()
+    {
+        var save = new ToolStripMenuItem(UiText.HistorySave, null, (_, _) => SaveHistory());
+        var clear = new ToolStripMenuItem(UiText.HistoryClear, null, (_, _) => ClearHistory());
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(save);
+        menu.Items.Add(clear);
+        menu.Opening += (_, _) => save.Enabled = clear.Enabled = _history.Count > 0;
+        return menu;
+    }
+
+    private void SaveHistory()
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Filter = "CSV (*.csv)|*.csv",
+            DefaultExt = "csv",
+            FileName = $"readings-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
+            OverwritePrompt = true,
+        };
+        if (Directory.Exists(_settings.DataFolder))
+        {
+            dialog.InitialDirectory = _settings.DataFolder;
+        }
+
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        try
+        {
+            _history.Save(dialog.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"{UiText.ErrorSaveHistory}\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    /// <summary>Empties the list of readings after a confirmation. The CSV files are not touched.</summary>
+    private void ClearHistory()
+    {
+        string question = string.Format(UiText.HistoryClearConfirm, _history.Count);
+        if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+        {
+            _history.Clear();
+        }
+    }
 
     /// <summary>Address of the meter as shown top right in the display.</summary>
     private string TargetText => $"{_settings.Host}:{_settings.Port}";

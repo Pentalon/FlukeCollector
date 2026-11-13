@@ -29,6 +29,9 @@ internal sealed class CsvLogger
     public const string RemarkNotConnected = "not connected";
     public const string RemarkOverload = "overload";
 
+    /// <summary>On the first reading an external trigger (or the TRIG key) started.</summary>
+    public const string RemarkExtTrigger = "ext trigger";
+
     /// <summary>On every row while the zero function of the meter is on: the values are relative.</summary>
     public const string RemarkZeroOn = "zero on";
 
@@ -264,6 +267,11 @@ internal sealed class CsvLogger
             {
                 string remark = interrupted ? _resumeRemark : string.Empty;
                 interrupted = false;
+                if (reading.Triggered)
+                {
+                    remark = remark.Length == 0 ? RemarkExtTrigger : remark + ", " + RemarkExtTrigger;
+                }
+
                 if (reading.IsOverload)
                 {
                     remark = remark.Length == 0 ? RemarkOverload : remark + ", " + RemarkOverload;
