@@ -57,6 +57,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.10.5 | Ausbleibender Messwert: Neustart der Messung über neue Verbindung, `READ?`-Antwort mit mehreren Werten wird gelesen |
 | 0.10.6 | CSV vermerkt eingeschaltetes ZERO |
 | 0.10.7 | ZERO-Vermerk in jeder Zeile |
+| 0.10.8 | Buchsenfeld: REAR/FRONT als runde Tasten mit Beschriftung darüber |
 
 ## 3. Funktionsumfang Version 1
 
@@ -98,7 +99,7 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | Freier Platz über der Power-Taste (am Gerät der USB-Anschluss) | Zahnrad-Symbol ohne Beschriftung (intern APP SETUP): öffnet das Konfigurationsfenster des Programms |
 | Netzschalter | Runde grüne Taste mit Power-Symbol: beendet das Programm, wie das X des Fensters |
 | MEAS SETUP | NPLC, Filter, Eingangsimpedanz, Trigger-Delay |
-| Buchsenfeld links | Nur Anzeige Front/Rear |
+| Buchsenfeld links | Nur Anzeige. REAR und FRONT sind runde Tasten im Durchmesser der Buchsen, die Beschriftung steht darüber. `400 mA` und `10A` stehen seitlich neben den Strombuchsen |
 | BACK | Zurück in Softkey-Menüs |
 
 Statt des Fluke-Logos ein eigener Schriftzug.

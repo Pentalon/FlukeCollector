@@ -67,10 +67,27 @@ internal sealed class TerminalPanel : Control
             Alignment = StringAlignment.Center,
             LineAlignment = StringAlignment.Center,
         };
+        using var rightAligned = new StringFormat
+        {
+            Alignment = StringAlignment.Far,
+            LineAlignment = StringAlignment.Center,
+        };
+        using var leftAligned = new StringFormat(StringFormatFlags.NoWrap)
+        {
+            Alignment = StringAlignment.Near,
+            LineAlignment = StringAlignment.Center,
+        };
 
+        // Two columns of jacks. The FRONT / REAR buttons below have the same
+        // diameter as the jacks and sit in the same columns.
         float colInput = w * 0.30f;
         float colSense = w * 0.68f;
         float jack = Math.Min(w * 0.17f, h * 0.15f);
+        float row1 = h * 0.28f;
+        float row2 = h * 0.46f;
+        float row3 = h * 0.64f;
+        float labelRow = h * 0.775f;
+        float buttonRow = h * 0.89f;
 
         // Column titles
         g.DrawString("INPUT", bold, textBrush, new RectangleF(colInput - w * 0.25f, h * 0.03f, w * 0.5f, px * 1.4f), center);
@@ -78,23 +95,27 @@ internal sealed class TerminalPanel : Control
         g.DrawString("V Ω", small, textBrush, new RectangleF(colInput - w * 0.25f, h * 0.03f + px * 1.3f, w * 0.5f, px * 1.2f), center);
         g.DrawString("4W Ω", small, textBrush, new RectangleF(colSense - w * 0.25f, h * 0.03f + px * 1.3f, w * 0.5f, px * 1.2f), center);
 
-        // Upper four jacks
-        DrawJack(g, colInput, h * 0.30f, jack, PanelTheme.JackRed);
-        DrawJack(g, colSense, h * 0.30f, jack, PanelTheme.JackRed);
-        DrawJack(g, colInput, h * 0.50f, jack, PanelTheme.JackBlack);
-        DrawJack(g, colSense, h * 0.50f, jack, PanelTheme.JackBlack);
-        g.DrawString("HI", bold, redBrush, new RectangleF(w * 0.84f, h * 0.30f - px, w * 0.16f, px * 2), center);
-        g.DrawString("LO", bold, textBrush, new RectangleF(w * 0.84f, h * 0.50f - px, w * 0.16f, px * 2), center);
+        // Voltage / resistance jacks
+        DrawJack(g, colInput, row1, jack, PanelTheme.JackRed);
+        DrawJack(g, colSense, row1, jack, PanelTheme.JackRed);
+        DrawJack(g, colInput, row2, jack, PanelTheme.JackBlack);
+        DrawJack(g, colSense, row2, jack, PanelTheme.JackBlack);
+        g.DrawString("HI", bold, redBrush, new RectangleF(w * 0.84f, row1 - px, w * 0.16f, px * 2), center);
+        g.DrawString("LO", bold, textBrush, new RectangleF(w * 0.84f, row2 - px, w * 0.16f, px * 2), center);
 
-        // Current jacks
-        DrawJack(g, colInput, h * 0.70f, jack, PanelTheme.JackRed);
-        DrawJack(g, colSense, h * 0.70f, jack, PanelTheme.JackRed);
-        g.DrawString("400mA", small, redBrush, new RectangleF(colInput - w * 0.25f, h * 0.70f + jack * 0.55f, w * 0.5f, px * 1.2f), center);
-        g.DrawString("10A", bold, redBrush, new RectangleF(colSense - w * 0.25f, h * 0.70f + jack * 0.55f, w * 0.5f, px * 1.2f), center);
+        // Current jacks, labelled at the sides like on the meter
+        DrawJack(g, colInput, row3, jack, PanelTheme.JackRed);
+        DrawJack(g, colSense, row3, jack, PanelTheme.JackRed);
+        float gap = jack * 0.12f;
+        g.DrawString("400\nmA", small, redBrush, new RectangleF(0, row3 - px * 1.3f, colInput - jack / 2 - gap, px * 2.6f), rightAligned);
+        float rightOfSense = colSense + jack / 2 + gap;
+        g.DrawString("10A", bold, redBrush, new RectangleF(rightOfSense, row3 - px, w - rightOfSense, px * 2), leftAligned);
 
-        // FRONT / REAR indicator
-        DrawSelector(g, colInput, h * 0.92f, w * 0.30f, h * 0.085f, "REAR", _selection == TerminalSelection.Rear, bold);
-        DrawSelector(g, colSense, h * 0.92f, w * 0.30f, h * 0.085f, "FRONT", _selection == TerminalSelection.Front, bold);
+        // FRONT / REAR: label above, round button below
+        g.DrawString("REAR", bold, textBrush, new RectangleF(colInput - w * 0.25f, labelRow - px * 0.7f, w * 0.5f, px * 1.4f), center);
+        g.DrawString("FRONT", bold, textBrush, new RectangleF(colSense - w * 0.25f, labelRow - px * 0.7f, w * 0.5f, px * 1.4f), center);
+        DrawRoundButton(g, colInput, buttonRow, jack, _selection == TerminalSelection.Rear);
+        DrawRoundButton(g, colSense, buttonRow, jack, _selection == TerminalSelection.Front);
     }
 
     private static void DrawJack(Graphics g, float cx, float cy, float diameter, Color color)
@@ -109,20 +130,21 @@ internal sealed class TerminalPanel : Control
         g.FillEllipse(hole, inner);
     }
 
-    private static void DrawSelector(Graphics g, float cx, float cy, float width, float height, string text, bool active, Font font)
+    /// <summary>Round push button in the size of a jack. The selected one is drawn pressed with a lit ring.</summary>
+    private static void DrawRoundButton(Graphics g, float cx, float cy, float diameter, bool active)
     {
-        var box = new RectangleF(cx - width / 2, cy - height / 2, width, height);
-        using GraphicsPath path = PanelButton.RoundedRect(box, height * 0.3f);
-        using var back = new SolidBrush(active ? PanelTheme.KeyDark : PanelTheme.KeyLight);
-        using var fore = new SolidBrush(active ? PanelTheme.Vfd : PanelTheme.BodyDark);
-        using var pen = new Pen(PanelTheme.BodyDark, Math.Max(1f, height * 0.06f));
-        using var center = new StringFormat(StringFormatFlags.NoWrap)
-        {
-            Alignment = StringAlignment.Center,
-            LineAlignment = StringAlignment.Center,
-        };
-        g.FillPath(back, path);
-        g.DrawPath(pen, path);
-        g.DrawString(text, font, fore, box, center);
+        // Collar around the button
+        var collar = new RectangleF(cx - diameter / 2, cy - diameter / 2, diameter, diameter);
+        using var collarBrush = new SolidBrush(PanelTheme.KeyLight);
+        using var collarPen = new Pen(PanelTheme.BodyDark, Math.Max(1f, diameter * 0.05f));
+        g.FillEllipse(collarBrush, collar);
+        g.DrawEllipse(collarPen, collar);
+
+        // Button cap
+        var cap = RectangleF.Inflate(collar, -diameter * 0.13f, -diameter * 0.13f);
+        using var capBrush = new SolidBrush(active ? PanelTheme.BodyDark : PanelTheme.Body);
+        using var capPen = new Pen(active ? PanelTheme.Vfd : PanelTheme.BodyDark, Math.Max(1f, diameter * (active ? 0.07f : 0.04f)));
+        g.FillEllipse(capBrush, cap);
+        g.DrawEllipse(capPen, cap);
     }
 }
