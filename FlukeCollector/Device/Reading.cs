@@ -8,7 +8,8 @@ namespace FlukeCollector.Device;
 /// <param name="AutoRange">True when the meter selects the range itself.</param>
 /// <param name="Zero">True while the zero (null) function of the meter is on: values are relative.</param>
 /// <param name="TempUnit">Unit of a temperature value as set on the meter: C, F or K.</param>
-internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C')
+/// <param name="Nplc">Integration time in power line cycles, NaN when the function has none or it is unknown. It sets the number of digits the meter shows.</param>
+internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C', double Nplc = double.NaN)
 {
     /// <summary>The meter reports 9.9E+37 for an overload.</summary>
     public bool IsOverload => Math.Abs(Value) >= 9.0e37;

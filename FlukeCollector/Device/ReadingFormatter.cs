@@ -27,9 +27,12 @@ internal static class ReadingFormatter
             return (reading.Function is "CONT" or "DIOD" ? Open : Overload, unit);
         }
 
+        // Like the meter: a short integration time shows fewer digits.
+        int dropped = DroppedDigits(reading.Nplc);
+
         if (!scalable)
         {
-            return (FormatNumber(reading.Value), unit);
+            return (FormatNumber(reading.Value, Digits - dropped), unit);
         }
 
         // Like the meter: prefix and number of decimals follow the range.
@@ -37,7 +40,7 @@ internal static class ReadingFormatter
         {
             (double rangeFactor, string rangePrefix) = RangeScale(reading.Range, BaseUnit(reading.Function));
             double scaledRange = reading.Range * rangeFactor;
-            int decimals = Math.Clamp(6 - (int)Math.Floor(Math.Log10(scaledRange) + 1e-9), 0, 6);
+            int decimals = Math.Clamp(6 - (int)Math.Floor(Math.Log10(scaledRange) + 1e-9) - dropped, 0, 6);
             string text = (reading.Value * rangeFactor).ToString("F" + decimals, CultureInfo.InvariantCulture);
             return (text, rangePrefix + unit);
         }
@@ -45,8 +48,20 @@ internal static class ReadingFormatter
         // No range known (frequency, period): prefix by magnitude.
         (double factor, string prefix) = PrefixFor(reading.Value);
 
-        return (FormatNumber(reading.Value * factor), prefix + unit);
+        return (FormatNumber(reading.Value * factor, Digits - dropped), prefix + unit);
     }
+
+    /// <summary>
+    /// Digits the meter leaves out at the given integration time, compared
+    /// with the full 6 1/2 digits. Menu of the 8846A: 0.02 PLC = 4 1/2 digits,
+    /// 0.2 and 1 PLC = 5 1/2 digits, 10 and 100 PLC = 6 1/2 digits.
+    /// </summary>
+    public static int DroppedDigits(double nplc) => nplc switch
+    {
+        < 0.1 => 2,
+        < 5 => 1,
+        _ => 0, // also when unknown (NaN)
+    };
 
     /// <summary>
     /// Engineering prefix for a magnitude: factor to multiply with, and the
@@ -250,15 +265,15 @@ internal static class ReadingFormatter
         _ => string.Empty,
     };
 
-    private static string FormatNumber(double value)
+    private static string FormatNumber(double value, int digits = Digits)
     {
         double abs = Math.Abs(value);
         int integerDigits = abs < 1 ? 1 : (int)Math.Floor(Math.Log10(abs)) + 1;
-        int decimals = Math.Clamp(Digits - integerDigits, 0, Digits - 1);
+        int decimals = Math.Clamp(digits - integerDigits, 0, digits - 1);
         string text = value.ToString("F" + decimals, CultureInfo.InvariantCulture);
 
         // Rounding can add a digit (999.99996 -> 1000.0000). Drop one decimal then.
-        if (decimals > 0 && text.Count(char.IsDigit) > Digits)
+        if (decimals > 0 && text.Count(char.IsDigit) > digits)
         {
             text = value.ToString("F" + (decimals - 1), CultureInfo.InvariantCulture);
         }

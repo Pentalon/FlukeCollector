@@ -34,6 +34,9 @@ internal sealed class MeterSession
     // Functions in which the meter did not answer the query for the zero state.
     private readonly HashSet<string> _noZeroQuery = new();
 
+    // Functions in which the meter did not answer the query for the integration time.
+    private readonly HashSet<string> _noNplcQuery = new();
+
     // The meter did not answer the query for the temperature unit.
     private bool _noTempUnitQuery;
 
@@ -244,6 +247,7 @@ internal sealed class MeterSession
         DropPending();
         _noRangeQuery.Clear();
         _noZeroQuery.Clear();
+        _noNplcQuery.Clear();
         _noTempUnitQuery = false;
 
         // Over LAN the meter does not switch to remote by itself.
@@ -286,6 +290,7 @@ internal sealed class MeterSession
         bool autoRange = true;
         bool zero = false;
         char tempUnit = 'C';
+        double nplc = double.NaN;
         long rangeCheckedAt = 0;
         bool refresh = true; // function and range have to be read from the meter
 
@@ -317,6 +322,7 @@ internal sealed class MeterSession
                 function = await QueryFunctionAsync(client, ct).ConfigureAwait(false);
                 zero = await QueryZeroAsync(client, function, ct).ConfigureAwait(false);
                 tempUnit = await QueryTempUnitAsync(client, function, ct).ConfigureAwait(false);
+                nplc = await QueryNplcAsync(client, function, ct).ConfigureAwait(false);
             }
 
             // With autoranging the meter changes the range by itself, so it is
@@ -345,7 +351,7 @@ internal sealed class MeterSession
                 SetState(MeterState.Connected, InstrumentId);
             }
 
-            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit));
+            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc));
 
             int rest = MinPeriodMs - (int)(clock.ElapsedMilliseconds - started);
             if (rest > 0)
@@ -459,6 +465,32 @@ internal sealed class MeterSession
             _noTempUnitQuery = true;
             await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
             return 'C';
+        }
+    }
+
+    /// <summary>
+    /// Integration time of the active function in power line cycles. Asked
+    /// after every command. NaN for functions without it and when the meter
+    /// does not answer; then the display shows all digits.
+    /// </summary>
+    private async Task<double> QueryNplcAsync(ScpiClient client, string function, CancellationToken ct)
+    {
+        string? prefix = MeterFunctions.NplcPrefix(function);
+        if (prefix is null || _noNplcQuery.Contains(function))
+        {
+            return double.NaN;
+        }
+
+        try
+        {
+            string answer = await client.QueryAsync($"{prefix}:NPLC?", RangeTimeout, ct).ConfigureAwait(false);
+            return double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex) when (ex is TimeoutException or FormatException)
+        {
+            _noNplcQuery.Add(function);
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return double.NaN;
         }
     }
 

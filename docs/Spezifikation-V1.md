@@ -59,6 +59,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.10.7 | ZERO-Vermerk in jeder Zeile |
 | 0.10.8 | Buchsenfeld: REAR/FRONT als runde Tasten mit Beschriftung darüber |
 | 0.11.0 | MEAS SETUP als Softkey-Menü (RESOLUTN, TRIGGER, TEMP UNITS, dBm REF), Temperatureinheit in Anzeige und CSV |
+| 0.11.1 | Anzeige folgt der gewählten Auflösung (4½, 5½ oder 6½ Stellen) |
 
 ## 3. Funktionsumfang Version 1
 
@@ -235,7 +236,8 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 - `EXT TRIG` und `# SAMPLES` sind gesperrt, weil die App jede Messung selbst auslöst (`TRIG:SOUR IMM`, `SAMP:COUN 1`, bei jedem Verbindungsaufbau gesetzt). Mit externem Trigger bliebe `READ?` ohne Antwort
 - Das Trigger-Delay ist auf 3 s begrenzt (`MeasSetupMenu.MaxDelaySeconds`), das Gerät ließe 3600 s zu. Grund: Die App wartet höchstens 10 s auf einen Messwert und wertet längeres Warten als ausbleibenden Messwert
 - Das Menü schließt sich bei MEAS SETUP, bei BACK aus der ersten Ebene, bei einem Funktionswechsel, bei Verbindungsverlust und beim Start des Loggings. Während des Loggings lässt es sich nicht öffnen
-- Die App passt die Zahl der angezeigten Stellen noch nicht an die gewählte Auflösung an: Auch bei `4 DIGIT` zeigt sie die Stellen des Bereichs
+- Stellenzahl (ab 0.11.1): Die App fragt `<Funktion>:NPLC?` nach jedem Befehl ab (`Reading.Nplc`) und zeigt so viele Stellen wie das Gerät: 0,02 PLC = 4½ Stellen (zwei Nachkommastellen weniger), 0,2 und 1 PLC = 5½ Stellen (eine weniger), 10 und 100 PLC = 6½ Stellen (`ReadingFormatter.DroppedDigits`). Im 100-mV-Bereich steht bei `4 DIGIT` z. B. `0.02 mV DC`. CSV und Plot behalten den vollen Wert des Geräts. Beantwortet das Gerät die Abfrage nicht, zeigt die App alle Stellen
+- Am Gerät bestätigt (2026-11-13, DCV): `VOLT:DC:NPLC 0.02` stellt das Gerät auf 4½ Stellen, die Abfrage `VOLT:DC:NPLC?` wird beantwortet (Auswahl im Menü erscheint invers)
 - Temperatureinheit: Die App fragt `UNIT:TEMP?` nach jedem Befehl ab, solange eine Temperaturfunktion aktiv ist (`Reading.TempUnit`). Anzeige und Plot zeigen `°C`, `°F` oder `K`. Die CSV hat keine Spalte für die Einheit, deshalb steht bei °F und K in jeder Zeile der Vermerk `unit F` bzw. `unit K`. Beim Laden einer Datei bestimmt dieser Vermerk die Einheit (`ReadingFormatter.UnitForRow`)
 - Die im ersten Entwurf vorgesehenen Einstellungen Filter, Eingangsimpedanz und Autozero stehen am Gerät nicht unter MEAS SETUP. Sie liegen vermutlich auf der Seite `MORE` oder auf den Softkeys der Messfunktionen
 
@@ -383,7 +385,6 @@ Ablage:
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
 - MEAS SETUP: Belegung der Seite `MORE` (Foto vom Gerät), Menü RESOLUTN in ACV und den übrigen Funktionen
-- MEAS SETUP am Gerät prüfen: `NPLC`, `TRIG:DEL`, `UNIT:TEMP`, `CALC:DBM:REF`. Dauer einer Messung bei 100 PLC, auch beim Beenden der App (Freigabe der Tasten)
-- Anzeige an die gewählte Auflösung anpassen (4, 5 oder 6 Stellen)
+- MEAS SETUP am Gerät prüfen: `NPLC` in DCI und Ω (DCV ist bestätigt), `TRIG:DEL`, `UNIT:TEMP`, `CALC:DBM:REF`. Dauer einer Messung bei 100 PLC, auch beim Beenden der App (Freigabe der Tasten)
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
 - Erledigt (Test 2026-11-10): Mit der geordneten Freigabe sind die Tasten am Gerät nach dem Beenden der App wieder bedienbar
