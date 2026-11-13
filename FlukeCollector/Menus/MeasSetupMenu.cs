@@ -5,7 +5,8 @@ namespace FlukeCollector.Menus;
 
 /// <summary>
 /// The softkey menu behind MEAS SETUP, in the arrangement of the 8846A:
-/// RESOLUTN, TRIGGER, TEMP UNITS, dBm REF, MORE. The class only knows the
+/// RESOLUTN, TRIGGER, TEMP UNITS, dBm REF, and behind MORE: BEEP ON,
+/// CONTIN OHMS, HIGH INPUT Z. The class only knows the
 /// menu: it gets functions to send a command, to ask the meter and to ask
 /// the user for a number, and it reports changes with an event.
 /// The active setting is never assumed. After every key press the meter is
@@ -21,6 +22,7 @@ internal sealed class MeasSetupMenu
         Trigger,
         TempUnit,
         DbmRef,
+        More,
     }
 
     /// <summary>Longest trigger delay the menu accepts, in seconds.</summary>
@@ -76,6 +78,10 @@ internal sealed class MeasSetupMenu
     private double _nplc = double.NaN;
     private int _dbmStart;
 
+    // Page MORE: state of the two switches, null when the meter did not answer.
+    private bool? _beeper;
+    private bool? _highInputZ;
+
     /// <param name="query">Asks the meter. Null when it does not answer.</param>
     /// <param name="send">Sends a command that has no answer.</param>
     /// <param name="askDelay">Asks the user for a trigger delay in seconds, starting from the given value. Null when cancelled.</param>
@@ -109,6 +115,7 @@ internal sealed class MeasSetupMenu
             + (_answered && !_autoDelay ? $"   DELAY {_delay.ToString("0.######", CultureInfo.InvariantCulture)} s" : string.Empty),
         Page.TempUnit => "MEAS > TEMP UNIT",
         Page.DbmRef => "MEAS > dBm REF",
+        Page.More => "MEAS > MORE",
         _ => string.Empty,
     };
 
@@ -125,7 +132,7 @@ internal sealed class MeasSetupMenu
                 labels[1] = new SoftkeyLabel("TRIGGER");
                 labels[2] = new SoftkeyLabel("TEMP\nUNITS");
                 labels[3] = new SoftkeyLabel("dBm REF");
-                labels[4] = new SoftkeyLabel("MORE", false, false); // second page of the meter, not known yet
+                labels[4] = new SoftkeyLabel("MORE");
                 break;
 
             case Page.Resolution:
@@ -151,6 +158,15 @@ internal sealed class MeasSetupMenu
                     labels[i] = new SoftkeyLabel(TempUnits[i].ToString(), i == _selected, _answered);
                 }
 
+                break;
+
+            case Page.More:
+                // Each switch is shown inverse while it is on, like on the meter.
+                labels[0] = new SoftkeyLabel("BEEP\nON", _beeper == true, _beeper is not null);
+
+                // The command set of the meter has no command for the continuity threshold.
+                labels[1] = new SoftkeyLabel("CONTIN\nOHMS", false, false);
+                labels[2] = new SoftkeyLabel("HIGH\nINPUT Z", _highInputZ == true, _highInputZ is not null);
                 break;
 
             case Page.DbmRef:
@@ -209,6 +225,7 @@ internal sealed class MeasSetupMenu
                     1 => Page.Trigger,
                     2 => Page.TempUnit,
                     3 => Page.DbmRef,
+                    4 => Page.More,
                     _ => null,
                 };
                 if (next is { } page)
@@ -259,6 +276,18 @@ internal sealed class MeasSetupMenu
                 _send(MeterFunctions.TempUnitCommand(TempUnits[index]));
                 break;
 
+            case Page.More:
+                if (index == 0)
+                {
+                    _send(_beeper == true ? "SYST:BEEP:STAT OFF" : "SYST:BEEP:STAT ON");
+                }
+                else
+                {
+                    _send(_highInputZ == true ? "VOLT:IMP:AUTO OFF" : "VOLT:IMP:AUTO ON");
+                }
+
+                break;
+
             case Page.DbmRef:
                 if (index is 0 or 4)
                 {
@@ -284,6 +313,8 @@ internal sealed class MeasSetupMenu
         _epoch++;
         _answered = false;
         _selected = -1;
+        _beeper = null;
+        _highInputZ = null;
         Changed?.Invoke();
     }
 
@@ -341,6 +372,27 @@ internal sealed class MeasSetupMenu
 
                 break;
 
+            case Page.More:
+                Task<string?> beeper = _query("SYST:BEEP:STAT?");
+                Task<string?> impedance = _query("VOLT:IMP:AUTO?");
+                await Task.WhenAll(beeper, impedance).ConfigureAwait(true);
+                if (epoch != _epoch)
+                {
+                    return;
+                }
+
+                // Each switch stands for itself: one that the meter does not answer stays dim.
+                _beeper = ParseSwitch(beeper.Result);
+                _highInputZ = ParseSwitch(impedance.Result);
+                _answered = _beeper is not null || _highInputZ is not null;
+                Changed?.Invoke();
+                if (_beeper is null || _highInputZ is null)
+                {
+                    NotAnswered?.Invoke();
+                }
+
+                return;
+
             case Page.DbmRef:
                 if (TryNumber(await _query("CALC:DBM:REF?").ConfigureAwait(true), out double ohms))
                 {
@@ -373,6 +425,10 @@ internal sealed class MeasSetupMenu
             NotAnswered?.Invoke();
         }
     }
+
+    /// <summary>Answer to the query of an on/off setting. Null when there is none.</summary>
+    private static bool? ParseSwitch(string? answer) =>
+        answer is null ? null : answer.Trim() is "1" or "ON";
 
     private static int ClampDbmStart(int start) => Math.Clamp(start, 0, DbmValues.Length - DbmVisible);
 

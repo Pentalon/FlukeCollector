@@ -62,6 +62,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.11.1 | Anzeige folgt der gewählten Auflösung (4½, 5½ oder 6½ Stellen) |
 | 0.13.0 | Liste der letzten Messwerte anstelle des Buchsenfelds, Größe einstellbar |
 | 0.13.1 | Messwertliste: schmale, selbst gezeichnete Bildlaufleiste statt der von Windows |
+| 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.12.0 | MEAS SETUP: EXT TRIG und # SAMPLES bedienbar. Die App folgt Triggerquelle und Sample-Zahl des Geräts, eine laufende Messung ist durch einen Befehl unterbrechbar |
 
 ## 3. Funktionsumfang Version 1
@@ -244,8 +245,8 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 | F1 `RESOLUTN #DIG PLC` | `4 DIGIT .02 PLC`, `5 DIGIT .2 PLC`, `5 DIGIT 1 PLC`, `6 DIGIT 10 PLC`, `6 DIGIT 100 PLC` | `<Funktion>:NPLC <Wert>`, Abfrage `<Funktion>:NPLC?` | Nur für DCV, DCI, Ω 2W und Ω 4W bedienbar. Was das Gerät in den anderen Funktionen unter RESOLUTN zeigt, ist nicht bekannt |
 | F2 `TRIGGER` | `EXT TRIG`, `# SAMPLES`, –, `AUTO DELAY`, `SET DELAY` | `TRIG:SOUR EXT\|IMM`, `SAMP:COUN <n>`, `TRIG:DEL:AUTO ON`, `TRIG:DEL <s>`, Abfragen `TRIG:SOUR?`, `SAMP:COUN?`, `TRIG:DEL:AUTO?`, `TRIG:DEL?` | `EXT TRIG` ist ein eigener Schalter neben der Wahl AUTO DELAY / SET DELAY (so am Gerät, Auskunft 2026-11-13). `# SAMPLES` und `SET DELAY` fragen den Wert in einem kleinen Fenster ab (`NumberForm`) |
 | F3 `TEMP UNITS` | `C`, `F`, `K` | `UNIT:TEMP C\|F\|K`, Abfrage `UNIT:TEMP?` | Befehl aus dem Programmers Manual |
-| F4 `dBm REF` | Liste der Bezugswiderstände, drei sichtbar auf F2–F4, F1 und F5 blättern | `CALC:DBM:REF <Ohm>`, Abfrage `CALC:DBM:REF?` | Befehl und Werteliste (2 bis 8000 Ω) vom 34401A übernommen. Ohne sichtbare Wirkung in der App, solange sie keine dBm-Anzeige hat |
-| F5 `MORE` | zweite Seite | – | Gedimmt, Belegung noch nicht bekannt |
+| F4 `dBm REF` | Liste der Bezugswiderstände, drei sichtbar auf F2–F4, F1 und F5 blättern | `CALC:DBM:REF <Ohm>`, Abfrage `CALC:DBM:REF?` | Befehl steht im Programmers Manual, Werteliste (2 bis 8000 Ω) vom 34401A übernommen. Am Gerät bestätigt (2026-11-13). Ohne sichtbare Wirkung in der App, solange sie keine dBm-Anzeige hat |
+| F5 `MORE` (ab 0.14.0) | `BEEP ON`, `CONTIN OHMS`, `HIGH INPUT Z` (Belegung laut Joe, 2026-11-13) | `SYST:BEEP:STAT ON\|OFF`, `VOLT:IMP:AUTO ON\|OFF`, Abfragen mit `?` | Beide Schalter sind invers, solange sie eingeschaltet sind. `CONTIN OHMS` ist gedimmt: Das Programmers Manual nennt keinen Befehl für die Durchgangsschwelle (am Gerät 1, 10, 100, 1000 Ω) |
 
 - Die aktive Einstellung wird nie angenommen: Beim Öffnen eines Untermenüs und nach jedem Tastendruck fragt die App das Gerät und zeigt, was es antwortet
 - Beantwortet das Gerät eine Abfrage nicht (Befehl in dieser Form unbekannt), sind die Tasten des Untermenüs gedimmt und im Display steht 3 s lang `NOT ANSWERED BY THE METER`. Die Verbindung bleibt bestehen (Neusynchronisieren wie bei der Bereichsabfrage). So zeigt der erste Lauf am Gerät, welche Befehle stimmen
@@ -257,7 +258,9 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 - Stellenzahl (ab 0.11.1): Die App fragt `<Funktion>:NPLC?` nach jedem Befehl ab (`Reading.Nplc`) und zeigt so viele Stellen wie das Gerät: 0,02 PLC = 4½ Stellen (zwei Nachkommastellen weniger), 0,2 und 1 PLC = 5½ Stellen (eine weniger), 10 und 100 PLC = 6½ Stellen (`ReadingFormatter.DroppedDigits`). Im 100-mV-Bereich steht bei `4 DIGIT` z. B. `0.02 mV DC`. CSV und Plot behalten den vollen Wert des Geräts. Beantwortet das Gerät die Abfrage nicht, zeigt die App alle Stellen
 - Am Gerät bestätigt (2026-11-13, DCV): `VOLT:DC:NPLC 0.02` stellt das Gerät auf 4½ Stellen, die Abfrage `VOLT:DC:NPLC?` wird beantwortet (Auswahl im Menü erscheint invers)
 - Temperatureinheit: Die App fragt `UNIT:TEMP?` nach jedem Befehl ab, solange eine Temperaturfunktion aktiv ist (`Reading.TempUnit`). Anzeige und Plot zeigen `°C`, `°F` oder `K`. Die CSV hat keine Spalte für die Einheit, deshalb steht bei °F und K in jeder Zeile der Vermerk `unit F` bzw. `unit K`. Beim Laden einer Datei bestimmt dieser Vermerk die Einheit (`ReadingFormatter.UnitForRow`)
-- Die im ersten Entwurf vorgesehenen Einstellungen Filter, Eingangsimpedanz und Autozero stehen am Gerät nicht unter MEAS SETUP. Sie liegen vermutlich auf der Seite `MORE` oder auf den Softkeys der Messfunktionen
+- `BEEP ON` betrifft laut Users Manual den Ton beim Grenzwerttest und beim Diodentest. Der Fehlerton im Fernbetrieb (z. B. bei einem unbekannten Befehl) und der Ton beim Durchgangstest bleiben
+- `HIGH INPUT Z`: aus = 10 MΩ in allen DCV-Bereichen, ein = über 10 GΩ in den Bereichen bis 10 V. Bei offenem Eingang wandert die Anzeige dann stärker
+- Die im ersten Entwurf vorgesehenen Einstellungen Filter und Autozero stehen am Gerät nicht unter MEAS SETUP. Sie liegen vermutlich auf den Softkeys der Messfunktionen
 
 ### Trigger und Samples (ab 0.12.0)
 
@@ -418,7 +421,8 @@ Ablage:
 
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
-- MEAS SETUP: Belegung der Seite `MORE` (Foto vom Gerät), Menü RESOLUTN in ACV und den übrigen Funktionen
+- MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
+- Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen (Diagnose-Protokoll einschalten): externer Trigger (`TRIG:SOUR EXT`, wartet `READ?`, beendet eine neue Verbindung das Warten, werden die Tasten nach dem Beenden frei), mehrere Samples (`SAMP:COUN`, Format der Antwort)
 - MEAS SETUP am Gerät prüfen: `NPLC` in DCI und Ω (DCV ist bestätigt), `TRIG:DEL`, `UNIT:TEMP`, `CALC:DBM:REF`. Dauer einer Messung bei 100 PLC, auch beim Beenden der App (Freigabe der Tasten)
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
