@@ -120,6 +120,18 @@ internal static class MeterFunctions
         _ => null,
     };
 
+    /// <summary>Most samples per trigger the meter accepts.</summary>
+    public const int MaxSamples = 50000;
+
+    /// <summary>
+    /// Estimated time for one sample in seconds: trigger delay plus
+    /// integration time. Assumes 50 Hz mains and autozero (two integrations
+    /// per sample). Functions without integration time (AC, frequency,
+    /// capacitance ...) are taken as half a second.
+    /// </summary>
+    public static double SampleSeconds(double nplc, double delay) =>
+        Math.Max(0, delay) + (double.IsNaN(nplc) ? 0.5 : 0.04 * nplc + 0.01);
+
     public static bool IsTemperature(string function) => function.StartsWith("TEMP", StringComparison.Ordinal);
 
     public const string TempUnitQuery = "UNIT:TEMP?";

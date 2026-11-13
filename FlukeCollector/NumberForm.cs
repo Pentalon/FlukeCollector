@@ -3,24 +3,23 @@ using FlukeCollector.Resources;
 
 namespace FlukeCollector;
 
-/// <summary>Asks for the trigger delay in seconds (softkey SET DELAY). Built in code.</summary>
+/// <summary>
+/// Asks for one number, for softkeys such as SET DELAY and # SAMPLES. Built in code.
+/// </summary>
 [DesignerCategory("Code")]
-internal sealed class DelayForm : Form
+internal sealed class NumberForm : Form
 {
-    private readonly NumericUpDown _seconds = new()
-    {
-        DecimalPlaces = 3,
-        Increment = 0.1m,
-        Minimum = 0,
-        Width = 110,
-        Anchor = AnchorStyles.Left,
-    };
+    private readonly NumericUpDown _number = new() { Width = 110, Anchor = AnchorStyles.Left };
 
-    /// <param name="seconds">Value shown at the start.</param>
-    /// <param name="maximum">Longest delay that can be entered, in seconds.</param>
-    public DelayForm(double seconds, double maximum)
+    /// <param name="title">Window title.</param>
+    /// <param name="label">Text left of the entry field.</param>
+    /// <param name="value">Value shown at the start.</param>
+    /// <param name="minimum">Smallest value that can be entered.</param>
+    /// <param name="maximum">Largest value that can be entered.</param>
+    /// <param name="decimals">Decimal places, 0 for whole numbers.</param>
+    public NumberForm(string title, string label, double value, double minimum, double maximum, int decimals)
     {
-        Text = UiText.DelayTitle;
+        Text = title;
         Font = SystemFonts.MessageBoxFont ?? Font;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -33,8 +32,11 @@ internal sealed class DelayForm : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(12);
 
-        _seconds.Maximum = (decimal)maximum;
-        _seconds.Value = (decimal)Math.Clamp(seconds, 0, maximum);
+        _number.DecimalPlaces = decimals;
+        _number.Increment = decimals == 0 ? 1m : 0.1m;
+        _number.Minimum = (decimal)minimum;
+        _number.Maximum = (decimal)maximum;
+        _number.Value = (decimal)Math.Clamp(value, minimum, maximum);
 
         var grid = new TableLayoutPanel
         {
@@ -46,15 +48,15 @@ internal sealed class DelayForm : Form
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        var label = new Label
+        var caption = new Label
         {
-            Text = string.Format(UiText.LabelDelay, maximum),
+            Text = label,
             AutoSize = true,
             Anchor = AnchorStyles.Left,
             Margin = new Padding(3, 8, 12, 8),
         };
-        grid.Controls.Add(label, 0, 0);
-        grid.Controls.Add(_seconds, 1, 0);
+        grid.Controls.Add(caption, 0, 0);
+        grid.Controls.Add(_number, 1, 0);
 
         var ok = new Button { Text = UiText.ButtonOk, AutoSize = true, MinimumSize = new Size(86, 0), DialogResult = DialogResult.OK };
         var cancel = new Button { Text = UiText.ButtonCancel, AutoSize = true, MinimumSize = new Size(86, 0), DialogResult = DialogResult.Cancel };
@@ -76,7 +78,7 @@ internal sealed class DelayForm : Form
         CancelButton = cancel;
     }
 
-    /// <summary>The entered delay in seconds.</summary>
+    /// <summary>The entered number.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public double Seconds => (double)_seconds.Value;
+    public double Number => (double)_number.Value;
 }

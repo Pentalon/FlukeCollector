@@ -26,6 +26,8 @@ internal static class UiText
     public static string StatusNotAnswered => Get(nameof(StatusNotAnswered));
     public static string DelayTitle => Get(nameof(DelayTitle));
     public static string LabelDelay => Get(nameof(LabelDelay));
+    public static string SamplesTitle => Get(nameof(SamplesTitle));
+    public static string LabelSamples => Get(nameof(LabelSamples));
     public static string StatusRetrying => Get(nameof(StatusRetrying));
     public static string DisplayNoConnection => Get(nameof(DisplayNoConnection));
     public static string DisplayNoReading => Get(nameof(DisplayNoReading));

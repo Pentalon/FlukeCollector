@@ -37,6 +37,22 @@ internal sealed class MeterSession
     // Functions in which the meter did not answer the query for the integration time.
     private readonly HashSet<string> _noNplcQuery = new();
 
+    // The meter did not answer the query for trigger source and sample count,
+    // or for the trigger delay.
+    private bool _noTriggerQuery;
+    private bool _noDelayQuery;
+
+    // Set while a measurement runs that a new command may interrupt: the
+    // meter waits for an external trigger or takes a long series of samples.
+    private TaskCompletionSource? _wake;
+
+    // READ? was sent and not answered yet. On that connection the meter
+    // answers nothing else until the measurement is done.
+    private bool _readPending;
+
+    /// <summary>A measurement that takes longer than this is interrupted for a new command.</summary>
+    private const double LongBlockSeconds = 2;
+
     // The meter did not answer the query for the temperature unit.
     private bool _noTempUnitQuery;
 
@@ -71,6 +87,21 @@ internal sealed class MeterSession
     public event Action<MeterState, string?>? StateChanged;
 
     public event Action<Reading>? ReadingReceived;
+
+    /// <summary>
+    /// The readings of one trigger, in the order they were taken: one reading,
+    /// or several with more than one sample per trigger. Raised after
+    /// <see cref="ReadingReceived"/> was raised for each of them.
+    /// </summary>
+    public event Action<IReadOnlyList<Reading>>? BlockReceived;
+
+    /// <summary>
+    /// The settings of the meter were read (function, range, zero, trigger).
+    /// They come as a reading without value (NaN). Raised after every command,
+    /// before the next measurement starts. With an external trigger this is
+    /// the only news until a trigger arrives.
+    /// </summary>
+    public event Action<Reading>? StatusReceived;
 
     public MeterState State { get; private set; } = MeterState.Disconnected;
 
@@ -122,7 +153,11 @@ internal sealed class MeterSession
     }
 
     /// <summary>Queues a command without answer. It is sent between two readings.</summary>
-    public void Enqueue(string command) => _commands.Enqueue(new Pending(command, null));
+    public void Enqueue(string command)
+    {
+        _commands.Enqueue(new Pending(command, null));
+        Volatile.Read(ref _wake)?.TrySetResult();
+    }
 
     /// <summary>
     /// Queues a query. It is sent between two readings. The result is the
@@ -138,6 +173,7 @@ internal sealed class MeterSession
 
         var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _commands.Enqueue(new Pending(command, answer));
+        Volatile.Read(ref _wake)?.TrySetResult();
         if (!IsActive)
         {
             DropPending(); // the loop ended in the meantime
@@ -159,10 +195,14 @@ internal sealed class MeterSession
     {
         bool everConnected = false;
         bool firstAttempt = true;
+        bool restart = false; // the connection was closed on purpose to interrupt a measurement
         try
         {
             while (!soft.IsCancellationRequested)
             {
+                bool keepCommands = restart;
+                restart = false;
+                _readPending = false;
                 ScpiClient? client = null;
                 try
                 {
@@ -173,9 +213,10 @@ internal sealed class MeterSession
                     }
 
                     client = await ScpiClient.ConnectAsync(host, port, ConnectTimeout, soft, _trace).ConfigureAwait(false);
-                    string function = await InitializeAsync(client, hard).ConfigureAwait(false);
+                    // After an interrupted or missing measurement it is the same meter as before.
+                    string function = await InitializeAsync(client, keepCommands, keepCommands || _awaitingReading, hard).ConfigureAwait(false);
                     everConnected = true;
-                    if (!_awaitingReading)
+                    if (!_awaitingReading && State != MeterState.Connected)
                     {
                         SetState(MeterState.Connected, InstrumentId);
                     }
@@ -185,6 +226,14 @@ internal sealed class MeterSession
                 catch (OperationCanceledException) when (soft.IsCancellationRequested)
                 {
                     // Stop requested.
+                }
+                catch (RestartException)
+                {
+                    // A command arrived, or a stop was requested, while the meter
+                    // waited for a trigger or took a long series of samples. Closing
+                    // the connection ends that measurement. The state stays as it
+                    // is, and the waiting commands go out on the new connection.
+                    restart = true;
                 }
                 catch (MissingReadingException ex)
                 {
@@ -210,19 +259,22 @@ internal sealed class MeterSession
                         if (soft.IsCancellationRequested)
                         {
                             // Give the front panel keys back.
-                            await client.ReleaseAsync(ReleaseTimeout).ConfigureAwait(false);
+                            await ReleaseMeterAsync(client, host, port).ConfigureAwait(false);
                         }
 
                         client.Dispose();
                     }
 
-                    // Nobody answers the waiting queries of this connection any more.
-                    DropPending();
+                    if (!restart)
+                    {
+                        // Nobody answers the waiting queries of this connection any more.
+                        DropPending();
+                    }
                 }
 
                 try
                 {
-                    await Task.Delay(_awaitingReading ? RetryReadingDelay : ReconnectDelay, soft).ConfigureAwait(false);
+                    await Task.Delay(restart || _awaitingReading ? RetryReadingDelay : ReconnectDelay, soft).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -240,24 +292,68 @@ internal sealed class MeterSession
         }
     }
 
-    /// <summary>Remote mode, identification, one reading per READ?. Returns the active function.</summary>
-    private async Task<string> InitializeAsync(ScpiClient client, CancellationToken ct)
+    /// <summary>
+    /// Returns the meter to local operation. With a measurement in progress
+    /// the meter does not answer on this connection, so that is done over a
+    /// new one, which also ends the measurement. Never throws.
+    /// </summary>
+    private async Task ReleaseMeterAsync(ScpiClient client, string host, int port)
     {
-        // Commands queued for an earlier connection are obsolete.
-        DropPending();
-        _noRangeQuery.Clear();
-        _noZeroQuery.Clear();
-        _noNplcQuery.Clear();
-        _noTempUnitQuery = false;
+        if (!_readPending)
+        {
+            await client.ReleaseAsync(ReleaseTimeout).ConfigureAwait(false);
+            return;
+        }
+
+        client.Dispose();
+        try
+        {
+            await Task.Delay(RetryReadingDelay).ConfigureAwait(false);
+            using ScpiClient fresh = await ScpiClient.ConnectAsync(host, port, ConnectTimeout, CancellationToken.None, _trace).ConfigureAwait(false);
+            await fresh.ReleaseAsync(ReleaseTimeout).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or TimeoutException)
+        {
+            // The meter is not reachable. Nothing more to do.
+        }
+    }
+
+    /// <summary>Remote mode, identification, one trigger per READ?. Returns the active function.</summary>
+    /// <param name="keepCommands">True after a connection was closed on purpose: the waiting commands are for this one.</param>
+    /// <param name="sameMeter">True when the meter is known to be the one of the last connection.</param>
+    private async Task<string> InitializeAsync(ScpiClient client, bool keepCommands, bool sameMeter, CancellationToken ct)
+    {
+        if (!keepCommands)
+        {
+            // Commands queued for an earlier connection are obsolete.
+            DropPending();
+        }
+
+        if (!sameMeter)
+        {
+            // What the meter did not answer is asked again: it may be another meter now.
+            _noTriggerQuery = false;
+            _noDelayQuery = false;
+            _noRangeQuery.Clear();
+            _noZeroQuery.Clear();
+            _noNplcQuery.Clear();
+            _noTempUnitQuery = false;
+        }
 
         // Over LAN the meter does not switch to remote by itself.
         // Without this, READ? fails with +550 "Command not allowed in local".
         await client.WriteAsync("SYST:REM", ct).ConfigureAwait(false);
         await client.WriteAsync("*CLS", ct).ConfigureAwait(false);
         InstrumentId = await client.QueryAsync("*IDN?", QueryTimeout, ct).ConfigureAwait(false);
-        await ConfigureTriggerAsync(client, ct).ConfigureAwait(false);
+
+        // One trigger per READ?. Trigger source and samples per trigger stay
+        // as set on the meter; the loop reads them and follows.
+        await client.WriteAsync("TRIG:COUN 1", ct).ConfigureAwait(false);
         return await QueryFunctionAsync(client, ct).ConfigureAwait(false);
     }
+
+    /// <summary>The connection is closed on purpose to interrupt a running measurement.</summary>
+    private sealed class RestartException : Exception;
 
     /// <summary>The meter did not answer READ? in time.</summary>
     private sealed class MissingReadingException(string message) : Exception(message);
@@ -274,12 +370,25 @@ internal sealed class MeterSession
         return double.Parse(last.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
-    /// <summary>One reading per READ?, started immediately.</summary>
-    private static async Task ConfigureTriggerAsync(ScpiClient client, CancellationToken ct)
+    /// <summary>
+    /// Values of a READ? answer. With one sample per trigger that is one
+    /// value (see <see cref="ParseReading"/>), otherwise all of the list.
+    /// </summary>
+    internal static double[] ParseReadings(string answer, int samples)
     {
-        await client.WriteAsync("TRIG:SOUR IMM", ct).ConfigureAwait(false);
-        await client.WriteAsync("TRIG:COUN 1", ct).ConfigureAwait(false);
-        await client.WriteAsync("SAMP:COUN 1", ct).ConfigureAwait(false);
+        if (samples <= 1)
+        {
+            return new[] { ParseReading(answer) };
+        }
+
+        string[] parts = answer.Split(',');
+        var values = new double[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            values[i] = double.Parse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+
+        return values;
     }
 
     /// <summary>Reads continuously. Returns when a stop is requested, between two measurements.</summary>
@@ -291,6 +400,9 @@ internal sealed class MeterSession
         bool zero = false;
         char tempUnit = 'C';
         double nplc = double.NaN;
+        bool external = false;
+        int samples = 1;
+        double delay = 0;
         long rangeCheckedAt = 0;
         bool refresh = true; // function and range have to be read from the meter
 
@@ -323,7 +435,11 @@ internal sealed class MeterSession
                 zero = await QueryZeroAsync(client, function, ct).ConfigureAwait(false);
                 tempUnit = await QueryTempUnitAsync(client, function, ct).ConfigureAwait(false);
                 nplc = await QueryNplcAsync(client, function, ct).ConfigureAwait(false);
+                (external, samples) = await QueryTriggerAsync(client, ct).ConfigureAwait(false);
+                delay = await QueryDelayAsync(client, ct).ConfigureAwait(false);
             }
+
+            bool statusDue = refresh;
 
             // With autoranging the meter changes the range by itself, so it is
             // asked again once per second.
@@ -334,24 +450,43 @@ internal sealed class MeterSession
                 refresh = false;
             }
 
-            string answer;
-            try
+            if (statusDue)
             {
-                answer = await client.QueryAsync("READ?", ReadTimeout, ct).ConfigureAwait(false);
-            }
-            catch (TimeoutException ex)
-            {
-                throw new MissingReadingException(ex.Message);
+                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external));
             }
 
-            double value = ParseReading(answer);
+            // With an external trigger the wait has no limit. A long series of
+            // samples gets the time it needs. Both can be interrupted by a command.
+            double sampleSeconds = MeterFunctions.SampleSeconds(nplc, delay);
+            double blockSeconds = samples * sampleSeconds;
+            TimeSpan timeout = external
+                ? Timeout.InfiniteTimeSpan
+                : TimeSpan.FromSeconds(Math.Max(ReadTimeout.TotalSeconds, blockSeconds * 1.5 + 2));
+            DateTime sent = DateTime.Now;
+            string answer = await ReadAsync(client, timeout, external || blockSeconds > LongBlockSeconds, soft, ct).ConfigureAwait(false);
+            DateTime received = DateTime.Now;
+
+            double[] values = ParseReadings(answer, samples);
             _awaitingReading = false;
             if (State != MeterState.Connected)
             {
                 SetState(MeterState.Connected, InstrumentId);
             }
 
-            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc));
+            // The samples of one trigger arrive together. Their times are
+            // estimated: evenly spread over the measurement, the last one at
+            // the arrival. With an external trigger the start is not known,
+            // so the spacing comes from the settings.
+            TimeSpan step = external ? TimeSpan.FromSeconds(sampleSeconds) : (received - sent) / values.Length;
+            var block = new Reading[values.Length];
+            for (int i = 0; i < values.Length; i++)
+            {
+                DateTime time = received - step * (values.Length - 1 - i);
+                block[i] = new Reading(time, values[i], function, range, autoRange, zero, tempUnit, nplc, external);
+                ReadingReceived?.Invoke(block[i]);
+            }
+
+            BlockReceived?.Invoke(block);
 
             int rest = MinPeriodMs - (int)(clock.ElapsedMilliseconds - started);
             if (rest > 0)
@@ -365,6 +500,109 @@ internal sealed class MeterSession
                     return;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Sends READ? and waits for the answer. An interruptible measurement ends
+    /// with a RestartException as soon as a command is queued or a stop is requested.
+    /// </summary>
+    private async Task<string> ReadAsync(ScpiClient client, TimeSpan timeout, bool interruptible, CancellationToken soft, CancellationToken ct)
+    {
+        _readPending = true;
+        Task<string> read = client.QueryAsync("READ?", timeout, ct);
+        if (interruptible)
+        {
+            var wake = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Volatile.Write(ref _wake, wake);
+            try
+            {
+                using CancellationTokenRegistration onStop = soft.Register(() => wake.TrySetResult());
+                if (!_commands.IsEmpty)
+                {
+                    wake.TrySetResult(); // queued just before the measurement started
+                }
+
+                if (await Task.WhenAny(read, wake.Task).ConfigureAwait(false) != read)
+                {
+                    // The abandoned read fails when the connection is closed. Nobody waits for it.
+                    _ = read.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                    throw new RestartException();
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref _wake, null);
+            }
+        }
+
+        string answer;
+        try
+        {
+            answer = await read.ConfigureAwait(false);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new MissingReadingException(ex.Message);
+        }
+
+        _readPending = false;
+        return answer;
+    }
+
+    /// <summary>
+    /// Trigger source and samples per trigger as set on the meter. The bus
+    /// trigger is of no use here and is replaced by the immediate one. When
+    /// the meter does not answer, both are set to what the program can rely
+    /// on: immediate trigger, one sample.
+    /// </summary>
+    private async Task<(bool External, int Samples)> QueryTriggerAsync(ScpiClient client, CancellationToken ct)
+    {
+        if (_noTriggerQuery)
+        {
+            return (false, 1);
+        }
+
+        try
+        {
+            string source = (await client.QueryAsync("TRIG:SOUR?", RangeTimeout, ct).ConfigureAwait(false)).Trim('"', ' ').ToUpperInvariant();
+            if (source.StartsWith("BUS", StringComparison.Ordinal))
+            {
+                await client.WriteAsync("TRIG:SOUR IMM", ct).ConfigureAwait(false);
+            }
+
+            string count = await client.QueryAsync("SAMP:COUN?", RangeTimeout, ct).ConfigureAwait(false);
+            double samples = double.Parse(count, NumberStyles.Float, CultureInfo.InvariantCulture);
+            return (source.StartsWith("EXT", StringComparison.Ordinal), (int)Math.Clamp(Math.Round(samples), 1, MeterFunctions.MaxSamples));
+        }
+        catch (Exception ex) when (ex is TimeoutException or FormatException)
+        {
+            _noTriggerQuery = true;
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            await client.WriteAsync("TRIG:SOUR IMM", ct).ConfigureAwait(false);
+            await client.WriteAsync("SAMP:COUN 1", ct).ConfigureAwait(false);
+            return (false, 1);
+        }
+    }
+
+    /// <summary>Trigger delay in seconds, for the estimate how long a measurement takes. 0 when unknown.</summary>
+    private async Task<double> QueryDelayAsync(ScpiClient client, CancellationToken ct)
+    {
+        if (_noDelayQuery)
+        {
+            return 0;
+        }
+
+        try
+        {
+            string answer = await client.QueryAsync("TRIG:DEL?", RangeTimeout, ct).ConfigureAwait(false);
+            return Math.Max(0, double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture));
+        }
+        catch (Exception ex) when (ex is TimeoutException or FormatException)
+        {
+            _noDelayQuery = true;
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return 0;
         }
     }
 

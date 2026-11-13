@@ -60,6 +60,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.10.8 | Buchsenfeld: REAR/FRONT als runde Tasten mit Beschriftung darüber |
 | 0.11.0 | MEAS SETUP als Softkey-Menü (RESOLUTN, TRIGGER, TEMP UNITS, dBm REF), Temperatureinheit in Anzeige und CSV |
 | 0.11.1 | Anzeige folgt der gewählten Auflösung (4½, 5½ oder 6½ Stellen) |
+| 0.12.0 | MEAS SETUP: EXT TRIG und # SAMPLES bedienbar. Die App folgt Triggerquelle und Sample-Zahl des Geräts, eine laufende Messung ist durch einen Befehl unterbrechbar |
 
 ## 3. Funktionsumfang Version 1
 
@@ -225,7 +226,7 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 | Softkey (erste Ebene) | Untermenü | Befehl | Stand |
 |---|---|---|---|
 | F1 `RESOLUTN #DIG PLC` | `4 DIGIT .02 PLC`, `5 DIGIT .2 PLC`, `5 DIGIT 1 PLC`, `6 DIGIT 10 PLC`, `6 DIGIT 100 PLC` | `<Funktion>:NPLC <Wert>`, Abfrage `<Funktion>:NPLC?` | Nur für DCV, DCI, Ω 2W und Ω 4W bedienbar. Was das Gerät in den anderen Funktionen unter RESOLUTN zeigt, ist nicht bekannt |
-| F2 `TRIGGER` | `EXT TRIG`, `# SAMPLES`, –, `AUTO DELAY`, `SET DELAY` | `TRIG:DEL:AUTO ON`, `TRIG:DEL <s>`, Abfragen `TRIG:DEL:AUTO?`, `TRIG:DEL?` | `EXT TRIG` und `# SAMPLES` sind gedimmt (siehe unten). `SET DELAY` fragt den Wert in einem kleinen Fenster ab, 0 bis 3 s |
+| F2 `TRIGGER` | `EXT TRIG`, `# SAMPLES`, –, `AUTO DELAY`, `SET DELAY` | `TRIG:SOUR EXT\|IMM`, `SAMP:COUN <n>`, `TRIG:DEL:AUTO ON`, `TRIG:DEL <s>`, Abfragen `TRIG:SOUR?`, `SAMP:COUN?`, `TRIG:DEL:AUTO?`, `TRIG:DEL?` | `EXT TRIG` ist ein eigener Schalter neben der Wahl AUTO DELAY / SET DELAY (so am Gerät, Auskunft 2026-11-13). `# SAMPLES` und `SET DELAY` fragen den Wert in einem kleinen Fenster ab (`NumberForm`) |
 | F3 `TEMP UNITS` | `C`, `F`, `K` | `UNIT:TEMP C\|F\|K`, Abfrage `UNIT:TEMP?` | Befehl aus dem Programmers Manual |
 | F4 `dBm REF` | Liste der Bezugswiderstände, drei sichtbar auf F2–F4, F1 und F5 blättern | `CALC:DBM:REF <Ohm>`, Abfrage `CALC:DBM:REF?` | Befehl und Werteliste (2 bis 8000 Ω) vom 34401A übernommen. Ohne sichtbare Wirkung in der App, solange sie keine dBm-Anzeige hat |
 | F5 `MORE` | zweite Seite | – | Gedimmt, Belegung noch nicht bekannt |
@@ -233,13 +234,30 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 - Die aktive Einstellung wird nie angenommen: Beim Öffnen eines Untermenüs und nach jedem Tastendruck fragt die App das Gerät und zeigt, was es antwortet
 - Beantwortet das Gerät eine Abfrage nicht (Befehl in dieser Form unbekannt), sind die Tasten des Untermenüs gedimmt und im Display steht 3 s lang `NOT ANSWERED BY THE METER`. Die Verbindung bleibt bestehen (Neusynchronisieren wie bei der Bereichsabfrage). So zeigt der erste Lauf am Gerät, welche Befehle stimmen
 - Abfragen der Menüs laufen über `MeterSession.QueryAsync`: Sie werden wie die Befehle zwischen zwei Messungen gesendet. Bei langer Messzeit (100 PLC) reagiert das Menü entsprechend verzögert
-- `EXT TRIG` und `# SAMPLES` sind gesperrt, weil die App jede Messung selbst auslöst (`TRIG:SOUR IMM`, `SAMP:COUN 1`, bei jedem Verbindungsaufbau gesetzt). Mit externem Trigger bliebe `READ?` ohne Antwort
+- `EXT TRIG` und `# SAMPLES` sind seit 0.12.0 bedienbar, siehe „Trigger und Samples“
 - Das Trigger-Delay ist auf 3 s begrenzt (`MeasSetupMenu.MaxDelaySeconds`), das Gerät ließe 3600 s zu. Grund: Die App wartet höchstens 10 s auf einen Messwert und wertet längeres Warten als ausbleibenden Messwert
 - Das Menü schließt sich bei MEAS SETUP, bei BACK aus der ersten Ebene, bei einem Funktionswechsel, bei Verbindungsverlust und beim Start des Loggings. Während des Loggings lässt es sich nicht öffnen
+- Am Gerät bestätigt (2026-11-13): Die Stellenzahl der App stimmt in allen fünf Auflösungen mit dem Gerät überein
 - Stellenzahl (ab 0.11.1): Die App fragt `<Funktion>:NPLC?` nach jedem Befehl ab (`Reading.Nplc`) und zeigt so viele Stellen wie das Gerät: 0,02 PLC = 4½ Stellen (zwei Nachkommastellen weniger), 0,2 und 1 PLC = 5½ Stellen (eine weniger), 10 und 100 PLC = 6½ Stellen (`ReadingFormatter.DroppedDigits`). Im 100-mV-Bereich steht bei `4 DIGIT` z. B. `0.02 mV DC`. CSV und Plot behalten den vollen Wert des Geräts. Beantwortet das Gerät die Abfrage nicht, zeigt die App alle Stellen
 - Am Gerät bestätigt (2026-11-13, DCV): `VOLT:DC:NPLC 0.02` stellt das Gerät auf 4½ Stellen, die Abfrage `VOLT:DC:NPLC?` wird beantwortet (Auswahl im Menü erscheint invers)
 - Temperatureinheit: Die App fragt `UNIT:TEMP?` nach jedem Befehl ab, solange eine Temperaturfunktion aktiv ist (`Reading.TempUnit`). Anzeige und Plot zeigen `°C`, `°F` oder `K`. Die CSV hat keine Spalte für die Einheit, deshalb steht bei °F und K in jeder Zeile der Vermerk `unit F` bzw. `unit K`. Beim Laden einer Datei bestimmt dieser Vermerk die Einheit (`ReadingFormatter.UnitForRow`)
 - Die im ersten Entwurf vorgesehenen Einstellungen Filter, Eingangsimpedanz und Autozero stehen am Gerät nicht unter MEAS SETUP. Sie liegen vermutlich auf der Seite `MORE` oder auf den Softkeys der Messfunktionen
+
+### Trigger und Samples (ab 0.12.0)
+
+Entscheidung vom 2026-11-13: EXT TRIG verhält sich wie am Gerät (die App wartet auf den Impuls an der Triggerbuchse), und bei mehreren Samples je Trigger kommen alle Werte in Anzeige und Logging. Mit simuliertem Gerät getestet, am echten Gerät noch zu prüfen.
+
+- Die App setzt beim Verbindungsaufbau nur noch `TRIG:COUN 1`. Triggerquelle und Sample-Zahl bleiben, wie sie am Gerät stehen. Die App fragt sie nach jedem Befehl ab (`TRIG:SOUR?`, `SAMP:COUN?`, `TRIG:DEL?`) und richtet sich danach. Bus-Trigger (`BUS`) stellt sie auf `IMM` um. Beantwortet das Gerät die Abfragen nicht, setzt sie wie früher `TRIG:SOUR IMM` und `SAMP:COUN 1`
+- Externer Trigger: `READ?` wartet ohne Zeitgrenze auf den Impuls. Die Anzeige hält den letzten Wert, im Status steht `EXT TRIG`. Gehört der angezeigte Wert zu einer anderen Funktion, steht `-.------`, bis ein Trigger kommt. „No reading“ gibt es in dieser Betriebsart nicht
+- Mehrere Samples: `READ?` liefert alle Werte eines Triggers in einer Zeile. Die App reicht jeden als eigenen Messwert weiter (`MeterSession.BlockReceived`). Die Zeitpunkte sind geschätzt: gleichmäßig über die Messdauer verteilt, der letzte beim Eintreffen. Bei externem Trigger ergibt sich der Abstand aus Messzeit und Delay
+- Wartezeit auf `READ?`: 10 s oder, wenn länger, das 1,5-Fache der erwarteten Dauer plus 2 s. Erwartete Dauer je Sample: Delay + 0,04 s × NPLC + 0,01 s (50 Hz, Autozero), ohne NPLC 0,5 s (`MeterFunctions.SampleSeconds`)
+- `# SAMPLES` ist bei der Eingabe so begrenzt, dass ein Trigger mit den aktuellen Einstellungen höchstens etwa 8 s dauert (bei 10 PLC 19 Samples), höchstens 50000
+- Unterbrechbare Messung: Wartet das Gerät auf einen Trigger oder dauert ein Trigger länger als 2 s, unterbricht ein Tastendruck in der App die Messung. Grundlage ist der Befund vom 2026-11-11: Während `READ?` läuft, beantwortet das Gerät auf dieser Verbindung nichts, eine neue Verbindung beendet die Messung. Die App schließt deshalb die Verbindung, baut sie nach 0,3 s neu auf, sendet die wartenden Befehle und startet die Messung neu. Der Zustand bleibt dabei „verbunden“, das Menü bleibt offen. Ein Trigger, der in diese Lücke fällt, geht verloren
+- Beenden während einer laufenden Messung: Die Freigabe (`SYST:LOC`) läuft über eine neue Verbindung, weil das Gerät auf der alten nicht antwortet
+- Einstellungen ohne Messwert: Nach jedem Befehl meldet die Sitzung die Einstellungen des Geräts (`MeterSession.StatusReceived`: Funktion, Bereich, ZERO, Triggerquelle). Funktionstasten, RANGE, ZERO und MEAS SETUP arbeiten damit auch, wenn kein Messwert kommt
+- Logging: Im Intervall-Takt schreibt der Logger den jüngsten Trigger, mit einer Zeile je Sample. Ohne neuen Trigger entfällt die Zeile. Kommen Trigger schneller als das Intervall, werden nur die jeweils jüngsten geschrieben
+- Bei externem Trigger fällt ein gezogenes LAN-Kabel nicht auf, solange kein Trigger kommt
+- Die Taste TRIG der App löst noch keine Messung aus
 
 ### Diagnose-Protokoll (ab 0.10.0)
 
@@ -342,7 +360,7 @@ Ablage:
 - Vor allen Messbefehlen `SYST:REM` senden, sonst Fehler `+550 "Command not allowed in local"`
 - Nur eine Socket-Verbindung gleichzeitig. Eine zweite wird mit „connection refused“ abgelehnt
 - Beim Beenden `SYST:LOC` senden, damit die Tasten am Gerät wieder funktionieren
-- `READ?` mit `TRIG:SOUR IMM`, `TRIG:COUN 1`, `SAMP:COUN 1` liefert einen Messwert
+- `READ?` mit `TRIG:SOUR IMM`, `TRIG:COUN 1`, `SAMP:COUN 1` liefert einen Messwert (seit 0.12.0 setzt die App nur noch `TRIG:COUN 1`, siehe 7, Trigger und Samples)
 - Intervall 5 s wurde mit ± 15 ms eingehalten
 - `FUNC?` liefert z. B. `"VOLT"`
 - `SYST:ERR?` liefert den Fehlerspeicher
@@ -385,6 +403,7 @@ Ablage:
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
 - MEAS SETUP: Belegung der Seite `MORE` (Foto vom Gerät), Menü RESOLUTN in ACV und den übrigen Funktionen
+- Am Gerät prüfen (Diagnose-Protokoll einschalten): externer Trigger (`TRIG:SOUR EXT`, wartet `READ?`, beendet eine neue Verbindung das Warten, werden die Tasten nach dem Beenden frei), mehrere Samples (`SAMP:COUN`, Format der Antwort)
 - MEAS SETUP am Gerät prüfen: `NPLC` in DCI und Ω (DCV ist bestätigt), `TRIG:DEL`, `UNIT:TEMP`, `CALC:DBM:REF`. Dauer einer Messung bei 100 PLC, auch beim Beenden der App (Freigabe der Tasten)
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
 - Erledigt (Test 2026-11-10): Mit der geordneten Freigabe sind die Tasten am Gerät nach dem Beenden der App wieder bedienbar

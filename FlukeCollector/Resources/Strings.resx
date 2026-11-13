@@ -235,4 +235,10 @@ Absolute: Y axis from 0   Relative: only the range of the data</value>
   <data name="LabelDelay" xml:space="preserve">
     <value>Delay in seconds (0 to {0})</value>
   </data>
+  <data name="SamplesTitle" xml:space="preserve">
+    <value>Samples per Trigger</value>
+  </data>
+  <data name="LabelSamples" xml:space="preserve">
+    <value>Samples per trigger (1 to {0})</value>
+  </data>
 </root>

@@ -14,6 +14,8 @@ internal readonly record struct LogRow(DateTime Timestamp, double? Value, string
 /// <summary>
 /// Writes one row per interval to a CSV file. The display keeps running at
 /// full speed; the logger only picks the current reading at each tick.
+/// With several samples per trigger it picks the latest trigger and writes
+/// one row for each of its samples.
 /// Columns: timestamp;value;function;remark - semicolon and decimal comma,
 /// so the file opens directly in a German Excel.
 /// </summary>
@@ -34,7 +36,8 @@ internal sealed class CsvLogger
 
     private readonly MeterSession _session;
     private readonly object _sync = new();
-    private Reading? _latest;
+    // The readings of the latest trigger (one, or several samples).
+    private IReadOnlyList<Reading>? _latest;
     private CancellationTokenSource? _stop;
     private Task? _loop;
     private string? _error;
@@ -50,7 +53,7 @@ internal sealed class CsvLogger
     public CsvLogger(MeterSession session)
     {
         _session = session;
-        _session.ReadingReceived += OnReadingReceived;
+        _session.BlockReceived += OnBlockReceived;
         _session.StateChanged += OnStateChanged;
     }
 
@@ -139,11 +142,11 @@ internal sealed class CsvLogger
     /// <summary>Returns the error that ended the logging, once.</summary>
     public string? TakeError() => Interlocked.Exchange(ref _error, null);
 
-    private void OnReadingReceived(Reading reading)
+    private void OnBlockReceived(IReadOnlyList<Reading> block)
     {
         lock (_sync)
         {
-            _latest = reading;
+            _latest = block;
         }
     }
 
@@ -214,13 +217,13 @@ internal sealed class CsvLogger
     private void WriteRow(StreamWriter writer, ref DateTime lastLogged, ref string function, ref string unit, ref bool interrupted)
     {
         MeterState state = _session.State;
-        Reading? latest;
+        IReadOnlyList<Reading>? latest;
         lock (_sync)
         {
             latest = _latest;
         }
 
-        LogRow row;
+        var rows = new List<LogRow>();
         if (state != MeterState.Connected)
         {
             string remark = state switch
@@ -237,63 +240,78 @@ internal sealed class CsvLogger
                 _resumeRemark = state == MeterState.NoReading ? RemarkResumed : RemarkReconnected;
             }
 
-            row = new LogRow(DateTime.Now, null, function, unit, remark);
+            rows.Add(new LogRow(DateTime.Now, null, function, unit, remark));
             interrupted = true;
         }
-        else if (latest is { } reading && reading.Timestamp > lastLogged)
+        else if (latest is { Count: > 0 } block && block[block.Count - 1].Timestamp > lastLogged)
         {
-            function = ReadingFormatter.FunctionName(reading.Function);
-            unit = ReadingFormatter.BaseUnit(reading);
-            lastLogged = reading.Timestamp;
-            string remark = interrupted ? _resumeRemark : string.Empty;
-            interrupted = false;
+            Reading first = block[0];
+            function = ReadingFormatter.FunctionName(first.Function);
+            unit = ReadingFormatter.BaseUnit(first);
+            lastLogged = block[block.Count - 1].Timestamp;
 
-            _zeroOn = reading.Zero;
-            _unitRemark = !MeterFunctions.IsTemperature(reading.Function) ? string.Empty : reading.TempUnit switch
+            _zeroOn = first.Zero;
+            _unitRemark = !MeterFunctions.IsTemperature(first.Function) ? string.Empty : first.TempUnit switch
             {
                 'F' => ReadingFormatter.RemarkUnitF,
                 'K' => ReadingFormatter.RemarkUnitK,
                 _ => string.Empty,
             };
-            if (reading.IsOverload)
+
+            // One row per sample. The note about the end of an interruption
+            // belongs to the first of them.
+            foreach (Reading reading in block)
             {
-                remark = remark.Length == 0 ? RemarkOverload : remark + ", " + RemarkOverload;
-                row = new LogRow(reading.Timestamp, null, function, unit, remark);
-            }
-            else
-            {
-                row = new LogRow(reading.Timestamp, reading.Value, function, unit, remark);
+                string remark = interrupted ? _resumeRemark : string.Empty;
+                interrupted = false;
+                if (reading.IsOverload)
+                {
+                    remark = remark.Length == 0 ? RemarkOverload : remark + ", " + RemarkOverload;
+                    rows.Add(new LogRow(reading.Timestamp, null, function, unit, remark));
+                }
+                else
+                {
+                    rows.Add(new LogRow(reading.Timestamp, reading.Value, function, unit, remark));
+                }
             }
         }
         else
         {
             // Connected, but no new reading since the last row: the measurement
-            // takes longer than the interval. No row for this tick.
+            // takes longer than the interval, or the meter waits for a trigger.
+            // No row for this tick.
             return;
         }
 
-        // Noted on every row, so it cannot be overlooked in a long file. Rows
-        // without a value carry the state of the last reading.
-        if (_zeroOn)
+        for (int i = 0; i < rows.Count; i++)
         {
-            row = row with { Remark = row.Remark.Length == 0 ? RemarkZeroOn : row.Remark + ", " + RemarkZeroOn };
+            LogRow row = rows[i];
+
+            // Noted on every row, so it cannot be overlooked in a long file. Rows
+            // without a value carry the state of the last reading.
+            if (_zeroOn)
+            {
+                row = row with { Remark = row.Remark.Length == 0 ? RemarkZeroOn : row.Remark + ", " + RemarkZeroOn };
+            }
+
+            // The file has no column for the unit: a temperature that is not in
+            // degrees C is marked on every row.
+            if (_unitRemark.Length > 0)
+            {
+                row = row with { Remark = row.Remark.Length == 0 ? _unitRemark : row.Remark + ", " + _unitRemark };
+            }
+
+            rows[i] = row;
+            writer.WriteLine(FormatRow(row.Timestamp, row.Value, row.Function, row.Remark));
         }
 
-        // The file has no column for the unit: a temperature that is not in
-        // degrees C is marked on every row.
-        if (_unitRemark.Length > 0)
-        {
-            row = row with { Remark = row.Remark.Length == 0 ? _unitRemark : row.Remark + ", " + _unitRemark };
-        }
-
-        writer.WriteLine(FormatRow(row.Timestamp, row.Value, row.Function, row.Remark));
         writer.Flush(); // nothing is lost when the program is aborted
         lock (_rows)
         {
-            _rows.Add(row);
+            _rows.AddRange(rows);
         }
 
-        RowCount++;
+        RowCount += rows.Count;
         Changed?.Invoke();
     }
 

@@ -31,6 +31,12 @@ internal sealed class MeasSetupMenu
     /// </remarks>
     public const double MaxDelaySeconds = 3;
 
+    /// <summary>
+    /// The sample count is limited so that the samples of one trigger take
+    /// about this long at most, with the settings at the time of the entry.
+    /// </summary>
+    private const double MaxBlockSeconds = 8;
+
     // Integration times in power line cycles, as offered by the meter.
     private static readonly double[] NplcValues = { 0.02, 0.2, 1, 10, 100 };
 
@@ -53,6 +59,7 @@ internal sealed class MeasSetupMenu
     private readonly Func<string, Task<string?>> _query;
     private readonly Action<string> _send;
     private readonly Func<double, double?> _askDelay;
+    private readonly Func<int, int, int?> _askSamples;
 
     private Page _page = Page.Closed;
 
@@ -62,18 +69,23 @@ internal sealed class MeasSetupMenu
     // The meter has reported the setting of the current page.
     private bool _answered;
     private int _selected = -1;
+    private bool _external;
+    private int _samples = 1;
     private bool _autoDelay;
     private double _delay;
+    private double _nplc = double.NaN;
     private int _dbmStart;
 
     /// <param name="query">Asks the meter. Null when it does not answer.</param>
     /// <param name="send">Sends a command that has no answer.</param>
     /// <param name="askDelay">Asks the user for a trigger delay in seconds, starting from the given value. Null when cancelled.</param>
-    public MeasSetupMenu(Func<string, Task<string?>> query, Action<string> send, Func<double, double?> askDelay)
+    /// <param name="askSamples">Asks the user for the samples per trigger, starting from the first value, up to the second. Null when cancelled.</param>
+    public MeasSetupMenu(Func<string, Task<string?>> query, Action<string> send, Func<double, double?> askDelay, Func<int, int, int?> askSamples)
     {
         _query = query;
         _send = send;
         _askDelay = askDelay;
+        _askSamples = askSamples;
     }
 
     /// <summary>Labels, title or open state changed.</summary>
@@ -92,9 +104,9 @@ internal sealed class MeasSetupMenu
     {
         Page.Top => "MEAS",
         Page.Resolution => "MEAS > DIGITS PLC",
-        Page.Trigger => _answered && !_autoDelay
-            ? $"MEAS > TRIGGER   DELAY {_delay.ToString("0.######", CultureInfo.InvariantCulture)} s"
-            : "MEAS > TRIGGER",
+        Page.Trigger => "MEAS > TRIGGER"
+            + (_answered && _samples > 1 ? $"   {_samples} SAMPLES" : string.Empty)
+            + (_answered && !_autoDelay ? $"   DELAY {_delay.ToString("0.######", CultureInfo.InvariantCulture)} s" : string.Empty),
         Page.TempUnit => "MEAS > TEMP UNIT",
         Page.DbmRef => "MEAS > dBm REF",
         _ => string.Empty,
@@ -125,10 +137,10 @@ internal sealed class MeasSetupMenu
                 break;
 
             case Page.Trigger:
-                // The program triggers every measurement itself, one reading
-                // per trigger. External trigger and sample count would stop that.
-                labels[0] = new SoftkeyLabel("EXT\nTRIG", false, false);
-                labels[1] = new SoftkeyLabel("#\nSAMPLES", false, false);
+                // EXT TRIG is a switch of its own, next to the choice between
+                // automatic and set delay.
+                labels[0] = new SoftkeyLabel("EXT\nTRIG", _answered && _external, _answered);
+                labels[1] = new SoftkeyLabel("#\nSAMPLES", _answered && _samples > 1, _answered);
                 labels[3] = new SoftkeyLabel("AUTO\nDELAY", _answered && _autoDelay, _answered);
                 labels[4] = new SoftkeyLabel("SET\nDELAY", _answered && !_autoDelay, _answered);
                 break;
@@ -213,7 +225,21 @@ internal sealed class MeasSetupMenu
                 break;
 
             case Page.Trigger:
-                if (index == 3)
+                if (index == 0)
+                {
+                    _send(_external ? "TRIG:SOUR IMM" : "TRIG:SOUR EXT");
+                }
+                else if (index == 1)
+                {
+                    int most = (int)Math.Clamp(MaxBlockSeconds / MeterFunctions.SampleSeconds(_nplc, _delay), 1, MeterFunctions.MaxSamples);
+                    if (_askSamples(Math.Min(_samples, most), most) is not { } samples)
+                    {
+                        return; // cancelled
+                    }
+
+                    _send($"SAMP:COUN {Math.Clamp(samples, 1, most).ToString(CultureInfo.InvariantCulture)}");
+                }
+                else if (index == 3)
                 {
                     _send("TRIG:DEL:AUTO ON");
                 }
@@ -280,23 +306,27 @@ internal sealed class MeasSetupMenu
                 break;
 
             case Page.Trigger:
-                string? auto = await _query("TRIG:DEL:AUTO?").ConfigureAwait(true);
-                if (auto is null || epoch != _epoch)
-                {
-                    break;
-                }
+                // All queries at once: while the meter waits for a trigger,
+                // every new round of queries interrupts that wait.
+                string? prefix = MeterFunctions.NplcPrefix(Function);
+                Task<string?> source = _query("TRIG:SOUR?");
+                Task<string?> count = _query("SAMP:COUN?");
+                Task<string?> auto = _query("TRIG:DEL:AUTO?");
+                Task<string?> delay = _query("TRIG:DEL?");
+                Task<string?> time = prefix is null ? Task.FromResult<string?>(null) : _query($"{prefix}:NPLC?");
+                await Task.WhenAll(source, count, auto, delay, time).ConfigureAwait(true);
 
-                bool isAuto = auto.Trim() is "1" or "ON";
-                double delay = 0;
-                if (!isAuto && !TryNumber(await _query("TRIG:DEL?").ConfigureAwait(true), out delay))
+                if (epoch == _epoch
+                    && source.Result is { } sourceText
+                    && auto.Result is { } autoText
+                    && TryNumber(count.Result, out double samples)
+                    && TryNumber(delay.Result, out double seconds))
                 {
-                    break;
-                }
-
-                if (epoch == _epoch)
-                {
-                    _autoDelay = isAuto;
-                    _delay = delay;
+                    _external = sourceText.Trim('"', ' ').StartsWith("EXT", StringComparison.OrdinalIgnoreCase);
+                    _samples = (int)Math.Clamp(Math.Round(samples), 1, MeterFunctions.MaxSamples);
+                    _autoDelay = autoText.Trim() is "1" or "ON";
+                    _delay = Math.Max(0, seconds);
+                    _nplc = TryNumber(time.Result, out double cycles) ? cycles : double.NaN;
                     known = true;
                 }
 

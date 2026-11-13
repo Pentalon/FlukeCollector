@@ -31,7 +31,12 @@ public partial class MainForm : Form
     private string _status = string.Empty;
     private DateTime _noticeUntil = DateTime.MinValue;
     private string _shownFunction = string.Empty;
-    private Reading? _lastReading;
+    // Latest known settings of the meter (function, range, zero, trigger),
+    // from the last reading or status. Its value is not used.
+    private Reading? _meter;
+
+    // Function the value on the display belongs to. Empty when no value is shown.
+    private string _valueFunction = string.Empty;
     private const string NoValue = "-.------";
     private readonly AppSettings _settings;
     private readonly string? _settingsLoadError;
@@ -42,7 +47,7 @@ public partial class MainForm : Form
         Text = AppInfo.Title;
         _settings = AppSettings.Load(out _settingsLoadError);
         _logger = new CsvLogger(_session);
-        _measMenu = new MeasSetupMenu(_session.QueryAsync, _session.Enqueue, AskTriggerDelay);
+        _measMenu = new MeasSetupMenu(_session.QueryAsync, _session.Enqueue, AskTriggerDelay, AskSamples);
         BuildFrontPanel();
 
         // AutoScaleMode is None: the panel scales itself with the window.
@@ -56,6 +61,7 @@ public partial class MainForm : Form
 
         _session.StateChanged += (state, text) => Post(() => OnMeterStateChanged(state));
         _session.ReadingReceived += reading => Post(() => OnReadingReceived(reading));
+        _session.StatusReceived += status => Post(() => OnStatusReceived(status));
         _logger.Changed += () => Post(OnLoggerChanged);
 
         // The menu is used from the UI thread only, so its events arrive there.
@@ -196,6 +202,7 @@ public partial class MainForm : Form
         _display.IsError = false;
         _display.ValueText = NoValue;
         _display.UnitText = string.Empty;
+        _valueFunction = string.Empty;
         SetStatus(_settingsLoadError is null ? UiText.StatusNotConnected : UiText.StatusSettingsUnreadable);
         _display.RangeText = TargetText;
         _display.SetSoftkeys();
@@ -221,7 +228,7 @@ public partial class MainForm : Form
             return;
         }
 
-        string? function = MeterFunctions.ForKey(key, _lastReading?.Function ?? string.Empty);
+        string? function = MeterFunctions.ForKey(key, _meter?.Function ?? string.Empty);
         if (function is not null)
         {
             _session.Enqueue(MeterFunctions.FunctionCommand(function));
@@ -231,7 +238,7 @@ public partial class MainForm : Form
     /// <summary>RANGE up / down: next fixed range. This ends autoranging.</summary>
     private void StepRange(bool up)
     {
-        if (_session.State != MeterState.Connected || _lastReading is not { } reading)
+        if (_session.State != MeterState.Connected || _meter is not { } reading)
         {
             return;
         }
@@ -290,8 +297,16 @@ public partial class MainForm : Form
     /// <summary>SET DELAY: asks for the trigger delay in seconds. Null when cancelled.</summary>
     private double? AskTriggerDelay(double current)
     {
-        using var dialog = new DelayForm(current, MeasSetupMenu.MaxDelaySeconds);
-        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.Seconds : null;
+        string label = string.Format(UiText.LabelDelay, MeasSetupMenu.MaxDelaySeconds);
+        using var dialog = new NumberForm(UiText.DelayTitle, label, current, 0, MeasSetupMenu.MaxDelaySeconds, 3);
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.Number : null;
+    }
+
+    /// <summary># SAMPLES: asks for the samples per trigger, up to the given number. Null when cancelled.</summary>
+    private int? AskSamples(int current, int most)
+    {
+        using var dialog = new NumberForm(UiText.SamplesTitle, string.Format(UiText.LabelSamples, most), current, 1, most, 0);
+        return dialog.ShowDialog(this) == DialogResult.OK ? (int)Math.Round(dialog.Number) : null;
     }
 
     // Reserved for the memory functions of the meter (internal and USB memory).
@@ -372,7 +387,7 @@ public partial class MainForm : Form
     /// <summary>RANGE: back to autoranging.</summary>
     private void OnRangeAutoClicked(object? sender, EventArgs e)
     {
-        if (_session.State != MeterState.Connected || _lastReading is not { } reading)
+        if (_session.State != MeterState.Connected || _meter is not { } reading)
         {
             return;
         }
@@ -402,7 +417,7 @@ public partial class MainForm : Form
             return;
         }
 
-        if (_session.State != MeterState.Connected || _lastReading is not { } reading)
+        if (_session.State != MeterState.Connected || _meter is not { } reading)
         {
             return;
         }
@@ -557,7 +572,7 @@ public partial class MainForm : Form
     {
         if (state != MeterState.Connected)
         {
-            _lastReading = null;
+            _meter = null;
             _zeroKey.Lit = false;
             _measMenu.Close();
         }
@@ -596,6 +611,7 @@ public partial class MainForm : Form
         _display.IsError = true;
         _display.ValueText = message;
         _display.UnitText = string.Empty;
+        _valueFunction = string.Empty;
         _display.RangeText = TargetText;
         SetStatus(UiText.StatusRetrying);
         LightFunctionKey(string.Empty);
@@ -612,20 +628,63 @@ public partial class MainForm : Form
         _display.IsError = false;
         _display.ValueText = value;
         _display.UnitText = unit;
-        SetStatus(reading.Zero ? $"{UiText.StatusRemote}   ZERO" : UiText.StatusRemote);
-        _zeroKey.Lit = reading.Zero;
+        _valueFunction = reading.Function;
+        ShowMeterSettings(reading);
+    }
 
-        // Top right: function and range, e.g. "DCV   AUTO 10 V" or "DIODE".
-        _lastReading = reading;
-        if (_measMenu.IsOpen && reading.Function != _measMenu.Function)
+    /// <summary>
+    /// The settings of the meter were read, without a new value. With an
+    /// external trigger this is all that arrives until a trigger comes.
+    /// </summary>
+    private void OnStatusReceived(Reading status)
+    {
+        if (_session.State != MeterState.Connected)
+        {
+            return;
+        }
+
+        // No reading follows by itself while the meter waits for a trigger. A
+        // value of another function, or an error text, must not stay on the display.
+        if (status.ExternalTrigger && _valueFunction != status.Function)
+        {
+            _display.IsError = false;
+            _display.ValueText = NoValue;
+            _display.UnitText = string.Empty;
+            _valueFunction = status.Function;
+        }
+
+        ShowMeterSettings(status);
+    }
+
+    /// <summary>Everything on the panel that follows the settings of the meter, not the value.</summary>
+    private void ShowMeterSettings(Reading meter)
+    {
+        _meter = meter;
+
+        string status = UiText.StatusRemote;
+        if (meter.Zero)
+        {
+            status += "   ZERO";
+        }
+
+        if (meter.ExternalTrigger)
+        {
+            status += "   EXT TRIG";
+        }
+
+        SetStatus(status);
+        _zeroKey.Lit = meter.Zero;
+
+        if (_measMenu.IsOpen && meter.Function != _measMenu.Function)
         {
             _measMenu.Close(); // the menu was opened for another function
         }
 
-        string rangeLabel = ReadingFormatter.RangeLabel(reading);
-        string functionName = ReadingFormatter.DisplayName(reading.Function);
+        // Top right: function and range, e.g. "DCV   AUTO 10 V" or "DIODE".
+        string rangeLabel = ReadingFormatter.RangeLabel(meter);
+        string functionName = ReadingFormatter.DisplayName(meter.Function);
         _display.RangeText = rangeLabel.Length > 0 ? $"{functionName}   {rangeLabel}" : functionName;
-        LightFunctionKey(reading.Function);
+        LightFunctionKey(meter.Function);
     }
 
     /// <summary>Lights the key that belongs to the function reported by the meter.</summary>
@@ -675,7 +734,7 @@ public partial class MainForm : Form
             return;
         }
 
-        if (_session.State != MeterState.Connected || _lastReading is not { } reading)
+        if (_session.State != MeterState.Connected || _meter is not { } reading)
         {
             _display.StatusText = "MEAS SETUP";
             return;
