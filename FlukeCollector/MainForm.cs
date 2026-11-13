@@ -16,7 +16,8 @@ public partial class MainForm : Form
     private const int MinClientWidth = 650;
 
     private readonly DisplayPanel _display = new();
-    private readonly TerminalPanel _terminals = new();
+    private readonly ReadingHistory _history;
+    private readonly ReadingListPanel _readingList;
     private readonly Dictionary<string, PanelButton> _functionKeys = new();
     private readonly PanelButton[] _softkeys = new PanelButton[5];
     private PanelButton _powerKey = null!;
@@ -46,6 +47,8 @@ public partial class MainForm : Form
         InitializeComponent();
         Text = AppInfo.Title;
         _settings = AppSettings.Load(out _settingsLoadError);
+        _history = new ReadingHistory(_settings.HistorySize);
+        _readingList = new ReadingListPanel(_history);
         _logger = new CsvLogger(_session);
         _measMenu = new MeasSetupMenu(_session.QueryAsync, _session.Enqueue, AskTriggerDelay, AskSamples);
         BuildFrontPanel();
@@ -79,11 +82,12 @@ public partial class MainForm : Form
     {
         BackColor = PanelTheme.Body;
 
-        // Root: terminals left, everything else right.
+        // Root: list of the last readings left (in place of the terminals of
+        // the meter), everything else right.
         var root = new BufferedTable { BackColor = PanelTheme.Body, Padding = new Padding(6) };
         root.SetColumns(23f, 77f);
         root.SetRows(100f);
-        root.Controls.Add(_terminals, 0, 0);
+        root.Controls.Add(_readingList, 0, 0);
 
         // Right side: display, softkey row, key block.
         var right = new BufferedTable { BackColor = PanelTheme.Body };
@@ -206,7 +210,6 @@ public partial class MainForm : Form
         SetStatus(_settingsLoadError is null ? UiText.StatusNotConnected : UiText.StatusSettingsUnreadable);
         _display.RangeText = TargetText;
         _display.SetSoftkeys();
-        _terminals.Selection = TerminalSelection.Unknown;
         LightFunctionKey(string.Empty);
     }
 
@@ -477,6 +480,7 @@ public partial class MainForm : Form
 
         SaveSettings();
         _display.RangeText = TargetText;
+        _history.Capacity = _settings.HistorySize;
 
         // A changed trace setting also needs a new connection to take effect.
         bool addressChanged = !string.Equals(oldHost, _settings.Host, StringComparison.OrdinalIgnoreCase)
@@ -570,6 +574,7 @@ public partial class MainForm : Form
 
     private void OnMeterStateChanged(MeterState state)
     {
+        _history.AddState(state, DateTime.Now);
         if (state != MeterState.Connected)
         {
             _meter = null;
@@ -624,6 +629,7 @@ public partial class MainForm : Form
             return; // late reading after the connection ended
         }
 
+        _history.Add(reading);
         (string value, string unit) = ReadingFormatter.Format(reading);
         _display.IsError = false;
         _display.ValueText = value;

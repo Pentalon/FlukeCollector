@@ -60,6 +60,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.10.8 | Buchsenfeld: REAR/FRONT als runde Tasten mit Beschriftung darüber |
 | 0.11.0 | MEAS SETUP als Softkey-Menü (RESOLUTN, TRIGGER, TEMP UNITS, dBm REF), Temperatureinheit in Anzeige und CSV |
 | 0.11.1 | Anzeige folgt der gewählten Auflösung (4½, 5½ oder 6½ Stellen) |
+| 0.13.0 | Liste der letzten Messwerte anstelle des Buchsenfelds, Größe einstellbar |
 | 0.12.0 | MEAS SETUP: EXT TRIG und # SAMPLES bedienbar. Die App folgt Triggerquelle und Sample-Zahl des Geräts, eine laufende Messung ist durch einen Befehl unterbrechbar |
 
 ## 3. Funktionsumfang Version 1
@@ -102,7 +103,7 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | Freier Platz über der Power-Taste (am Gerät der USB-Anschluss) | Zahnrad-Symbol ohne Beschriftung (intern APP SETUP): öffnet das Konfigurationsfenster des Programms |
 | Netzschalter | Runde grüne Taste mit Power-Symbol: beendet das Programm, wie das X des Fensters |
 | MEAS SETUP | Öffnet das Softkey-Menü mit den Messeinstellungen des Geräts, Aufbau wie am Gerät (siehe 7, MEAS SETUP). Die Taste ist bei offenem Menü hervorgehoben |
-| Buchsenfeld links | Nur Anzeige. REAR und FRONT sind runde Tasten im Durchmesser der Buchsen, die Beschriftung steht darüber. `400 mA` und `10A` stehen seitlich neben den Strombuchsen |
+| Buchsenfeld links | Ersetzt durch die Liste der letzten Messwerte (ab 0.13.0, siehe „Messwertliste“). Das gezeichnete Buchsenfeld (`TerminalPanel`, bis 0.12.0) ist entfernt |
 | BACK | Im Softkey-Menü eine Ebene zurück, aus der ersten Ebene heraus schließt es das Menü |
 
 Statt des Fluke-Logos ein eigener Schriftzug.
@@ -110,11 +111,23 @@ Statt des Fluke-Logos ein eigener Schriftzug.
 ### Umsetzung (Stand 2026-11-10, läuft)
 
 - Das Raster entsteht im Code (`MainForm.cs`), nicht im Designer. Der Designer zeigt ein leeres Fenster
-- Eigene Controls im Ordner `Controls`: `DisplayPanel`, `PanelButton`, `TerminalPanel`, `BufferedTable`, Farben in `PanelTheme`
+- Eigene Controls im Ordner `Controls`: `DisplayPanel`, `PanelButton`, `ReadingListPanel`, `BufferedTable`, Farben in `PanelTheme`
 - Seitenverhältnis der Client-Fläche 2,6:1, Maximieren ist deaktiviert
 - Runde grüne Power-Taste am Platz des Netzschalters: beendet das Programm. Darüber das Zahnrad für die Programmeinstellungen. Beide ohne Text, mit Tooltip
 - Durchgang/Diode und Kapazität sind als Text beschriftet (`CONT DIODE`, `CAP`)
 - Öffentliche Eigenschaften eigener Controls brauchen `[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]`, sonst Build-Fehler `WFO1000`
+
+### Messwertliste (ab 0.13.0)
+
+Links neben dem Display, am Platz des Buchsenfelds: eine Liste der zuletzt gelesenen Messwerte, eine Zeile je Messwert mit Uhrzeit, Wert mit Einheit und Vermerk. Mit simulierten Daten getestet (`ReadingHistory`), die Zeichnung (`ReadingListPanel`) ist nur syntaxgeprüft.
+
+- Inhalt: jeder Messwert, den die App empfängt, unabhängig vom Logging und vom Logging-Intervall. Bei mehreren Samples je Trigger eine Zeile je Sample
+- Vermerke im Wortlaut der CSV: `zero on`, `overload` (ohne Wert), `unit F` / `unit K`, `no reading`, `connection lost`, `not connected`, `resumed`, `reconnected`. Eine Unterbrechung ergibt eine Zeile ohne Wert in Rot. Sie wird nicht mit jedem Wiederholungsversuch wiederholt (anders als in der CSV, die im Takt eine Zeile schreibt)
+- Neueste Zeile unten. Die Liste folgt neuen Messwerten, solange sie am Ende steht. Nach dem Zurückblättern bleibt der Ausschnitt stehen, bis wieder ans Ende geblättert wird
+- Blättern: Bildlaufleiste, Mausrad (drei Zeilen), nach einem Klick in die Liste auch Pfeiltasten, Bild auf/ab, Pos1, Ende
+- Größe im Konfigurationsfenster einstellbar (`HistorySize`): 100 bis 10000 Zeilen, Vorgabe 500. Die ältesten Zeilen fallen heraus. Die Liste liegt nur im Speicher und beginnt bei jedem Programmstart leer
+- Die Schrift richtet sich nach der Breite der Liste (32 Zeichen je Zeile: Uhrzeit 8, Wert 12, Vermerk 10). Längere Vermerke werden mit `…` gekürzt. Die Einheit steht ohne `DC`/`AC`, die Funktion steht im Display
+- Die Anzeige von REAR/FRONT (`ROUT:TERM?`) hat damit keinen Platz mehr im Fenster
 
 ### Softkeys
 
@@ -129,6 +142,7 @@ Geöffnet über das Zahnrad-Symbol (Fenstertitel „Application Setup“). INSTR
 - Verbindung: IP-Adresse und Port, beide einstellbar. Vorgaben sind die Werkswerte des Herstellers: IP `169.254.1.1`, Port `3490`
 - Speicherort der CSV-Dateien mit Ordnerauswahl. Vorgabe: `Dokumente\Flukecollector` des angemeldeten Benutzers (`Environment.SpecialFolder.MyDocuments`). Der Ordner wird bei Bedarf angelegt
 - Geräte-Info (Antwort auf `*IDN?`)
+- Größe der Messwertliste im Hauptfenster (`HistorySize`, 100 bis 10000, Vorgabe 500)
 
 Die Einstellungen werden pro Benutzer gespeichert: `%AppData%\Flukecollector\settings.json`.
 

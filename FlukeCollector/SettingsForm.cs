@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using FlukeCollector.Logging;
 using FlukeCollector.Resources;
 using FlukeCollector.Settings;
 
@@ -24,6 +25,15 @@ internal sealed class SettingsForm : Form
     private readonly TextBox _host = new() { Width = 200, Anchor = AnchorStyles.Left };
     private readonly NumericUpDown _port = new() { Minimum = 1, Maximum = 65535, Width = 90, Anchor = AnchorStyles.Left };
     private readonly TextBox _folder = new() { Width = 380, Anchor = AnchorStyles.Left | AnchorStyles.Right };
+    private readonly NumericUpDown _history = new()
+    {
+        Minimum = ReadingHistory.MinCapacity,
+        Maximum = ReadingHistory.MaxCapacity,
+        Increment = 100,
+        Width = 90,
+        Anchor = AnchorStyles.Left,
+    };
+
     private readonly CheckBox _trace = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 8) };
     private readonly ErrorProvider _errors = new();
 
@@ -99,14 +109,19 @@ internal sealed class SettingsForm : Form
         grid.Controls.Add(version, 1, 4);
         grid.SetColumnSpan(version, 2);
 
-        // Row 5: diagnostics
+        // Row 5: size of the reading list
+        _history.Value = Math.Clamp(settings.HistorySize, ReadingHistory.MinCapacity, ReadingHistory.MaxCapacity);
+        grid.Controls.Add(CreateLabel(UiText.LabelHistorySize), 0, 5);
+        grid.Controls.Add(_history, 1, 5);
+
+        // Row 6: diagnostics
         _trace.Text = UiText.CheckTrace;
         _trace.Checked = settings.DiagnosticLog;
-        grid.Controls.Add(CreateLabel(UiText.LabelDiagnostics), 0, 5);
-        grid.Controls.Add(_trace, 1, 5);
+        grid.Controls.Add(CreateLabel(UiText.LabelDiagnostics), 0, 6);
+        grid.Controls.Add(_trace, 1, 6);
         grid.SetColumnSpan(_trace, 2);
 
-        // Row 6: buttons
+        // Row 7: buttons
         var ok = new Button { Text = UiText.ButtonOk, AutoSize = true, MinimumSize = new Size(86, 0) };
         var cancel = new Button { Text = UiText.ButtonCancel, AutoSize = true, MinimumSize = new Size(86, 0), DialogResult = DialogResult.Cancel };
         var defaults = new Button { Text = UiText.ButtonDefaults, AutoSize = true, MinimumSize = new Size(86, 0) };
@@ -134,7 +149,7 @@ internal sealed class SettingsForm : Form
         buttons.Controls.Add(ok);
         buttons.Controls.Add(defaults);
         buttons.Controls.Add(connection);
-        grid.Controls.Add(buttons, 0, 6);
+        grid.Controls.Add(buttons, 0, 7);
         grid.SetColumnSpan(buttons, 3);
 
         Controls.Add(grid);
@@ -163,6 +178,7 @@ internal sealed class SettingsForm : Form
     {
         _errors.Clear();
         ShowValues(AppSettings.DefaultHost, AppSettings.DefaultPort, AppSettings.DefaultDataFolder);
+        _history.Value = ReadingHistory.DefaultCapacity;
     }
 
     private void OnBrowseClicked(object? sender, EventArgs e)
@@ -219,6 +235,7 @@ internal sealed class SettingsForm : Form
         _settings.Port = (int)_port.Value;
         _settings.DataFolder = folder;
         _settings.DiagnosticLog = _trace.Checked;
+        _settings.HistorySize = (int)_history.Value;
         Request = request;
         DialogResult = DialogResult.OK;
     }

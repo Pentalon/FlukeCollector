@@ -37,6 +37,9 @@ internal sealed class AppSettings
     /// <summary>Writes all commands and answers of the meter to scpi-trace.log in the data folder.</summary>
     public bool DiagnosticLog { get; set; }
 
+    /// <summary>Number of readings kept in the list of the main window.</summary>
+    public int HistorySize { get; set; } = Logging.ReadingHistory.DefaultCapacity;
+
     public const double DefaultLogIntervalSeconds = 5;
 
     public const double MinLogIntervalSeconds = 0.25;
@@ -106,5 +109,8 @@ internal sealed class AppSettings
         Port = IsValidPort(Port) ? Port : DefaultPort;
         DataFolder = IsValidFolder(DataFolder) ? DataFolder.Trim() : DefaultDataFolder;
         LogIntervalSeconds = IsValidLogInterval(LogIntervalSeconds) ? LogIntervalSeconds : DefaultLogIntervalSeconds;
+        HistorySize = HistorySize is >= Logging.ReadingHistory.MinCapacity and <= Logging.ReadingHistory.MaxCapacity
+            ? HistorySize
+            : Logging.ReadingHistory.DefaultCapacity;
     }
 }

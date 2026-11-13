@@ -26,9 +26,6 @@ internal static class PanelTheme
     public static readonly Color GearIcon = Color.FromArgb(70, 72, 76);
     public static readonly Color KeyBorder = Color.FromArgb(20, 20, 20);
 
-    public static readonly Color JackRed = Color.FromArgb(200, 30, 40);
-    public static readonly Color JackBlack = Color.FromArgb(30, 30, 30);
-
     public const string DisplayFont = "Consolas";
     public const string LabelFont = "Segoe UI";
 }

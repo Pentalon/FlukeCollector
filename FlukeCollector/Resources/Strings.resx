@@ -241,4 +241,7 @@ Absolute: Y axis from 0   Relative: only the range of the data</value>
   <data name="LabelSamples" xml:space="preserve">
     <value>Samples per trigger (1 to {0})</value>
   </data>
+  <data name="LabelHistorySize" xml:space="preserve">
+    <value>Readings in the list (100 to 10000)</value>
+  </data>
 </root>
