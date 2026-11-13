@@ -41,6 +41,9 @@ internal sealed class CsvLogger
     private volatile bool _running;
     private string _resumeRemark = RemarkReconnected;
     private bool _zeroOn;
+
+    // "unit F" or "unit K" while temperatures are not logged in degrees C, otherwise empty.
+    private string _unitRemark = string.Empty;
     private readonly List<LogRow> _rows = new();
     private int _sessionId;
 
@@ -111,6 +114,7 @@ internal sealed class CsvLogger
         Interval = interval;
         _error = null;
         _zeroOn = false;
+        _unitRemark = string.Empty;
         _stop = new CancellationTokenSource();
         CancellationToken ct = _stop.Token;
         _running = true;
@@ -239,12 +243,18 @@ internal sealed class CsvLogger
         else if (latest is { } reading && reading.Timestamp > lastLogged)
         {
             function = ReadingFormatter.FunctionName(reading.Function);
-            unit = ReadingFormatter.BaseUnit(reading.Function);
+            unit = ReadingFormatter.BaseUnit(reading);
             lastLogged = reading.Timestamp;
             string remark = interrupted ? _resumeRemark : string.Empty;
             interrupted = false;
 
             _zeroOn = reading.Zero;
+            _unitRemark = !MeterFunctions.IsTemperature(reading.Function) ? string.Empty : reading.TempUnit switch
+            {
+                'F' => ReadingFormatter.RemarkUnitF,
+                'K' => ReadingFormatter.RemarkUnitK,
+                _ => string.Empty,
+            };
             if (reading.IsOverload)
             {
                 remark = remark.Length == 0 ? RemarkOverload : remark + ", " + RemarkOverload;
@@ -267,6 +277,13 @@ internal sealed class CsvLogger
         if (_zeroOn)
         {
             row = row with { Remark = row.Remark.Length == 0 ? RemarkZeroOn : row.Remark + ", " + RemarkZeroOn };
+        }
+
+        // The file has no column for the unit: a temperature that is not in
+        // degrees C is marked on every row.
+        if (_unitRemark.Length > 0)
+        {
+            row = row with { Remark = row.Remark.Length == 0 ? _unitRemark : row.Remark + ", " + _unitRemark };
         }
 
         writer.WriteLine(FormatRow(row.Timestamp, row.Value, row.Function, row.Remark));

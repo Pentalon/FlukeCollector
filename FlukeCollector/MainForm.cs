@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using FlukeCollector.Controls;
 using FlukeCollector.Device;
 using FlukeCollector.Logging;
+using FlukeCollector.Menus;
 using FlukeCollector.Resources;
 using FlukeCollector.Settings;
 
@@ -24,6 +25,8 @@ public partial class MainForm : Form
     private readonly CsvLogger _logger;
     private PanelButton _analyzeKey = null!;
     private PanelButton _zeroKey = null!;
+    private PanelButton _measSetupKey = null!;
+    private readonly MeasSetupMenu _measMenu;
     private PlotForm? _plotForm;
     private string _status = string.Empty;
     private DateTime _noticeUntil = DateTime.MinValue;
@@ -39,6 +42,7 @@ public partial class MainForm : Form
         Text = AppInfo.Title;
         _settings = AppSettings.Load(out _settingsLoadError);
         _logger = new CsvLogger(_session);
+        _measMenu = new MeasSetupMenu(_session.QueryAsync, _session.Enqueue, AskTriggerDelay);
         BuildFrontPanel();
 
         // AutoScaleMode is None: the panel scales itself with the window.
@@ -53,6 +57,10 @@ public partial class MainForm : Form
         _session.StateChanged += (state, text) => Post(() => OnMeterStateChanged(state));
         _session.ReadingReceived += reading => Post(() => OnReadingReceived(reading));
         _logger.Changed += () => Post(OnLoggerChanged);
+
+        // The menu is used from the UI thread only, so its events arrive there.
+        _measMenu.Changed += ShowMenu;
+        _measMenu.NotAnswered += () => ShowNotice(UiText.StatusNotAnswered);
     }
 
     private static Size ClientSizeForWidth(int width) => new(width, (int)Math.Round(width / AspectRatio));
@@ -139,7 +147,8 @@ public partial class MainForm : Form
         AddKey(block, _zeroKey, 5, 3, 3);
         _analyzeKey = CreateKey("ANALYZE", KeyStyle.Accent, OnAnalyzeClicked);
         AddKey(block, _analyzeKey, 6, 3, 3);
-        AddKey(block, CreateKey("MEAS\nSETUP", KeyStyle.Light, OnMeasSetupClicked), 7, 3, 3);
+        _measSetupKey = CreateKey("MEAS\nSETUP", KeyStyle.Light, OnMeasSetupClicked);
+        AddKey(block, _measSetupKey, 7, 3, 3);
 
         // Program settings, at the place of the USB port of the meter
         PanelButton appSetupKey = CreateKey(string.Empty, KeyStyle.Gear, OnAppSetupClicked);
@@ -235,9 +244,55 @@ public partial class MainForm : Form
         }
     }
 
-    private void OnSoftkeyClicked(int index) => _display.StatusText = $"F{index + 1}";
+    /// <summary>F1..F5: act on the open menu. Without a menu the keys have no function yet.</summary>
+    private async void OnSoftkeyClicked(int index)
+    {
+        if (!_measMenu.IsOpen)
+        {
+            _display.StatusText = $"F{index + 1}";
+            return;
+        }
 
-    private void OnBackClicked(object? sender, EventArgs e) => _display.StatusText = "BACK";
+        if (RefuseWhileLogging())
+        {
+            return;
+        }
+
+        await _measMenu.PressAsync(index);
+    }
+
+    /// <summary>BACK: one menu level up, from the first level out of the menu.</summary>
+    private void OnBackClicked(object? sender, EventArgs e)
+    {
+        if (_measMenu.IsOpen)
+        {
+            _measMenu.Back();
+        }
+        else
+        {
+            _display.StatusText = "BACK";
+        }
+    }
+
+    /// <summary>The menu changed: show its labels and its path, or remove them.</summary>
+    private void ShowMenu()
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _display.SetSoftkeys(_measMenu.IsOpen ? _measMenu.Labels() : Array.Empty<SoftkeyLabel>());
+        _measSetupKey.Lit = _measMenu.IsOpen;
+        SetStatus(_status);
+    }
+
+    /// <summary>SET DELAY: asks for the trigger delay in seconds. Null when cancelled.</summary>
+    private double? AskTriggerDelay(double current)
+    {
+        using var dialog = new DelayForm(current, MeasSetupMenu.MaxDelaySeconds);
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.Seconds : null;
+    }
 
     // Reserved for the memory functions of the meter (internal and USB memory).
     private void OnMemoryClicked(object? sender, EventArgs e) => _display.StatusText = "MEMORY";
@@ -246,6 +301,11 @@ public partial class MainForm : Form
     private void OnLoggerChanged()
     {
         _analyzeKey.Lit = _logger.IsRunning; // logging is started and stopped in the Analyze window
+        if (_logger.IsRunning)
+        {
+            _measMenu.Close(); // no change of settings while logging runs
+        }
+
         SetStatus(_status);
 
         string? error = _logger.TakeError();
@@ -262,6 +322,12 @@ public partial class MainForm : Form
         if (DateTime.UtcNow < _noticeUntil)
         {
             return; // a notice is on display, the status follows afterwards
+        }
+
+        if (_measMenu.IsOpen)
+        {
+            _display.StatusText = _measMenu.Title; // like the meter: the menu path in place of the status
+            return;
         }
 
         _display.StatusText = _logger.IsRunning
@@ -461,7 +527,7 @@ public partial class MainForm : Form
             _logger.StopAsync().Wait(TimeSpan.FromSeconds(2));
 
             // Waits for a running measurement and for the meter to confirm local mode.
-            _session.StopAsync().Wait(TimeSpan.FromSeconds(7));
+            _session.StopAsync().Wait(TimeSpan.FromSeconds(9));
         }
         catch (AggregateException)
         {
@@ -493,6 +559,7 @@ public partial class MainForm : Form
         {
             _lastReading = null;
             _zeroKey.Lit = false;
+            _measMenu.Close();
         }
 
         switch (state)
@@ -550,6 +617,11 @@ public partial class MainForm : Form
 
         // Top right: function and range, e.g. "DCV   AUTO 10 V" or "DIODE".
         _lastReading = reading;
+        if (_measMenu.IsOpen && reading.Function != _measMenu.Function)
+        {
+            _measMenu.Close(); // the menu was opened for another function
+        }
+
         string rangeLabel = ReadingFormatter.RangeLabel(reading);
         string functionName = ReadingFormatter.DisplayName(reading.Function);
         _display.RangeText = rangeLabel.Length > 0 ? $"{functionName}   {rangeLabel}" : functionName;
@@ -585,7 +657,32 @@ public partial class MainForm : Form
         }
     }
 
-    private void OnMeasSetupClicked(object? sender, EventArgs e) => _display.StatusText = "MEAS SETUP";
+    /// <summary>
+    /// MEAS SETUP: opens the softkey menu with the measurement settings of
+    /// the meter, or closes it.
+    /// </summary>
+    private void OnMeasSetupClicked(object? sender, EventArgs e)
+    {
+        if (_measMenu.IsOpen)
+        {
+            _measMenu.Close();
+            return;
+        }
+
+        // Settings belong before a measurement series, like function and zero.
+        if (RefuseWhileLogging())
+        {
+            return;
+        }
+
+        if (_session.State != MeterState.Connected || _lastReading is not { } reading)
+        {
+            _display.StatusText = "MEAS SETUP";
+            return;
+        }
+
+        _measMenu.Open(reading.Function);
+    }
 
     /// <summary>Power key: closes the program, like the X of the window.</summary>
     private void OnPowerClicked(object? sender, EventArgs e) => Close();

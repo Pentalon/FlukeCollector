@@ -11,7 +11,7 @@
     <RootNamespace>FlukeCollector</RootNamespace>
     <AssemblyName>FlukeCollector</AssemblyName>
     <!-- The one place where the version number is maintained (major.minor.patch). -->
-    <Version>0.10.8</Version>
+    <Version>0.11.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

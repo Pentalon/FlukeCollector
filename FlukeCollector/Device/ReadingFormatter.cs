@@ -16,6 +16,11 @@ internal static class ReadingFormatter
     public static (string Value, string Unit) Format(Reading reading)
     {
         (string unit, bool scalable) = UnitFor(reading.Function);
+        if (MeterFunctions.IsTemperature(reading.Function))
+        {
+            unit = TemperatureUnit(reading.TempUnit);
+        }
+
         if (reading.IsOverload)
         {
             // In continuity and diode test an overload simply means an open circuit.
@@ -187,6 +192,50 @@ internal static class ReadingFormatter
         "TEMP" or "TEMP:RTD" or "TEMP:FRTD" => "\u00B0C",
         _ => string.Empty,
     };
+
+    /// <summary>Unit of a reading without prefix. For temperatures the unit set on the meter.</summary>
+    public static string BaseUnit(Reading reading) =>
+        MeterFunctions.IsTemperature(reading.Function) ? TemperatureUnit(reading.TempUnit) : BaseUnit(reading.Function);
+
+    /// <summary>Unit text for the temperature unit of the meter (C, F or K).</summary>
+    public static string TemperatureUnit(char unit) => unit switch
+    {
+        'F' => "\u00B0F",
+        'K' => "K",
+        _ => "\u00B0C",
+    };
+
+    /// <summary>
+    /// Base unit of a row read from a CSV file. Temperatures are in degrees C
+    /// unless the remark of the row names another unit.
+    /// </summary>
+    public static string UnitForRow(string name, string remark)
+    {
+        if (name is "TEMP2W" or "TEMP4W")
+        {
+            foreach (string part in remark.Split(','))
+            {
+                string note = part.Trim();
+                if (note == RemarkUnitF)
+                {
+                    return TemperatureUnit('F');
+                }
+
+                if (note == RemarkUnitK)
+                {
+                    return TemperatureUnit('K');
+                }
+            }
+        }
+
+        return UnitForName(name);
+    }
+
+    /// <summary>Remark of a CSV row whose temperature is in degrees F.</summary>
+    public const string RemarkUnitF = "unit F";
+
+    /// <summary>Remark of a CSV row whose temperature is in K.</summary>
+    public const string RemarkUnitK = "unit K";
 
     /// <summary>Base unit for a function name as used in the CSV file (DCV, OHM2W ...).</summary>
     public static string UnitForName(string name) => name switch

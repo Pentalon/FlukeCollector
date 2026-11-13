@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using FlukeCollector.Menus;
 
 namespace FlukeCollector.Controls;
 
@@ -14,7 +15,7 @@ internal sealed class DisplayPanel : Control
     /// <summary>Number of key columns below the display (BACK, F1..F5, MEMORY).</summary>
     public const int KeyColumns = 7;
 
-    private readonly string[] _softkeys = new string[5];
+    private readonly SoftkeyLabel[] _softkeys = new SoftkeyLabel[5];
     private string _valueText = "-.------";
     private string _unitText = string.Empty;
     private string _statusText = string.Empty;
@@ -71,11 +72,11 @@ internal sealed class DisplayPanel : Control
     }
 
     /// <summary>Sets the labels above F1..F5. Missing entries are cleared.</summary>
-    public void SetSoftkeys(params string[] labels)
+    public void SetSoftkeys(params SoftkeyLabel[] labels)
     {
         for (int i = 0; i < _softkeys.Length; i++)
         {
-            _softkeys[i] = i < labels.Length ? labels[i] ?? string.Empty : string.Empty;
+            _softkeys[i] = i < labels.Length ? labels[i] : SoftkeyLabel.None;
         }
 
         Invalidate();
@@ -222,30 +223,32 @@ internal sealed class DisplayPanel : Control
         // The key row below spans the full control width with KeyColumns
         // equal columns. F1..F5 are columns 1..5.
         float columnWidth = Width / (float)KeyColumns;
-        float labelHeight = screen.Height * 0.17f;
+        float labelHeight = screen.Height * 0.24f; // room for two lines, like the menus of the meter
         float top = screen.Bottom - labelHeight - screen.Height * 0.03f;
-        float px = Math.Max(6f, labelHeight * 0.62f);
+        float px = Math.Max(6f, labelHeight * 0.38f);
 
         using var font = new Font(PanelTheme.DisplayFont, px, FontStyle.Bold, GraphicsUnit.Pixel);
         using var brush = new SolidBrush(PanelTheme.Vfd);
-        using var pen = new Pen(PanelTheme.Vfd, Math.Max(1f, labelHeight * 0.07f));
+        using var dimBrush = new SolidBrush(PanelTheme.VfdDim);
+        using var inverseBrush = new SolidBrush(PanelTheme.Screen);
+        using var pen = new Pen(PanelTheme.Vfd, Math.Max(1f, labelHeight * 0.05f));
+        using var dimPen = new Pen(PanelTheme.VfdDim, Math.Max(1f, labelHeight * 0.05f));
         using var format = new StringFormat(StringFormatFlags.NoWrap)
         {
             Alignment = StringAlignment.Center,
             LineAlignment = StringAlignment.Center,
-            Trimming = StringTrimming.EllipsisCharacter,
         };
 
         for (int i = 0; i < _softkeys.Length; i++)
         {
-            string label = _softkeys[i];
-            if (string.IsNullOrEmpty(label))
+            SoftkeyLabel label = _softkeys[i];
+            if (string.IsNullOrEmpty(label.Text))
             {
                 continue;
             }
 
-            float left = columnWidth * (i + 1) + columnWidth * 0.08f;
-            var box = new RectangleF(left, top, columnWidth * 0.84f, labelHeight);
+            float left = columnWidth * (i + 1) + columnWidth * 0.04f;
+            var box = new RectangleF(left, top, columnWidth * 0.92f, labelHeight);
             box.Intersect(screen);
             if (box.Width < 8)
             {
@@ -253,15 +256,34 @@ internal sealed class DisplayPanel : Control
             }
 
             // Tab shape: open at the bottom, like the menu labels of the meter.
-            float r = labelHeight * 0.3f;
+            float r = labelHeight * 0.2f;
             using var tab = new GraphicsPath();
             tab.AddLine(box.Left, box.Bottom, box.Left, box.Top + r);
             tab.AddArc(box.Left, box.Top, 2 * r, 2 * r, 180, 90);
             tab.AddLine(box.Left + r, box.Top, box.Right - r, box.Top);
             tab.AddArc(box.Right - 2 * r, box.Top, 2 * r, 2 * r, 270, 90);
             tab.AddLine(box.Right, box.Top + r, box.Right, box.Bottom);
-            g.DrawPath(pen, tab);
-            g.DrawString(label, font, brush, box, format);
+            g.DrawPath(label.Enabled ? pen : dimPen, tab);
+
+            var textBox = new RectangleF(box.X, box.Y + labelHeight * 0.06f, box.Width, box.Height - labelHeight * 0.06f);
+            if (label.Selected)
+            {
+                // The active setting is shown inverse: bright block, dark text.
+                SizeF size = g.MeasureString(label.Text, font, new SizeF(textBox.Width, textBox.Height), format);
+                float blockWidth = Math.Min(textBox.Width - 2f, size.Width + px * 0.2f);
+                float blockHeight = Math.Min(textBox.Height - 2f, size.Height);
+                var block = new RectangleF(
+                    textBox.X + (textBox.Width - blockWidth) / 2f,
+                    textBox.Y + (textBox.Height - blockHeight) / 2f,
+                    blockWidth,
+                    blockHeight);
+                g.FillRectangle(brush, block);
+                g.DrawString(label.Text, font, inverseBrush, textBox, format);
+            }
+            else
+            {
+                g.DrawString(label.Text, font, label.Enabled ? brush : dimBrush, textBox, format);
+            }
         }
     }
 }

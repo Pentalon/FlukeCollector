@@ -58,6 +58,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.10.6 | CSV vermerkt eingeschaltetes ZERO |
 | 0.10.7 | ZERO-Vermerk in jeder Zeile |
 | 0.10.8 | Buchsenfeld: REAR/FRONT als runde Tasten mit Beschriftung darüber |
+| 0.11.0 | MEAS SETUP als Softkey-Menü (RESOLUTN, TRIGGER, TEMP UNITS, dBm REF), Temperatureinheit in Anzeige und CSV |
 
 ## 3. Funktionsumfang Version 1
 
@@ -98,9 +99,9 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | INSTR SETUP | Reserviert für die Einstellungen des Geräts (Beeper, Display, Reset usw.), noch ohne Funktion |
 | Freier Platz über der Power-Taste (am Gerät der USB-Anschluss) | Zahnrad-Symbol ohne Beschriftung (intern APP SETUP): öffnet das Konfigurationsfenster des Programms |
 | Netzschalter | Runde grüne Taste mit Power-Symbol: beendet das Programm, wie das X des Fensters |
-| MEAS SETUP | NPLC, Filter, Eingangsimpedanz, Trigger-Delay |
+| MEAS SETUP | Öffnet das Softkey-Menü mit den Messeinstellungen des Geräts, Aufbau wie am Gerät (siehe 7, MEAS SETUP). Die Taste ist bei offenem Menü hervorgehoben |
 | Buchsenfeld links | Nur Anzeige. REAR und FRONT sind runde Tasten im Durchmesser der Buchsen, die Beschriftung steht darüber. `400 mA` und `10A` stehen seitlich neben den Strombuchsen |
-| BACK | Zurück in Softkey-Menüs |
+| BACK | Im Softkey-Menü eine Ebene zurück, aus der ersten Ebene heraus schließt es das Menü |
 
 Statt des Fluke-Logos ein eigener Schriftzug.
 
@@ -115,7 +116,9 @@ Statt des Fluke-Logos ein eigener Schriftzug.
 
 ### Softkeys
 
-Die Belegung von F1–F5 hängt von der aktiven Messfunktion ab und wird in einer Tabelle im Code geführt (Funktion → fünf Beschriftungen mit zugehörigem SCPI-Befehl). Die Beschriftungen liest Joe bei Bedarf vom Gerät ab.
+Die Belegung von F1–F5 hängt von der aktiven Messfunktion ab und wird in einer Tabelle im Code geführt (Funktion → fünf Beschriftungen mit zugehörigem SCPI-Befehl). Die Beschriftungen liest Joe bei Bedarf vom Gerät ab. Diese Belegung je Messfunktion ist noch offen.
+
+Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
 
 ## 5. Konfigurationsfenster
 
@@ -176,7 +179,7 @@ Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert d
 - Das Programm verbindet automatisch beim Start mit der eingestellten Adresse
 - Im Konfigurationsfenster gibt es zusätzlich `Connect` bzw. `Disconnect`. Damit lässt sich das Gerät freigeben, ohne das Programm zu beenden. Beide speichern die Eingaben wie OK
 - Ändert sich die Adresse bei bestehender Verbindung, verbindet das Programm neu
-- Beim Beenden (X oder Power-Taste) und bei `Disconnect` wird das Gerät geordnet freigegeben: laufende Messung abwarten (höchstens 4 s), `SYST:LOC` senden, mit `*IDN?` auf die Bestätigung warten, erst dann den Socket schließen. Grund: Am Gerät blieben die Tasten gesperrt, als der Socket direkt nach `SYST:LOC` geschlossen wurde (Test 2026-11-10)
+- Beim Beenden (X oder Power-Taste) und bei `Disconnect` wird das Gerät geordnet freigegeben: laufende Messung abwarten (höchstens 6 s, seit 0.11.0 wegen der Messzeit bei 100 PLC, vorher 4 s), `SYST:LOC` senden, mit `*IDN?` auf die Bestätigung warten, erst dann den Socket schließen. Grund: Am Gerät blieben die Tasten gesperrt, als der Socket direkt nach `SYST:LOC` geschlossen wurde (Test 2026-11-10)
 
 Umsetzung im Ordner `Device`: `ScpiClient` (TCP, Zeilenprotokoll, Timeouts), `MeterSession` (Hintergrundschleife, Zustände, Befehlswarteschlange, Neuverbinden), `ReadingFormatter` (Anzeigeformat). Mit einem simulierten Gerät getestet: Start ohne Gerät, Verbindungsaufbau, Abbruch, Wiederverbindung, `SYST:LOC` beim Beenden.
 
@@ -213,6 +216,28 @@ Umsetzung in `Device\MeterFunctions.cs`, mit simuliertem Gerät getestet, am ech
 - Den Zustand fragt die App nach jedem Befehl ab (`CALC:STAT?`, `CALC:FUNC?`), weil ein Funktionswechsel die Nullfunktion ausschalten kann
 - Bei eingeschaltetem ZERO stehen relative Werte in Anzeige, CSV und Plot. Die CSV vermerkt das in jeder Zeile mit `zero on` in der Spalte `remark`, damit es in großen Dateien nicht übersehen wird. Zeilen ohne Messwert übernehmen den Zustand des letzten Messwertes, andere Vermerke stehen davor (z. B. `no reading, zero on`)
 - ZERO lässt sich während des Loggings nicht umschalten
+
+### MEAS SETUP (ab 0.11.0)
+
+Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 2026-11-13 (aufgenommen in DCV). Mit simuliertem Gerät getestet, die Befehle sind am echten Gerät noch zu prüfen.
+
+| Softkey (erste Ebene) | Untermenü | Befehl | Stand |
+|---|---|---|---|
+| F1 `RESOLUTN #DIG PLC` | `4 DIGIT .02 PLC`, `5 DIGIT .2 PLC`, `5 DIGIT 1 PLC`, `6 DIGIT 10 PLC`, `6 DIGIT 100 PLC` | `<Funktion>:NPLC <Wert>`, Abfrage `<Funktion>:NPLC?` | Nur für DCV, DCI, Ω 2W und Ω 4W bedienbar. Was das Gerät in den anderen Funktionen unter RESOLUTN zeigt, ist nicht bekannt |
+| F2 `TRIGGER` | `EXT TRIG`, `# SAMPLES`, –, `AUTO DELAY`, `SET DELAY` | `TRIG:DEL:AUTO ON`, `TRIG:DEL <s>`, Abfragen `TRIG:DEL:AUTO?`, `TRIG:DEL?` | `EXT TRIG` und `# SAMPLES` sind gedimmt (siehe unten). `SET DELAY` fragt den Wert in einem kleinen Fenster ab, 0 bis 3 s |
+| F3 `TEMP UNITS` | `C`, `F`, `K` | `UNIT:TEMP C\|F\|K`, Abfrage `UNIT:TEMP?` | Befehl aus dem Programmers Manual |
+| F4 `dBm REF` | Liste der Bezugswiderstände, drei sichtbar auf F2–F4, F1 und F5 blättern | `CALC:DBM:REF <Ohm>`, Abfrage `CALC:DBM:REF?` | Befehl und Werteliste (2 bis 8000 Ω) vom 34401A übernommen. Ohne sichtbare Wirkung in der App, solange sie keine dBm-Anzeige hat |
+| F5 `MORE` | zweite Seite | – | Gedimmt, Belegung noch nicht bekannt |
+
+- Die aktive Einstellung wird nie angenommen: Beim Öffnen eines Untermenüs und nach jedem Tastendruck fragt die App das Gerät und zeigt, was es antwortet
+- Beantwortet das Gerät eine Abfrage nicht (Befehl in dieser Form unbekannt), sind die Tasten des Untermenüs gedimmt und im Display steht 3 s lang `NOT ANSWERED BY THE METER`. Die Verbindung bleibt bestehen (Neusynchronisieren wie bei der Bereichsabfrage). So zeigt der erste Lauf am Gerät, welche Befehle stimmen
+- Abfragen der Menüs laufen über `MeterSession.QueryAsync`: Sie werden wie die Befehle zwischen zwei Messungen gesendet. Bei langer Messzeit (100 PLC) reagiert das Menü entsprechend verzögert
+- `EXT TRIG` und `# SAMPLES` sind gesperrt, weil die App jede Messung selbst auslöst (`TRIG:SOUR IMM`, `SAMP:COUN 1`, bei jedem Verbindungsaufbau gesetzt). Mit externem Trigger bliebe `READ?` ohne Antwort
+- Das Trigger-Delay ist auf 3 s begrenzt (`MeasSetupMenu.MaxDelaySeconds`), das Gerät ließe 3600 s zu. Grund: Die App wartet höchstens 10 s auf einen Messwert und wertet längeres Warten als ausbleibenden Messwert
+- Das Menü schließt sich bei MEAS SETUP, bei BACK aus der ersten Ebene, bei einem Funktionswechsel, bei Verbindungsverlust und beim Start des Loggings. Während des Loggings lässt es sich nicht öffnen
+- Die App passt die Zahl der angezeigten Stellen noch nicht an die gewählte Auflösung an: Auch bei `4 DIGIT` zeigt sie die Stellen des Bereichs
+- Temperatureinheit: Die App fragt `UNIT:TEMP?` nach jedem Befehl ab, solange eine Temperaturfunktion aktiv ist (`Reading.TempUnit`). Anzeige und Plot zeigen `°C`, `°F` oder `K`. Die CSV hat keine Spalte für die Einheit, deshalb steht bei °F und K in jeder Zeile der Vermerk `unit F` bzw. `unit K`. Beim Laden einer Datei bestimmt dieser Vermerk die Einheit (`ReadingFormatter.UnitForRow`)
+- Die im ersten Entwurf vorgesehenen Einstellungen Filter, Eingangsimpedanz und Autozero stehen am Gerät nicht unter MEAS SETUP. Sie liegen vermutlich auf der Seite `MORE` oder auf den Softkeys der Messfunktionen
 
 ### Diagnose-Protokoll (ab 0.10.0)
 
@@ -276,14 +301,14 @@ Umsetzung (`Logging\CsvLogger.cs`), mit simuliertem Gerät getestet:
 - Intervall 0,25 s bis 24 h, Eingabe in s, min oder h. Das zuletzt verwendete Intervall wird gespeichert (`LogIntervalSeconds`, Vorgabe 5 s)
 - Zeitplan ohne Drift: Zeile n ist n × Intervall nach dem Start fällig. Als Zeitstempel steht der Zeitpunkt des Messwertes in der Datei
 - Dauert eine Messung länger als das Intervall, entfällt die Zeile für diesen Takt (keine doppelten Werte)
-- Weitere Vermerke: `overload` (ohne Wert), `not connected` (manuell getrennt)
+- Weitere Vermerke: `overload` (ohne Wert), `not connected` (manuell getrennt), `unit F` und `unit K` (Temperatur nicht in °C, in jeder Zeile)
 - Spalte `function` mit lesbaren Namen statt der SCPI-Namen des Geräts: `DCV`, `ACV`, `DCI`, `ACI` (wie die Tasten des Geräts), `OHM2W`, `OHM4W`, `FREQ`, `PERIOD`, `CAP`, `TEMP2W`, `TEMP4W`, `CONT`, `DIODE`, `DCVRATIO` (Zuordnung in `ReadingFormatter.FunctionName`)
 - Zahlen mit bis zu 9 signifikanten Stellen, sehr kleine Werte in Exponentialschreibweise (z. B. `1,234E-10`)
 - Datei in UTF-8 mit BOM, während des Loggings zum Lesen freigegeben
 - Im Display steht während des Loggings `LOG` mit der Zeilenzahl
 - Ein Schreibfehler (z. B. Datenträger voll) beendet das Logging mit einer Meldung
 - Beim Beenden des Programms wird die Datei geschlossen
-- Während des Loggings sind die Funktionstasten und ZERO gesperrt. Eine Datei enthält damit nur eine Messgröße, und ZERO wird vor der Messreihe gesetzt, nicht währenddessen. Ein Druck gibt einen Ton und zeigt 3 s lang `LOCKED WHILE LOGGING`. RANGE bleibt bedienbar
+- Während des Loggings sind die Funktionstasten, ZERO und MEAS SETUP gesperrt. Eine Datei enthält damit nur eine Messgröße, und ZERO wird vor der Messreihe gesetzt, nicht währenddessen. Ein Druck gibt einen Ton und zeigt 3 s lang `LOCKED WHILE LOGGING`. RANGE bleibt bedienbar
 
 Ablage:
 
@@ -330,6 +355,8 @@ Ablage:
 - Funktionen: `CONF:VOLT:DC`, `CONF:VOLT:AC`, `CONF:CURR:DC`, `CONF:CURR:AC`, `CONF:RES`, `CONF:FRES`, `CONF:FREQ`, `CONF:PER`, `CONF:CAP`, `CONF:TEMP:RTD`, `CONF:TEMP:FRTD`, `CONF:DIOD`, `CONF:CONT`
 - Bereich: `<Funktion>:RANG <Wert>`, `<Funktion>:RANG:AUTO ON|OFF`
 - Messzeit: `<Funktion>:NPLC <Wert>`
+- Temperatureinheit: `UNIT:TEMP C|F|K` (Manual). Bezugswiderstand dBm: `CALC:DBM:REF <Ohm>` (vom 34401A übernommen)
+- Digitalfilter: `FRES:FILT:DIG ON|OFF` (Manual, für 4-Draht-Widerstand belegt). Eingangsimpedanz DCV: `VOLT:IMP:AUTO ON|OFF`
 - Filter und Eingang: `DET:BAND`, `ZERO:AUTO`, `INP:IMP:AUTO`
 - Trigger: `TRIG:SOUR`, `TRIG:DEL`, `TRIG:COUN`, `SAMP:COUN`
 - Mathematik: `CALC:FUNC`, `CALC:AVER:MIN?`, `CALC:AVER:MAX?`, `CALC:LIM:UPP`, `CALC:LIM:LOW`
@@ -355,5 +382,8 @@ Ablage:
 
 
 - Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
+- MEAS SETUP: Belegung der Seite `MORE` (Foto vom Gerät), Menü RESOLUTN in ACV und den übrigen Funktionen
+- MEAS SETUP am Gerät prüfen: `NPLC`, `TRIG:DEL`, `UNIT:TEMP`, `CALC:DBM:REF`. Dauer einer Messung bei 100 PLC, auch beim Beenden der App (Freigabe der Tasten)
+- Anzeige an die gewählte Auflösung anpassen (4, 5 oder 6 Stellen)
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
 - Erledigt (Test 2026-11-10): Mit der geordneten Freigabe sind die Tasten am Gerät nach dem Beenden der App wieder bedienbar

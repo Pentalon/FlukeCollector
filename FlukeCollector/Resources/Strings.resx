@@ -226,4 +226,13 @@ Absolute: Y axis from 0   Relative: only the range of the data</value>
   <data name="DisplayNoReading" xml:space="preserve">
     <value>No reading</value>
   </data>
+  <data name="StatusNotAnswered" xml:space="preserve">
+    <value>NOT ANSWERED BY THE METER</value>
+  </data>
+  <data name="DelayTitle" xml:space="preserve">
+    <value>Trigger Delay</value>
+  </data>
+  <data name="LabelDelay" xml:space="preserve">
+    <value>Delay in seconds (0 to {0})</value>
+  </data>
 </root>

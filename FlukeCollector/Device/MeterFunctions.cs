@@ -107,6 +107,33 @@ internal static class MeterFunctions
         _ => null,
     };
 
+    /// <summary>
+    /// SCPI path for the integration time (NPLC) of a function. Null for
+    /// functions that are not measured with an integration time in power line cycles.
+    /// </summary>
+    public static string? NplcPrefix(string function) => function switch
+    {
+        "VOLT" or "VOLT:DC" => "VOLT:DC",
+        "CURR" or "CURR:DC" => "CURR:DC",
+        "RES" => "RES",
+        "FRES" => "FRES",
+        _ => null,
+    };
+
+    public static bool IsTemperature(string function) => function.StartsWith("TEMP", StringComparison.Ordinal);
+
+    public const string TempUnitQuery = "UNIT:TEMP?";
+
+    /// <summary>Command that sets the unit for temperatures: C, F or K.</summary>
+    public static string TempUnitCommand(char unit) => $"UNIT:TEMP {unit}";
+
+    /// <summary>Unit from the answer to UNIT:TEMP?. The meter may answer short (F) or long (FAR).</summary>
+    public static char ParseTempUnit(string answer)
+    {
+        string text = answer.Trim('"', ' ').ToUpperInvariant();
+        return text.Length > 0 && text[0] is 'F' or 'K' ? text[0] : 'C';
+    }
+
     /// <summary>Commands that switch the zero (null) function on: the next reading becomes the reference.</summary>
     public static readonly string[] ZeroOnCommands = { "CALC:FUNC NULL", "CALC:STAT ON" };
 

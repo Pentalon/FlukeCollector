@@ -91,7 +91,7 @@ internal static class CsvReader
         string function = parts.Length > 2 ? parts[2].Trim().Trim('"') : string.Empty;
         function = ReadingFormatter.FunctionName(function.ToUpperInvariant());
         string remark = parts.Length > 3 ? parts[3].Trim() : string.Empty;
-        row = new LogRow(time, value, function, ReadingFormatter.UnitForName(function), remark);
+        row = new LogRow(time, value, function, ReadingFormatter.UnitForRow(function, remark), remark);
         return true;
     }
 }

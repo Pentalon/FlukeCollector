@@ -20,7 +20,7 @@ internal sealed class MeterSession
     private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromMilliseconds(1500);
 
     /// <summary>How long a stop waits for a running measurement before it aborts it.</summary>
-    private static readonly TimeSpan GracefulStopTimeout = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan GracefulStopTimeout = TimeSpan.FromSeconds(6);
 
     /// <summary>Upper limit of about 4 readings per second.</summary>
     private const int MinPeriodMs = 250;
@@ -34,6 +34,9 @@ internal sealed class MeterSession
     // Functions in which the meter did not answer the query for the zero state.
     private readonly HashSet<string> _noZeroQuery = new();
 
+    // The meter did not answer the query for the temperature unit.
+    private bool _noTempUnitQuery;
+
     private ScpiTrace? _trace;
 
     // A measurement got no answer. Until a reading arrives the state stays
@@ -42,7 +45,11 @@ internal sealed class MeterSession
 
     private static readonly TimeSpan RetryReadingDelay = TimeSpan.FromMilliseconds(300);
 
-    private readonly ConcurrentQueue<string> _commands = new();
+    // A command for the meter. With Answer it is a query whose answer goes
+    // back to the caller, without it a command that has no answer.
+    private readonly record struct Pending(string Command, TaskCompletionSource<string?>? Answer);
+
+    private readonly ConcurrentQueue<Pending> _commands = new();
     // Soft stop: finish the running measurement, then leave. Hard stop: abort socket I/O.
     private CancellationTokenSource? _softStop;
     private CancellationTokenSource? _hardStop;
@@ -112,7 +119,38 @@ internal sealed class MeterSession
     }
 
     /// <summary>Queues a command without answer. It is sent between two readings.</summary>
-    public void Enqueue(string command) => _commands.Enqueue(command);
+    public void Enqueue(string command) => _commands.Enqueue(new Pending(command, null));
+
+    /// <summary>
+    /// Queues a query. It is sent between two readings. The result is the
+    /// answer line, or null when the meter did not answer (it does not know
+    /// the command) or the connection is not up.
+    /// </summary>
+    public Task<string?> QueryAsync(string command)
+    {
+        if (State != MeterState.Connected)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _commands.Enqueue(new Pending(command, answer));
+        if (!IsActive)
+        {
+            DropPending(); // the loop ended in the meantime
+        }
+
+        return answer.Task;
+    }
+
+    /// <summary>Empties the queue. Waiting queries end without an answer.</summary>
+    private void DropPending()
+    {
+        while (_commands.TryDequeue(out Pending pending))
+        {
+            pending.Answer?.TrySetResult(null);
+        }
+    }
 
     private async Task RunAsync(string host, int port, CancellationToken soft, CancellationToken hard)
     {
@@ -174,6 +212,9 @@ internal sealed class MeterSession
 
                         client.Dispose();
                     }
+
+                    // Nobody answers the waiting queries of this connection any more.
+                    DropPending();
                 }
 
                 try
@@ -190,6 +231,7 @@ internal sealed class MeterSession
         {
             InstrumentId = null;
             SetState(MeterState.Disconnected, null);
+            DropPending();
             _trace?.Dispose();
             _trace = null;
         }
@@ -199,9 +241,10 @@ internal sealed class MeterSession
     private async Task<string> InitializeAsync(ScpiClient client, CancellationToken ct)
     {
         // Commands queued for an earlier connection are obsolete.
-        _commands.Clear();
+        DropPending();
         _noRangeQuery.Clear();
         _noZeroQuery.Clear();
+        _noTempUnitQuery = false;
 
         // Over LAN the meter does not switch to remote by itself.
         // Without this, READ? fails with +550 "Command not allowed in local".
@@ -242,6 +285,7 @@ internal sealed class MeterSession
         double range = double.NaN;
         bool autoRange = true;
         bool zero = false;
+        char tempUnit = 'C';
         long rangeCheckedAt = 0;
         bool refresh = true; // function and range have to be read from the meter
 
@@ -249,16 +293,30 @@ internal sealed class MeterSession
         {
             long started = clock.ElapsedMilliseconds;
 
-            while (_commands.TryDequeue(out string? command))
+            while (_commands.TryDequeue(out Pending pending))
             {
-                await client.WriteAsync(command, ct).ConfigureAwait(false);
-                refresh = true; // a command may have changed function or range
+                if (pending.Answer is null)
+                {
+                    await client.WriteAsync(pending.Command, ct).ConfigureAwait(false);
+                    refresh = true; // a command may have changed function or range
+                    continue;
+                }
+
+                try
+                {
+                    pending.Answer.TrySetResult(await QuerySettingAsync(client, pending.Command, ct).ConfigureAwait(false));
+                }
+                finally
+                {
+                    pending.Answer.TrySetResult(null); // the connection failed meanwhile
+                }
             }
 
             if (refresh)
             {
                 function = await QueryFunctionAsync(client, ct).ConfigureAwait(false);
                 zero = await QueryZeroAsync(client, function, ct).ConfigureAwait(false);
+                tempUnit = await QueryTempUnitAsync(client, function, ct).ConfigureAwait(false);
             }
 
             // With autoranging the meter changes the range by itself, so it is
@@ -287,7 +345,7 @@ internal sealed class MeterSession
                 SetState(MeterState.Connected, InstrumentId);
             }
 
-            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function, range, autoRange, zero));
+            ReadingReceived?.Invoke(new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit));
 
             int rest = MinPeriodMs - (int)(clock.ElapsedMilliseconds - started);
             if (rest > 0)
@@ -360,6 +418,47 @@ internal sealed class MeterSession
             _noZeroQuery.Add(function);
             await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// A query for a setting of the meter, asked for by a menu. Null when the
+    /// meter does not answer: it does not know the command in this form.
+    /// </summary>
+    private static async Task<string?> QuerySettingAsync(ScpiClient client, string command, CancellationToken ct)
+    {
+        try
+        {
+            return await client.QueryAsync(command, RangeTimeout, ct).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Unit in which the meter reports temperatures: C, F or K. Asked after
+    /// every command, like the zero state. C when the meter does not answer.
+    /// </summary>
+    private async Task<char> QueryTempUnitAsync(ScpiClient client, string function, CancellationToken ct)
+    {
+        if (_noTempUnitQuery || !MeterFunctions.IsTemperature(function))
+        {
+            return 'C';
+        }
+
+        try
+        {
+            string answer = await client.QueryAsync(MeterFunctions.TempUnitQuery, RangeTimeout, ct).ConfigureAwait(false);
+            return MeterFunctions.ParseTempUnit(answer);
+        }
+        catch (TimeoutException)
+        {
+            _noTempUnitQuery = true;
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return 'C';
         }
     }
 
