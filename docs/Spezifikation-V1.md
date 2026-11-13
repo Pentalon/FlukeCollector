@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.16.1 | Programmsymbol: gelbes FC auf dunkler Kachel |
 | 0.16.0 | Samples einzeln statt im Block, Vermerk `ext trigger`, Messwertliste speichern und leeren (Rechtsklick), Neuaufbau der Verbindung mit Wiederholung |
 | 0.12.0 | MEAS SETUP: EXT TRIG und # SAMPLES bedienbar. Die App folgt Triggerquelle und Sample-Zahl des Geräts, eine laufende Messung ist durch einen Befehl unterbrechbar |
 
@@ -112,6 +113,8 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | BACK | Im Softkey-Menü eine Ebene zurück, aus der ersten Ebene heraus schließt es das Menü |
 
 Statt des Fluke-Logos ein eigener Schriftzug.
+
+Programmsymbol (ab 0.16.1): die Buchstaben `FC` in Gelb auf einer dunklen, abgerundeten Kachel. Die Buchstaben sind aus einfachen Formen gezeichnet, ohne Schriftart und ohne Bezug auf ein bestehendes Logo. Datei `Resources\app.ico` mit den Größen 16 bis 256 Pixel, erzeugt von `tools\make_icon.py` (Python mit Pillow). Sie ist das Symbol der exe (`ApplicationIcon`) und eingebettet das Symbol aller Fenster (`AppIcon.cs`).
 
 ### Umsetzung (Stand 2026-11-10, läuft)
 

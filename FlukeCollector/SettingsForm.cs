@@ -45,6 +45,7 @@ internal sealed class SettingsForm : Form
         _settings = settings;
 
         Text = UiText.SettingsTitle;
+        AppIcon.ApplyTo(this);
         Font = SystemFonts.MessageBoxFont ?? Font;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;

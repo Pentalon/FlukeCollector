@@ -20,6 +20,7 @@ internal sealed class NumberForm : Form
     public NumberForm(string title, string label, double value, double minimum, double maximum, int decimals)
     {
         Text = title;
+        AppIcon.ApplyTo(this);
         Font = SystemFonts.MessageBoxFont ?? Font;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;

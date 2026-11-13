@@ -46,6 +46,7 @@ public partial class MainForm : Form
     {
         InitializeComponent();
         Text = AppInfo.Title;
+        AppIcon.ApplyTo(this);
         _settings = AppSettings.Load(out _settingsLoadError);
         _history = new ReadingHistory(_settings.HistorySize);
         _readingList = new ReadingListPanel(_history) { ContextMenuStrip = BuildHistoryMenu() };

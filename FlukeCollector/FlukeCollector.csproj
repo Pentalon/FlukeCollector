@@ -11,8 +11,15 @@
     <RootNamespace>FlukeCollector</RootNamespace>
     <AssemblyName>FlukeCollector</AssemblyName>
     <!-- The one place where the version number is maintained (major.minor.patch). -->
-    <Version>0.16.0</Version>
+    <Version>0.16.1</Version>
+    <!-- Icon of the exe. Drawn by tools\make_icon.py. -->
+    <ApplicationIcon>Resources\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The same icon for the windows, read by AppIcon.cs. -->
+    <EmbeddedResource Include="Resources\app.ico" LogicalName="FlukeCollector.app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Plot window -->

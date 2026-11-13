@@ -108,6 +108,7 @@ internal sealed class PlotForm : Form
         _settings = settings;
 
         Text = $"{AppInfo.Name} - {UiText.PlotTitle}";
+        AppIcon.ApplyTo(this);
         Font = SystemFonts.MessageBoxFont ?? Font;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
