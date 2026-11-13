@@ -411,7 +411,27 @@ public partial class MainForm : Form
 
     private void OnRangeDownClicked(object? sender, EventArgs e) => StepRange(up: false);
 
-    private void OnTrigClicked(object? sender, EventArgs e) => _display.StatusText = "TRIG";
+    /// <summary>
+    /// TRIG: with external trigger on, takes one measurement now, like the
+    /// key of the meter. Allowed while logging: it changes no setting.
+    /// </summary>
+    private void OnTrigClicked(object? sender, EventArgs e)
+    {
+        if (_session.State != MeterState.Connected || _meter is not { } meter)
+        {
+            _display.StatusText = "TRIG";
+            return;
+        }
+
+        if (!meter.ExternalTrigger)
+        {
+            // The meter measures continuously: there is nothing to trigger.
+            ShowNotice(UiText.StatusTrigNeedsExt);
+            return;
+        }
+
+        _session.Trigger();
+    }
 
     /// <summary>
     /// ZERO: switches the zero (null) function of the meter on or off. When

@@ -64,6 +64,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.13.1 | Messwertliste: schmale, selbst gezeichnete Bildlaufleiste statt der von Windows |
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
+| 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
 | 0.12.0 | MEAS SETUP: EXT TRIG und # SAMPLES bedienbar. Die App folgt Triggerquelle und Sample-Zahl des Geräts, eine laufende Messung ist durch einen Befehl unterbrechbar |
 
 ## 3. Funktionsumfang Version 1
@@ -99,7 +100,7 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | DCV, ACV, DCI, ACI, Ω, Durchgang/Diode, FREQ/PERIOD, Kapazität, TEMP | Tastenblock im Originalraster, aktive Funktion hervorgehoben |
 | RANGE ▲/▼ | Nächster fester Bereich. Die Taste RANGE dazwischen schaltet auf Autorange |
 | ZERO | Schaltet die Nullfunktion des Geräts ein/aus. Eingeschaltet ist die Taste hervorgehoben und im Display steht `ZERO` |
-| TRIG | Noch ohne Funktion |
+| TRIG | Löst bei eingeschaltetem EXT TRIG eine Messung aus (ab 0.15.0, siehe 7, Trigger und Samples). Ohne EXT TRIG zeigt die Taste 3 s lang `TRIG WORKS WITH EXT TRIG ONLY` |
 | ANALYZE | Öffnet das Analyze-Fenster mit Logging (Intervall, Start/Stopp) und Plot. Die Taste ist während des Loggings hervorgehoben |
 | MEMORY | Reserviert für die Speicherfunktionen des Geräts (interner Speicher, USB), noch ohne Funktion |
 | INSTR SETUP | Reserviert für die Einstellungen des Geräts (Beeper, Display, Reset usw.), noch ohne Funktion |
@@ -277,7 +278,10 @@ Entscheidung vom 2026-11-13: EXT TRIG verhält sich wie am Gerät (die App warte
 - Einstellungen ohne Messwert: Nach jedem Befehl meldet die Sitzung die Einstellungen des Geräts (`MeterSession.StatusReceived`: Funktion, Bereich, ZERO, Triggerquelle). Funktionstasten, RANGE, ZERO und MEAS SETUP arbeiten damit auch, wenn kein Messwert kommt
 - Logging: Im Intervall-Takt schreibt der Logger den jüngsten Trigger, mit einer Zeile je Sample. Ohne neuen Trigger entfällt die Zeile. Kommen Trigger schneller als das Intervall, werden nur die jeweils jüngsten geschrieben
 - Bei externem Trigger fällt ein gezogenes LAN-Kabel nicht auf, solange kein Trigger kommt
-- Die Taste TRIG der App löst noch keine Messung aus
+- Taste TRIG (ab 0.15.0, `MeterSession.Trigger`): Bei eingeschaltetem EXT TRIG löst sie eine Messung aus, wie die Taste am Gerät, die im Fernbetrieb gesperrt ist. Das Gerät hat keinen Befehl, der wie seine TRIG-Taste wirkt. Die App beendet deshalb das Warten (neue Verbindung), schaltet für eine Messung auf `TRIG:SOUR IMM`, liest mit `READ?` und schaltet zurück auf `TRIG:SOUR EXT`. Die Triggerbuchse bleibt damit wirksam, nur während dieser einen Messung nicht. Vom Tastendruck bis zum Messwert vergehen etwa 0,3 s plus die Messzeit. Bei mehreren Samples je Trigger liefert ein Druck alle Samples. Mehrere Drücke vor der Messung zählen als einer
+- Scheitert diese Messung (kein Messwert), stellt die App nach dem Neuaufbau der Verbindung `TRIG:SOUR EXT` wieder her
+- TRIG ist auch während des Loggings bedienbar, weil die Taste keine Einstellung ändert
+- Geprüfte Alternative: Bus-Trigger (`TRIG:SOUR BUS` und `*TRG`). Verworfen, weil dann die Triggerbuchse nicht mehr wirkt
 
 ### Diagnose-Protokoll (ab 0.10.0)
 

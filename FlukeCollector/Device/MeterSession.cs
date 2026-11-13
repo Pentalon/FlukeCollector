@@ -50,6 +50,13 @@ internal sealed class MeterSession
     // answers nothing else until the measurement is done.
     private bool _readPending;
 
+    // TRIG was pressed: 1 until the loop has taken one measurement for it.
+    private int _triggerRequested;
+
+    // The loop switched the meter to the immediate trigger for that one
+    // measurement and has not switched it back yet. Survives a reconnect.
+    private bool _restoreExternal;
+
     /// <summary>A measurement that takes longer than this is interrupted for a new command.</summary>
     private const double LongBlockSeconds = 2;
 
@@ -156,6 +163,23 @@ internal sealed class MeterSession
     public void Enqueue(string command)
     {
         _commands.Enqueue(new Pending(command, null));
+        Volatile.Read(ref _wake)?.TrySetResult();
+    }
+
+    /// <summary>
+    /// The TRIG key: takes one measurement now while the meter waits for an
+    /// external trigger. Without external trigger it does nothing, the meter
+    /// measures continuously then.
+    /// </summary>
+    /// <remarks>
+    /// The meter has no command that acts like its TRIG key. So the loop ends
+    /// the wait, switches to the immediate trigger for one measurement and
+    /// back to the external one. The trigger jack keeps working, except for
+    /// the moment of that measurement.
+    /// </remarks>
+    public void Trigger()
+    {
+        Interlocked.Exchange(ref _triggerRequested, 1);
         Volatile.Read(ref _wake)?.TrySetResult();
     }
 
@@ -410,6 +434,16 @@ internal sealed class MeterSession
         {
             long started = clock.ElapsedMilliseconds;
 
+            if (_restoreExternal)
+            {
+                // A measurement for the TRIG key failed before the meter was
+                // switched back. Done before the waiting commands, so a
+                // command that changes the trigger source has the last word.
+                await client.WriteAsync("TRIG:SOUR EXT", ct).ConfigureAwait(false);
+                _restoreExternal = false;
+                refresh = true;
+            }
+
             while (_commands.TryDequeue(out Pending pending))
             {
                 if (pending.Answer is null)
@@ -459,12 +493,28 @@ internal sealed class MeterSession
             // samples gets the time it needs. Both can be interrupted by a command.
             double sampleSeconds = MeterFunctions.SampleSeconds(nplc, delay);
             double blockSeconds = samples * sampleSeconds;
-            TimeSpan timeout = external
+
+            // TRIG pressed: one measurement right now instead of waiting for the trigger.
+            bool byKey = Interlocked.Exchange(ref _triggerRequested, 0) == 1 && external;
+            bool waiting = external && !byKey;
+            if (byKey)
+            {
+                _restoreExternal = true;
+                await client.WriteAsync("TRIG:SOUR IMM", ct).ConfigureAwait(false);
+            }
+
+            TimeSpan timeout = waiting
                 ? Timeout.InfiniteTimeSpan
                 : TimeSpan.FromSeconds(Math.Max(ReadTimeout.TotalSeconds, blockSeconds * 1.5 + 2));
             DateTime sent = DateTime.Now;
-            string answer = await ReadAsync(client, timeout, external || blockSeconds > LongBlockSeconds, soft, ct).ConfigureAwait(false);
+            string answer = await ReadAsync(client, timeout, waiting || (!byKey && blockSeconds > LongBlockSeconds), soft, ct).ConfigureAwait(false);
             DateTime received = DateTime.Now;
+
+            if (byKey)
+            {
+                await client.WriteAsync("TRIG:SOUR EXT", ct).ConfigureAwait(false);
+                _restoreExternal = false;
+            }
 
             double[] values = ParseReadings(answer, samples);
             _awaitingReading = false;
@@ -477,7 +527,7 @@ internal sealed class MeterSession
             // estimated: evenly spread over the measurement, the last one at
             // the arrival. With an external trigger the start is not known,
             // so the spacing comes from the settings.
-            TimeSpan step = external ? TimeSpan.FromSeconds(sampleSeconds) : (received - sent) / values.Length;
+            TimeSpan step = waiting ? TimeSpan.FromSeconds(sampleSeconds) : (received - sent) / values.Length;
             var block = new Reading[values.Length];
             for (int i = 0; i < values.Length; i++)
             {
@@ -518,9 +568,9 @@ internal sealed class MeterSession
             try
             {
                 using CancellationTokenRegistration onStop = soft.Register(() => wake.TrySetResult());
-                if (!_commands.IsEmpty)
+                if (!_commands.IsEmpty || Volatile.Read(ref _triggerRequested) == 1)
                 {
-                    wake.TrySetResult(); // queued just before the measurement started
+                    wake.TrySetResult(); // queued, or TRIG pressed, just before the measurement started
                 }
 
                 if (await Task.WhenAny(read, wake.Task).ConfigureAwait(false) != read)

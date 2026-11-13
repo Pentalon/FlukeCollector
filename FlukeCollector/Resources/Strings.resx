@@ -248,4 +248,7 @@ Absolute: Y axis from 0   Relative: only the range of the data</value>
     <value>The continuity threshold can only be set at the meter itself.
 The meter has no remote command for it.</value>
   </data>
+  <data name="StatusTrigNeedsExt" xml:space="preserve">
+    <value>TRIG WORKS WITH EXT TRIG ONLY</value>
+  </data>
 </root>
