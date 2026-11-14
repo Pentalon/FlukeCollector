@@ -195,7 +195,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - `mA` und `10A` wie bei DCI, mit `CURR:AC:RANG 0.4` bzw. `CURR:AC:RANG 10`
   - `FILTER` öffnet die Seite `ACI > FILTER` mit denselben drei Filtern wie bei ACV (`DET:BAND`). Die Einstellung gilt am Gerät für beide Wechselgrößen gemeinsam, soweit der Befehl das erkennen lässt
   - `2ND MEAS` schaltet der Reihe nach: DCI (`FUNC2 "CURR:DC"`), Frequenz (`FUNC2 "FREQ"`), aus (Reihenfolge laut Joe: DCI / HZ)
-- Ω (ab 0.22.0), mit simuliertem Gerät getestet, am echten Gerät noch zu prüfen. Laut Joe sind alle Tasten Schalter:
+- Ω (ab 0.22.0). Am Gerät bestätigt (Joe, 2026-11-14): Die Ω-Softkeys funktionieren. Laut Joe sind alle Tasten Schalter:
   - `2W 2X4W` wählt `FUNC "RES"`, `4WIRE` wählt `FUNC "FRES"`. Invers ist die Taste der Funktion, die das Gerät meldet. Die Taste Ω schaltet weiterhin zwischen beiden um
   - Annahme zur Zuordnung: `2W 2X4W` misst über die beiden Eingangsbuchsen, mit normalen Leitungen zweipolig, mit den 2x4-Leitungen des Geräts vierpolig. `4WIRE` nutzt die getrennten Sense-Buchsen. Der Befehlssatz kennt nur `RES` und `FRES`
   - `A FLTR`: `RES:FILT ON|OFF` bzw. `FRES:FILT ON|OFF`, je Funktion getrennt
@@ -497,7 +497,6 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
-- Ω-Softkeys am Gerät prüfen, vor allem ob `2W 2X4W` zu `RES` und `4WIRE` zu `FRES` gehört
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
