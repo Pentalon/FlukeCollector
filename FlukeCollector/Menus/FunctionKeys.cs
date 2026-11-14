@@ -67,20 +67,22 @@ internal sealed class FunctionKeys
             };
         }
 
+        // The current functions: which input is in use shows in the range the meter reports.
+        bool rangeKnown = !double.IsNaN(meter.Range);
+        bool tenAmps = rangeKnown && meter.Range > MeterFunctions.LargestMilliampRange * 1.01;
+        SoftkeyLabel milliamps = new("mA", rangeKnown && !tenAmps);
+        SoftkeyLabel amps = new("10A", tenAmps);
+
         if (IsDcCurrent(meter.Function))
         {
-            // DC current: mA, 10A, D FLTR, A FLTR, 2ND MEAS. Which input is in
-            // use shows in the range the meter reports.
-            bool known = !double.IsNaN(meter.Range);
-            bool tenAmps = known && meter.Range > MeterFunctions.LargestMilliampRange * 1.01;
-            return new[]
-            {
-                new SoftkeyLabel("mA", known && !tenAmps),
-                new SoftkeyLabel("10A", tenAmps),
-                digitalFilter,
-                Switch("A FLTR", meter.AnalogFilter),
-                secondary,
-            };
+            // DC current: mA, 10A, D FLTR, A FLTR, 2ND MEAS
+            return new[] { milliamps, amps, digitalFilter, Switch("A FLTR", meter.AnalogFilter), secondary };
+        }
+
+        if (meter.Function == "CURR:AC")
+        {
+            // AC current: mA, 10A, -, FILTER (sub page), 2ND MEAS
+            return new[] { milliamps, amps, SoftkeyLabel.None, new SoftkeyLabel("FILTER"), secondary };
         }
 
         if (meter.Function == "VOLT:AC")
@@ -131,6 +133,19 @@ internal sealed class FunctionKeys
                 3 => new[] { MeterFunctions.AnalogFilterCommand("CURR:DC", meter.AnalogFilter != true) },
                 _ => Array.Empty<string>(),
             };
+        }
+
+        if (meter.Function == "CURR:AC")
+        {
+            if (index == 3)
+            {
+                _filterPageFor = meter.Function;
+                return Array.Empty<string>();
+            }
+
+            return index is 0 or 1
+                ? MeterFunctions.CurrentInputCommands(meter.Function, tenAmps: index == 1, meter.AutoRange)
+                : Array.Empty<string>();
         }
 
         if (IsDcVolts(meter.Function))

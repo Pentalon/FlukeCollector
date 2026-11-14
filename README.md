@@ -10,8 +10,8 @@ ZERO works. Diagnostic SCPI trace can be switched on in the setup window.
 MEAS SETUP opens a softkey menu like on the meter (resolution, trigger, temperature unit, dBm reference).
 Left of the display a list shows the last readings with time, value and remark.
 TRIG takes a measurement while the meter waits for an external trigger.
-In DC volts the softkeys switch ratio, the analog filter and the second measurement,
-in AC volts dB, dBm, the filter and the second measurement.
+The softkeys of DC volts, AC volts, DC current and AC current work like on the meter
+(ratio, filters, dB, dBm, current input, second measurement).
 Open: softkeys of the other functions, INSTR SETUP, MEMORY.
 
 ## Requirements
