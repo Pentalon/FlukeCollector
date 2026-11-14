@@ -15,8 +15,10 @@ namespace FlukeCollector.Device;
 /// <param name="SecondaryValue">Value of the second measurement, taken with this reading. NaN when there is none.</param>
 /// <param name="MathFunction">Math function that is switched on: NULL (zero), DB or DBM. Empty when none is on. With DB and DBM the value is in dB or dBm.</param>
 /// <param name="AcFilter">Filter of an ac function in Hz (3, 20 or 200). NaN when the function has none or the meter did not report it.</param>
+/// <param name="DiodeVolts">Diode test: the largest voltage the meter applies (5 or 10 V). NaN in other functions or when unknown.</param>
+/// <param name="DiodeAmps">Diode test: the test current in A (0.001 or 0.0001). NaN like <paramref name="DiodeVolts"/>.</param>
 /// <param name="AnalogFilter">State of the analog filter of the function. Null when the function has none or the meter did not report it.</param>
-internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C', double Nplc = double.NaN, bool ExternalTrigger = false, bool Triggered = false, bool? AnalogFilter = null, string? Secondary = null, double SecondaryValue = double.NaN, string MathFunction = "", double AcFilter = double.NaN)
+internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C', double Nplc = double.NaN, bool ExternalTrigger = false, bool Triggered = false, bool? AnalogFilter = null, string? Secondary = null, double SecondaryValue = double.NaN, string MathFunction = "", double AcFilter = double.NaN, double DiodeVolts = double.NaN, double DiodeAmps = double.NaN)
 {
     /// <summary>The meter reports 9.9E+37 for an overload.</summary>
     public bool IsOverload => Math.Abs(Value) >= 9.0e37;

@@ -549,6 +549,8 @@ internal sealed class MeterSession
         bool zero = false;
         string math = string.Empty;
         double acFilter = double.NaN;
+        double diodeVolts = double.NaN;
+        double diodeAmps = double.NaN;
         char tempUnit = 'C';
         double nplc = double.NaN;
         bool? analogFilter = null;
@@ -572,6 +574,13 @@ internal sealed class MeterSession
                 {
                     await client.WriteAsync(pending.Command, ct).ConfigureAwait(false);
                     refresh = true; // a command may have changed function or range
+                    if (pending.Command.StartsWith("CONF", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // CONFigure also presets the trigger system of the meter.
+                        // Bring it back to what the program works with.
+                        await SetUpTriggerAsync(client, ct).ConfigureAwait(false);
+                    }
+
                     continue;
                 }
 
@@ -591,6 +600,7 @@ internal sealed class MeterSession
                 math = await QueryMathAsync(client, function, ct).ConfigureAwait(false);
                 zero = math == "NULL";
                 acFilter = await QueryAcFilterAsync(client, function, ct).ConfigureAwait(false);
+                (diodeVolts, diodeAmps) = await QueryDiodeAsync(client, function, ct).ConfigureAwait(false);
                 tempUnit = await QueryTempUnitAsync(client, function, ct).ConfigureAwait(false);
                 nplc = await QueryNplcAsync(client, function, ct).ConfigureAwait(false);
 
@@ -621,7 +631,7 @@ internal sealed class MeterSession
 
             if (statusDue)
             {
-                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary, double.NaN, math, acFilter));
+                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary, double.NaN, math, acFilter, diodeVolts, diodeAmps));
             }
 
             // What starts this measurement? With external trigger and no trigger
@@ -658,7 +668,7 @@ internal sealed class MeterSession
                 ? double.NaN
                 : await QuerySecondaryValueAsync(client, ct).ConfigureAwait(false);
 
-            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue, math, acFilter);
+            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue, math, acFilter, diodeVolts, diodeAmps);
             ReadingReceived?.Invoke(reading);
 
             if (!external)
@@ -822,6 +832,27 @@ internal sealed class MeterSession
             _noZeroQuery.Add(function);
             await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
             return string.Empty;
+        }
+    }
+
+    /// <summary>Voltage and current of the diode test. NaN in other functions and when the meter does not answer.</summary>
+    private async Task<(double Volts, double Amps)> QueryDiodeAsync(ScpiClient client, string function, CancellationToken ct)
+    {
+        if (function != "DIOD" || _noSwitchQuery.Contains(MeterFunctions.ConfigurationQuery))
+        {
+            return (double.NaN, double.NaN);
+        }
+
+        try
+        {
+            string answer = await client.QueryAsync(MeterFunctions.ConfigurationQuery, RangeTimeout, ct).ConfigureAwait(false);
+            return MeterFunctions.TryParseDiode(answer, out double volts, out double amps) ? (volts, amps) : (double.NaN, double.NaN);
+        }
+        catch (TimeoutException)
+        {
+            _noSwitchQuery.Add(MeterFunctions.ConfigurationQuery);
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return (double.NaN, double.NaN);
         }
     }
 

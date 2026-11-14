@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.23.0 | Softkeys des Diodentests: 5V, 10V, 1mA, 0.1mA |
 | 0.22.0 | Softkeys der Messfunktion Ω: 2W 2X4W, 4WIRE, A FLTR (D FLTR gesperrt) |
 | 0.21.0 | Softkeys der Messfunktion ACI: mA, 10A, Untermenü FILTER, 2ND MEAS |
 | 0.20.1 | 2ND MEAS in DCI: ACI, DCV, Leistung |
@@ -162,6 +163,8 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
 | ACI | `mA` | `10A` | – | `FILTER` | `2ND MEAS` | ab 0.21.0, nach Fotos vom 2026-11-14 |
 | ACI, Untermenü FILTER | `3HZ SLOW` | `20HZ` | `200HZ` | – | – | ab 0.21.0, wie bei ACV |
 | Ω (2W und 4W) | `2W 2X4W` | `4WIRE` | `D FLTR` | `A FLTR` | – | ab 0.22.0, nach Foto vom 2026-11-14 |
+| DIODE | `5V` | `10V` | – | `1mA` | `0.1mA` | ab 0.23.0, nach Foto vom 2026-11-14 |
+| CONT | – | – | – | – | – | keine Softkeys am Gerät |
 | alle anderen | | | | | | offen, Fotos fehlen |
 
 - Am Gerät bestätigt (Joe, 2026-11-14, Version 0.17.1): `A FLTR` lässt sich aus der App schalten. `RATIO` schaltet um, und die Anzeige der App stimmt mit der des Geräts überein. `FUNC "VOLT:DC:RAT"` wird also angenommen, obwohl das Manual die Funktion nicht nennt
@@ -200,6 +203,11 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Annahme zur Zuordnung: `2W 2X4W` misst über die beiden Eingangsbuchsen, mit normalen Leitungen zweipolig, mit den 2x4-Leitungen des Geräts vierpolig. `4WIRE` nutzt die getrennten Sense-Buchsen. Der Befehlssatz kennt nur `RES` und `FRES`
   - `A FLTR`: `RES:FILT ON|OFF` bzw. `FRES:FILT ON|OFF`, je Funktion getrennt
   - `D FLTR` ist aus demselben Grund gesperrt wie bei DCV
+- DIODE (ab 0.23.0), mit simuliertem Gerät getestet. Durchgang (CONT) hat am Gerät keine Softkeys:
+  - Prüfspannung und Prüfstrom setzt ein gemeinsamer Befehl: `CONF:DIOD <Strom>,<Spannung>` mit `ON` = 0,1 mA bzw. 10 V und `OFF` = 1 mA bzw. 5 V. Eine Taste ändert ihre Hälfte, die andere bleibt, wie das Gerät sie gemeldet hat
+  - Den Stand liest die Sitzung im Diodentest nach jedem Befehl mit `CONF?` (`Reading.DiodeVolts`, `Reading.DiodeAmps`)
+  - Am Gerät getestet (PuTTY, 2026-11-14): `CONF?` liefert `"DIOD +5.000000E+00,+1.000000E-03"`, nach `CONF:DIOD ON,ON` `"DIOD +1.000000E+01,+1.000000E-04"`, am Gerät sind danach 10V und 0.1mA invers. Damit gilt die Zuordnung aus dem Abschnitt MEASure des Manuals. Der Abschnitt CONFigure nennt die Spannung umgekehrt, das ist dort falsch
+  - `CONFigure` stellt am Gerät auch das Triggersystem zurück. Die Sitzung setzt deshalb nach jedem `CONF`-Befehl `TRIG:COUN 1`, `SAMP:COUN 1` und die Triggerquelle neu. Ein von Hand gesetztes Trigger-Delay kann dabei auf automatisch zurückfallen
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -496,7 +504,8 @@ Ablage:
 - Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
-- Softkey-Beschriftungen der übrigen Messfunktionen (CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- Softkey-Beschriftungen der übrigen Messfunktionen (FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- DIODE-Softkeys am Gerät aus der App heraus prüfen
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen

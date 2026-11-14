@@ -98,6 +98,23 @@ internal sealed class FunctionKeys
             };
         }
 
+        if (meter.Function == "DIOD")
+        {
+            // Diode test: 5V, 10V, -, 1mA, 0.1mA. Largest voltage and test
+            // current, as the meter reports them. Continuity has no softkeys.
+            bool known = !double.IsNaN(meter.DiodeVolts) && !double.IsNaN(meter.DiodeAmps);
+            bool highVoltage = meter.DiodeVolts > 7.5;
+            bool lowCurrent = meter.DiodeAmps < 0.0005;
+            return new[]
+            {
+                new SoftkeyLabel("5V", known && !highVoltage, known),
+                new SoftkeyLabel("10V", known && highVoltage, known),
+                SoftkeyLabel.None,
+                new SoftkeyLabel("1mA", known && !lowCurrent, known),
+                new SoftkeyLabel("0.1mA", known && lowCurrent, known),
+            };
+        }
+
         if (meter.Function is "RES" or "FRES")
         {
             // Resistance: 2W 2X4W, 4WIRE, D FLTR, A FLTR, -. The first one
@@ -132,6 +149,15 @@ internal sealed class FunctionKeys
         if (FilterPageOpen(meter))
         {
             return new[] { MeterFunctions.AcFilterCommand(AcFilters[index]) };
+        }
+
+        if (meter.Function == "DIOD")
+        {
+            // Voltage and current go to the meter in one command: the key
+            // changes its half, the other half stays as the meter reported it.
+            bool highVoltage = index switch { 0 => false, 1 => true, _ => meter.DiodeVolts > 7.5 };
+            bool lowCurrent = index switch { 3 => false, 4 => true, _ => meter.DiodeAmps < 0.0005 };
+            return new[] { MeterFunctions.DiodeCommand(lowCurrent, highVoltage) };
         }
 
         if (index == 4)

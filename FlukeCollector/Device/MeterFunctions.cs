@@ -267,6 +267,37 @@ internal static class MeterFunctions
     /// </summary>
     public static string ParseMath(string answer) => answer.Trim('"', ' ').ToUpperInvariant();
 
+    /// <summary>Query for the configuration of the active function. In the diode test it carries voltage and current.</summary>
+    public const string ConfigurationQuery = "CONF?";
+
+    /// <summary>
+    /// Sets test current and voltage of the diode test. The meter takes both
+    /// in one command, as switches: low current on means 0.1 mA instead of
+    /// 1 mA, high voltage on means 10 V instead of 5 V (tested on the meter).
+    /// </summary>
+    public static string DiodeCommand(bool lowCurrent, bool highVoltage) =>
+        $"CONF:DIOD {(lowCurrent ? "ON" : "OFF")},{(highVoltage ? "ON" : "OFF")}";
+
+    /// <summary>
+    /// Voltage and current of the diode test from the answer to CONF?, which
+    /// the meter gives as "DIOD +5.000000E+00,+1.000000E-03". False for any other answer.
+    /// </summary>
+    public static bool TryParseDiode(string answer, out double volts, out double amps)
+    {
+        volts = double.NaN;
+        amps = double.NaN;
+        string text = answer.Trim('"', ' ');
+        if (!text.StartsWith("DIOD", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string[] parts = text[4..].Split(',');
+        return parts.Length == 2
+            && double.TryParse(parts[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out volts)
+            && double.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out amps);
+    }
+
     /// <summary>The ac functions have a filter that is chosen by the lowest frequency to measure.</summary>
     public static bool HasAcFilter(string function) => function is "VOLT:AC" or "CURR:AC";
 
