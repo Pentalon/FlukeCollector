@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.17.1 | D FLTR gesperrt mit Tooltip: Der Digitalfilter arbeitet im Fernbetrieb mit Einzeltrigger nicht |
 | 0.17.0 | Softkeys der Messfunktion DCV: RATIO, D FLTR, A FLTR (2ND MEAS noch gesperrt) |
 | 0.16.1 | Programmsymbol: gelbes FC auf dunkler Kachel |
 | 0.16.0 | Samples einzeln statt im Block, Vermerk `ext trigger`, Messwertliste speichern und leeren (Rechtsklick), Neuaufbau der Verbindung mit Wiederholung |
@@ -153,9 +154,14 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
 
 - Laut Joe sind alle vier DCV-Softkeys Schalter ohne Untermenü. Am Gerät ist `D FLTR` nach dem Einschalten ein, die übrigen sind aus
 - `RATIO`: `FUNC "VOLT:DC:RAT"` ein, `FUNC "VOLT:DC"` aus. Der Befehl stammt vom 34401A, das Programmers Manual des 8846A nennt für `FUNC` keine Ratio-Funktion. Ob RATIO ein ist, liest die App aus `FUNC?` (`VOLT:RAT` oder `VOLT:DC:RAT`). Lehnt das Gerät den Befehl ab, piepst es und die Taste wird nicht invers. Anzeige rechts oben `DCV RATIO`, der Wert steht ohne Einheit, CSV-Funktionsname `DCVRATIO`. Laut Users Manual liegt die Referenzspannung an den Sense-Buchsen, und `A FLTR` sollte bei RATIO aus sein
-- `A FLTR` (Analogfilter): `VOLT:DC:FILT ON|OFF`, Abfrage `VOLT:DC:FILT?`. Das Manual nennt diesen Befehl nur „Filter“. Dass er den Analogfilter meint, ist eine Annahme
-- `D FLTR` (digitaler Mittelwertfilter): `VOLT:DC:FILT:DIG ON|OFF`, Abfrage mit `?`. Das Manual belegt `FILT:DIG` nur für 4-Draht-Widerstand, für DCV ist die Form angenommen
-- Die Zustände beider Filter fragt die Sitzung nach jedem Befehl ab (`Reading.AnalogFilter`, `Reading.DigitalFilter`). Eine Taste ist nur invers, wenn das Gerät den Schalter als ein meldet. Beantwortet das Gerät eine der Abfragen nicht, ist die Taste gedimmt und die Abfrage wird nicht wiederholt
+- `A FLTR` (Analogfilter): `VOLT:DC:FILT ON|OFF`, Abfrage `VOLT:DC:FILT?`. Die neuere Ausgabe des Programmers Manual nennt den Befehl ausdrücklich für den analogen DC-Spannungsfilter. Den Zustand fragt die Sitzung nach jedem Befehl ab (`Reading.AnalogFilter`). Die Taste ist nur invers, wenn das Gerät den Filter als ein meldet. Beantwortet es die Abfrage nicht, ist die Taste gedimmt
+- `D FLTR` (digitaler Mittelwertfilter) ist seit 0.17.1 gedimmt, mit Tooltip. Entscheidung vom 2026-11-14 (Option 2 von drei), Grundlage sind Tests am Gerät vom selben Tag:
+  - Das Gerät kennt `VOLT:FILT:DIG`, `VOLT:DC:FILT:DIG` und `FILT:DIG` (keine Fehlermeldung), meldet den Filter im Fernbetrieb aber mit `0`
+  - Schon `SYST:REM` schaltet den Filter ab, `TRIG:COUN?` liefert danach `1`. War D FLTR am Gerät ein, ist er nach dem Beenden der App aus und muss am Gerät wieder eingeschaltet werden
+  - `FILT:DIG ON` bleibt bei `TRIG:COUN 1` ohne Wirkung. Erst nach `TRIG:COUN INF` meldet `FILT:DIG?` eine `1`. Das passt zum Users Manual: Der Filter mittelt nur im Sofort-Trigger oder bei endloser Triggerzahl, und nur für DC-Funktionen bei Raten langsamer als 1 PLC
+  - `FETC?` liefert in diesem Zustand keine Antwort (danach `-102 "Syntax error"` im Fehlerspeicher)
+  - `READ?` bei `TRIG:COUN INF` startet einen Dauerlauf: Das Gerät sendet laufend Werte, mit Komma getrennt in einer endlosen Zeile
+  - Verworfene Wege: immer im Dauerlauf lesen (Option 1) oder nur bei eingeschaltetem Filter (Option 3). Im Dauerlauf kann die App nichts anderes senden, jeder Befehl braucht einen Neuaufbau der Verbindung, und der Bereich bei Autorange ist nicht mehr abfragbar. Der Dauerlauf bleibt als Möglichkeit für später vermerkt
 - `2ND MEAS` ist gedimmt, mit Tooltip. Bekannt aus den Manuals: `FUNC2 "<Funktion>"` schaltet die zweite Messung ein, `FUNC2 "NONE"` aus, `FETC2?` liest ihren Wert, am Gerät schaltet die Taste der Reihe nach durch die möglichen Zweitmessungen. Offen und nur am Gerät zu klären: Antwortet `FUNC2?`, wenn keine Zweitmessung aktiv ist? Was liefert `READ?` bei aktiver Zweitmessung (ein Wert oder zwei)? Liefert `FETC2?` danach den zweiten Wert? Bis dahin würde die App bei zwei Werten in einer Antwort den falschen als Messwert zeigen
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
@@ -454,7 +460,7 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (ACV, DCI, ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
-- DCV-Softkeys am Gerät prüfen: `RATIO`, `D FLTR`, `A FLTR`. Für `2ND MEAS` die drei Fragen aus Abschnitt „Softkeys“ mit PuTTY klären
+- DCV-Softkeys am Gerät prüfen: `RATIO`, `A FLTR`. Für `2ND MEAS` die drei Fragen aus Abschnitt „Softkeys“ mit PuTTY klären
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)
