@@ -8,7 +8,9 @@ namespace FlukeCollector.Logging;
 /// <param name="Number">The value in the base unit as the meter reported it, for saving. Null for lines without a value.</param>
 /// <param name="Function">Name of the function as written to a CSV file, e.g. DCV.</param>
 /// <param name="Debug">A debug line: the remark is an entry of the error queue of the meter, e.g. -113 Undefined header.</param>
-internal readonly record struct HistoryRow(DateTime Time, string Value, string Remark, double? Number = null, string Function = "", bool Debug = false);
+/// <param name="Continued">This line carries on the text of the line above, which was too long for one line. Not saved.</param>
+/// <param name="Full">First line of a text spread over several lines: the whole text, for saving.</param>
+internal readonly record struct HistoryRow(DateTime Time, string Value, string Remark, double? Number = null, string Function = "", bool Debug = false, bool Continued = false, string Full = "");
 
 /// <summary>
 /// The last readings for the list in the main window, independent of the
@@ -21,6 +23,9 @@ internal sealed class ReadingHistory
     public const int DefaultCapacity = 500;
     public const int MinCapacity = 100;
     public const int MaxCapacity = 10000;
+
+    /// <summary>Characters the list shows after the time in a line without value.</summary>
+    public const int TextChars = 23;
 
     // Ring buffer: the oldest line is at _start.
     private HistoryRow[] _rows;
@@ -121,8 +126,41 @@ internal sealed class ReadingHistory
     /// Debug: the meter reported an error after a command. Gives a line of
     /// its own without value, e.g. -113 Undefined header.
     /// </summary>
-    public void AddDebug(DateTime time, string error) =>
-        Append(new HistoryRow(time, string.Empty, error.Replace(';', ','), null, _function, Debug: true));
+    public void AddDebug(DateTime time, string error)
+    {
+        string text = error.Replace(';', ',');
+        List<string> lines = Wrap(text, TextChars);
+        Append(new HistoryRow(time, string.Empty, lines[0], null, _function, Debug: true, Full: text));
+        for (int i = 1; i < lines.Count; i++)
+        {
+            Append(new HistoryRow(time, string.Empty, lines[i], null, _function, Debug: true, Continued: true));
+        }
+    }
+
+    /// <summary>Breaks a text into lines of at most width characters, at a blank where there is one.</summary>
+    internal static List<string> Wrap(string text, int width)
+    {
+        var lines = new List<string>();
+        string rest = text.Trim();
+        while (rest.Length > width)
+        {
+            int cut = rest.LastIndexOf(' ', width); // a blank right after the last character still fits
+            if (cut <= 0)
+            {
+                cut = width; // one long word: cut it
+            }
+
+            lines.Add(rest[..cut].TrimEnd());
+            rest = rest[cut..].TrimStart();
+        }
+
+        if (rest.Length > 0 || lines.Count == 0)
+        {
+            lines.Add(rest);
+        }
+
+        return lines;
+    }
 
     /// <summary>Empties the list.</summary>
     public void Clear()
@@ -144,7 +182,12 @@ internal sealed class ReadingHistory
         for (int i = 0; i < Count; i++)
         {
             HistoryRow row = this[i];
-            string remark = row.Debug ? $"{CsvLogger.RemarkMeterError} {row.Remark}" : row.Remark;
+            if (row.Continued)
+            {
+                continue; // its text is saved with the first line
+            }
+
+            string remark = row.Debug ? $"{CsvLogger.RemarkMeterError} {row.Full}" : row.Remark;
             writer.WriteLine(CsvLogger.FormatRow(row.Time, row.Number, row.Function, remark));
         }
     }

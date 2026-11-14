@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.25.1 | Debug-Zeilen der Messwertliste: lange Fehlertexte laufen in die nächste Zeile weiter statt gekürzt zu werden |
 | 0.25.0 | Debug: Fehlerabfrage im Konfigurationsfenster einschaltbar, Ausgabe als eigene Zeile in der Messwertliste (andere Farbe). Tooltip für gekürzte Vermerke |
 | 0.24.0 | Fehleranzeige: Die App liest nach jedem Befehl den Fehlerspeicher des Geräts und zeigt abgelehnte Befehle im Display |
 | 0.23.0 | Softkeys des Diodentests: 5V, 10V, 1mA, 0.1mA |
@@ -371,6 +372,7 @@ Am Gerät bestätigt (Joe, 2026-11-13, Version 0.16.0): Bei eingeschaltetem EXT 
 - Im Konfigurationsfenster einschaltbar (`Debug`, Vorgabe aus). Wirkt sofort, ohne neue Verbindung (`MeterSession.ReportErrors`)
 - Eingeschaltet: Nach jedem Befehl, den die App sendet, liest die Sitzung den Fehlerspeicher des Geräts mit `SYST:ERR?`, bis er leer ist (`MeterSession.ErrorReported`). Abfragen der App lösen das nicht aus, nur Befehle. Ausgeschaltet sendet die App kein `SYST:ERR?`
 - Ausgabe (ab 0.25.0): je Eintrag eine eigene Zeile in der Messwertliste, Uhrzeit und dahinter Nummer und Text, z. B. `-113 Undefined header`, in Bernstein (`PanelTheme.Debug`), damit sie sich von Messwerten (türkis) und Unterbrechungen (rot) abhebt. In 0.24.0 stand die Meldung 8 s lang im Display
+- Lange Texte (ab 0.25.1): Nach der Uhrzeit haben 23 Zeichen Platz (`ReadingHistory.TextChars`). Ein längerer Fehlertext läuft in der nächsten Zeile weiter, ohne Uhrzeit, umbrochen an einem Leerzeichen (`ReadingHistory.Wrap`). In der Regel sind das zwei Zeilen, z. B. `-224 Illegal parameter` / `value`. Jede dieser Zeilen zählt für die Größe der Liste als eine Zeile. Beim Speichern steht der Text wieder in einer Zeile
 - Beim Speichern der Liste als CSV steht der Eintrag als Zeile ohne Wert mit dem Vermerk `meter error -113 Undefined header`. In die Logging-Dateien kommen die Einträge nicht
 - Beim Einschalten bei bestehender Verbindung sendet die App `*CLS`, damit ältere Einträge des Fehlerspeichers nicht dem nächsten Befehl zugeschrieben werden
 - Zweck: Lehnt das Gerät einen Befehl ab, piepst es nur. Mit der Zeile lässt sich ein abgelehnter Befehl von einem Ton unterscheiden, den das Gerät von sich aus gibt (z. B. im Diodentest)

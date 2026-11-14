@@ -18,7 +18,7 @@ internal sealed class ReadingListPanel : Control
     // Characters a line is laid out for: time (8), value (12), remark (10), two gaps.
     private const int TimeChars = 8;
     private const int ValueChars = 12;
-    private const int LineChars = 32;
+    private const int LineChars = TimeChars + 1 + ReadingHistory.TextChars; // 32
 
     // Width of a character of the display font relative to its height (Consolas).
     private const float CharAspect = 0.55f;
@@ -343,8 +343,11 @@ internal sealed class ReadingListPanel : Control
         for (int i = _top; i < end; i++, y += rowHeight)
         {
             HistoryRow row = _history[i];
-            string time = row.Time.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-            g.DrawString(time, font, dimBrush, new RectangleF(area.X, y, TimeChars * charWidth, rowHeight), left);
+            if (!row.Continued) // a line that carries on the one above has no time of its own
+            {
+                string time = row.Time.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+                g.DrawString(time, font, dimBrush, new RectangleF(area.X, y, TimeChars * charWidth, rowHeight), left);
+            }
 
             if (row.Value.Length > 0)
             {
