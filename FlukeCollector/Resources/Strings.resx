@@ -267,4 +267,9 @@ The meter has no remote command for it.</value>
     <value>The second measurement is not supported yet.
 How the meter reports it over the LAN has to be tested first.</value>
   </data>
+  <data name="TipDigitalFilter" xml:space="preserve">
+    <value>The digital filter cannot be used from this program.
+It only works while the meter measures continuously by itself.
+In remote operation the meter switches it off.</value>
+  </data>
 </root>

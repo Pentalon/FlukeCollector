@@ -124,24 +124,15 @@ internal static class MeterFunctions
     public static bool IsRatio(string function) => function is "VOLT:RAT" or "VOLT:DC:RAT";
 
     /// <summary>
-    /// SCPI path of the filters of a function. Only the dc functions have
-    /// them, the same ones that have an integration time. Null for the others.
+    /// SCPI path of the analog filter of a function. Only the dc functions
+    /// have one, the same ones that have an integration time. Null for the others.
     /// </summary>
     public static string? FilterPrefix(string function) => NplcPrefix(function);
 
-    /// <summary>
-    /// Analog filter (A FLTR) of a dc function on or off. The manual names
-    /// this command only "the filter"; that it is the analog one follows from
-    /// the separate command for the digital filter.
-    /// </summary>
+    /// <summary>Analog filter (A FLTR) of a dc function on or off.</summary>
     public static string AnalogFilterCommand(string prefix, bool on) => $"{prefix}:FILT {(on ? "ON" : "OFF")}";
 
     public static string AnalogFilterQuery(string prefix) => $"{prefix}:FILT?";
-
-    /// <summary>Digital averaging filter (D FLTR) of a dc function on or off.</summary>
-    public static string DigitalFilterCommand(string prefix, bool on) => $"{prefix}:FILT:DIG {(on ? "ON" : "OFF")}";
-
-    public static string DigitalFilterQuery(string prefix) => $"{prefix}:FILT:DIG?";
 
     /// <summary>Most samples per trigger the meter accepts.</summary>
     public const int MaxSamples = 50000;

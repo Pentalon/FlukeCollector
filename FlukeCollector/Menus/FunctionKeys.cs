@@ -10,6 +10,14 @@ namespace FlukeCollector.Menus;
 /// session reads from the meter, so a label is shown inverse only when the
 /// meter says the switch is on.
 /// </summary>
+/// <remarks>
+/// D FLTR is shown but cannot be used. The digital filter of the meter only
+/// works while the meter triggers itself without end. Tested on the meter:
+/// entering remote operation sets one trigger per measurement and switches
+/// the filter off, and FILT:DIG ON is not accepted in that state. The
+/// program reads every value with a trigger of its own (READ?), so the
+/// filter is not available to it.
+/// </remarks>
 internal static class FunctionKeys
 {
     /// <summary>Labels for the function the meter is in. Empty when the function has no softkeys here yet.</summary>
@@ -25,7 +33,7 @@ internal static class FunctionKeys
         {
             new SoftkeyLabel("RATIO", MeterFunctions.IsRatio(meter.Function)),
             SoftkeyLabel.None,
-            Switch("D FLTR", meter.DigitalFilter),
+            new SoftkeyLabel("D FLTR", false, false, UiText.TipDigitalFilter),
             Switch("A FLTR", meter.AnalogFilter),
 
             // How the meter reports a second measurement over the interface is not known yet.
@@ -46,7 +54,6 @@ internal static class FunctionKeys
         {
             // RATIO is a function of its own: dc volts at the input divided by dc volts at the sense terminals.
             0 => new[] { MeterFunctions.FunctionCommand(MeterFunctions.IsRatio(meter.Function) ? "VOLT:DC" : "VOLT:DC:RAT") },
-            2 => new[] { MeterFunctions.DigitalFilterCommand("VOLT:DC", meter.DigitalFilter != true) },
             3 => new[] { MeterFunctions.AnalogFilterCommand("VOLT:DC", meter.AnalogFilter != true) },
             _ => Array.Empty<string>(),
         };

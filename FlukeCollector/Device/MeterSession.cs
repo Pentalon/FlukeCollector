@@ -544,7 +544,6 @@ internal sealed class MeterSession
         char tempUnit = 'C';
         double nplc = double.NaN;
         bool? analogFilter = null;
-        bool? digitalFilter = null;
         double delay = 0;
         bool shownExternal = _external;
 
@@ -586,7 +585,6 @@ internal sealed class MeterSession
 
                 string? filters = MeterFunctions.FilterPrefix(function);
                 analogFilter = filters is null ? null : await QuerySwitchAsync(client, MeterFunctions.AnalogFilterQuery(filters), ct).ConfigureAwait(false);
-                digitalFilter = filters is null ? null : await QuerySwitchAsync(client, MeterFunctions.DigitalFilterQuery(filters), ct).ConfigureAwait(false);
                 delay = await QueryDelayAsync(client, ct).ConfigureAwait(false);
             }
 
@@ -611,7 +609,7 @@ internal sealed class MeterSession
 
             if (statusDue)
             {
-                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, digitalFilter));
+                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter));
             }
 
             // What starts this measurement? With external trigger and no trigger
@@ -642,7 +640,7 @@ internal sealed class MeterSession
                 SetState(MeterState.Connected, InstrumentId);
             }
 
-            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, digitalFilter);
+            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter);
             ReadingReceived?.Invoke(reading);
 
             if (!external)
