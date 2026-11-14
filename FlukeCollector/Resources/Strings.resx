@@ -268,4 +268,8 @@ The meter has no remote command for it.</value>
 It only works while the meter measures continuously by itself.
 In remote operation the meter switches it off.</value>
   </data>
+  <data name="TipSecondPending" xml:space="preserve">
+    <value>The second measurements of this function are not set up yet.
+Their names on the meter have to be read out first.</value>
+  </data>
 </root>

@@ -164,6 +164,39 @@ internal static class MeterFunctions
         _ => Array.Empty<string>(),
     };
 
+    /// <summary>True when the second measurements of the function are known here, so 2ND MEAS can be used.</summary>
+    public static bool HasSecondary(string function) => SecondaryCycle(function).Length > 0;
+
+    /// <summary>
+    /// Largest range of the mA input in A. The current functions have two
+    /// inputs: mA for the ranges up to this one, 10A for the ranges above.
+    /// The meter has no command to choose the input. It follows from the
+    /// range, so the softkeys mA and 10A set a range of their input.
+    /// </summary>
+    public const double LargestMilliampRange = 0.4;
+
+    /// <summary>Largest range of the 10A input in A.</summary>
+    public const double LargestAmpRange = 10;
+
+    /// <summary>
+    /// Commands that move a current function to the mA or the 10A input: the
+    /// largest range of that input, and autoranging again when it was on.
+    /// </summary>
+    public static IReadOnlyList<string> CurrentInputCommands(string function, bool tenAmps, bool autoRange)
+    {
+        var commands = new List<string>();
+        if (RangeCommand(function, tenAmps ? LargestAmpRange : LargestMilliampRange) is { } range)
+        {
+            commands.Add(range);
+            if (autoRange && AutoRangeCommand(function) is { } auto)
+            {
+                commands.Add(auto);
+            }
+        }
+
+        return commands;
+    }
+
     /// <summary>
     /// What the next press of 2ND MEAS selects: the function after the
     /// current one, the first when it is off, null (off) after the last.

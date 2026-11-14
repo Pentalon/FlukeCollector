@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.20.0 | Softkeys der Messfunktion DCI: mA, 10A, A FLTR (D FLTR und 2ND MEAS gesperrt) |
 | 0.19.0 | Softkeys der Messfunktion ACV: dB, dBm, Untermenü FILTER, 2ND MEAS |
 | 0.18.0 | 2ND MEAS in DCV: Zweitmessung ACV mit eigener Zeile im Display |
 | 0.17.1 | D FLTR gesperrt mit Tooltip: Der Digitalfilter arbeitet im Fernbetrieb mit Einzeltrigger nicht |
@@ -154,6 +155,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
 | DCV (auch bei RATIO) | `RATIO` | – | `D FLTR` | `A FLTR` | `2ND MEAS` | ab 0.17.0, nach Fotos vom 2026-11-14 |
 | ACV | `dB` | `dBm` | – | `FILTER` | `2ND MEAS` | ab 0.19.0, nach Fotos vom 2026-11-14 |
 | ACV, Untermenü FILTER | `3HZ SLOW` | `20HZ` | `200HZ` | – | – | ab 0.19.0 |
+| DCI | `mA` | `10A` | `D FLTR` | `A FLTR` | `2ND MEAS` | ab 0.20.0, nach Foto vom 2026-11-14 |
 | alle anderen | | | | | | offen, Fotos fehlen |
 
 - Am Gerät bestätigt (Joe, 2026-11-14, Version 0.17.1): `A FLTR` lässt sich aus der App schalten. `RATIO` schaltet um, und die Anzeige der App stimmt mit der des Geräts überein. `FUNC "VOLT:DC:RAT"` wird also angenommen, obwohl das Manual die Funktion nicht nennt
@@ -178,6 +180,11 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Bei dB und dBm liefert das Gerät Dezibel. Anzeige mit drei Nachkommastellen und Einheit `dB` bzw. `dBm`, im Status steht zusätzlich `dB` bzw. `dBm`. In Liste und CSV trägt jede Zeile den Vermerk `db on` bzw. `dbm on`, beim Laden einer Datei bestimmt er die Einheit
   - `FILTER` öffnet die Seite `ACV > FILTER` mit `3HZ SLOW`, `20HZ`, `200HZ` (`DET:BAND 3|20|200`, Abfrage `DET:BAND?`, `Reading.AcFilter`). BACK schließt die Seite, ein Funktionswechsel ebenfalls
   - `2ND MEAS` schaltet der Reihe nach: DCV (`FUNC2 "VOLT:DC"`), Frequenz (`FUNC2 "FREQ"`), aus
+- DCI (ab 0.20.0), mit simuliertem Gerät getestet, am echten Gerät noch zu prüfen. Laut Joe sind alle Tasten Schalter:
+  - `mA` und `10A` wählen den Stromeingang. Das Programmers Manual nennt dafür keinen Befehl, nur `ROUT:TERM?` für Front/Rear. Die App setzt deshalb einen Bereich des gewünschten Eingangs: `CURR:DC:RANG 0.4` für mA, `CURR:DC:RANG 10` für 10A, und danach wieder `CURR:DC:RANG:AUTO ON`, wenn Autorange ein war (`MeterFunctions.CurrentInputCommands`). Welche Taste invers ist, ergibt sich aus dem Bereich, den das Gerät meldet: bis 400 mA der mA-Eingang, darüber 10A. Annahme: Autorange bleibt innerhalb des gewählten Eingangs
+  - `A FLTR`: `CURR:DC:FILT ON|OFF`, Abfrage `CURR:DC:FILT?`, wie bei DCV
+  - `D FLTR` ist aus demselben Grund gesperrt wie bei DCV
+  - `2ND MEAS` ist gedimmt, mit Tooltip. Laut Joe schaltet die Taste am Gerät zwischen drei Zweitmessungen um: ACV, DCV, VA. Das Users Manual nennt für DCI dagegen ACI und DCV. Die Namen, unter denen das Gerät die drei über `FUNC2?` meldet, sind noch auszulesen
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -474,7 +481,8 @@ Ablage:
 - Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
-- Softkey-Beschriftungen der übrigen Messfunktionen (DCI, ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- Softkey-Beschriftungen der übrigen Messfunktionen (ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- DCI am Gerät prüfen: `mA`, `10A`, `A FLTR`. Für `2ND MEAS` die drei Namen aus `FUNC2?` auslesen
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen

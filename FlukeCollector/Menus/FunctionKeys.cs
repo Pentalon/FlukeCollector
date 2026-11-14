@@ -47,7 +47,12 @@ internal sealed class FunctionKeys
             return labels;
         }
 
-        SoftkeyLabel secondary = new("2ND MEAS", !string.IsNullOrEmpty(meter.Secondary), meter.Secondary is not null);
+        // 2ND MEAS: on while the meter names a second measurement. Locked for
+        // functions whose second measurements are not set up here yet.
+        SoftkeyLabel secondary = MeterFunctions.HasSecondary(meter.Function)
+            ? new SoftkeyLabel("2ND MEAS", !string.IsNullOrEmpty(meter.Secondary), meter.Secondary is not null)
+            : new SoftkeyLabel("2ND MEAS", false, false, UiText.TipSecondPending);
+        SoftkeyLabel digitalFilter = new("D FLTR", false, false, UiText.TipDigitalFilter);
 
         if (IsDcVolts(meter.Function))
         {
@@ -56,7 +61,23 @@ internal sealed class FunctionKeys
             {
                 new SoftkeyLabel("RATIO", MeterFunctions.IsRatio(meter.Function)),
                 SoftkeyLabel.None,
-                new SoftkeyLabel("D FLTR", false, false, UiText.TipDigitalFilter),
+                digitalFilter,
+                Switch("A FLTR", meter.AnalogFilter),
+                secondary,
+            };
+        }
+
+        if (IsDcCurrent(meter.Function))
+        {
+            // DC current: mA, 10A, D FLTR, A FLTR, 2ND MEAS. Which input is in
+            // use shows in the range the meter reports.
+            bool known = !double.IsNaN(meter.Range);
+            bool tenAmps = known && meter.Range > MeterFunctions.LargestMilliampRange * 1.01;
+            return new[]
+            {
+                new SoftkeyLabel("mA", known && !tenAmps),
+                new SoftkeyLabel("10A", tenAmps),
+                digitalFilter,
                 Switch("A FLTR", meter.AnalogFilter),
                 secondary,
             };
@@ -99,6 +120,17 @@ internal sealed class FunctionKeys
         {
             // 2ND MEAS steps through the second measurements of the function, then off.
             return new[] { MeterFunctions.SecondaryCommand(MeterFunctions.NextSecondary(meter.Function, meter.Secondary)) };
+        }
+
+        if (IsDcCurrent(meter.Function))
+        {
+            return index switch
+            {
+                0 => MeterFunctions.CurrentInputCommands(meter.Function, tenAmps: false, meter.AutoRange),
+                1 => MeterFunctions.CurrentInputCommands(meter.Function, tenAmps: true, meter.AutoRange),
+                3 => new[] { MeterFunctions.AnalogFilterCommand("CURR:DC", meter.AnalogFilter != true) },
+                _ => Array.Empty<string>(),
+            };
         }
 
         if (IsDcVolts(meter.Function))
@@ -151,6 +183,8 @@ internal sealed class FunctionKeys
 
         return _filterPageFor.Length > 0;
     }
+
+    private static bool IsDcCurrent(string function) => function is "CURR" or "CURR:DC";
 
     private static bool IsDcVolts(string function) =>
         function is "VOLT" or "VOLT:DC" || MeterFunctions.IsRatio(function);
