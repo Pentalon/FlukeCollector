@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.24.0 | Fehleranzeige: Die App liest nach jedem Befehl den Fehlerspeicher des Geräts und zeigt abgelehnte Befehle im Display |
 | 0.23.0 | Softkeys des Diodentests: 5V, 10V, 1mA, 0.1mA |
 | 0.22.0 | Softkeys der Messfunktion Ω: 2W 2X4W, 4WIRE, A FLTR (D FLTR gesperrt) |
 | 0.21.0 | Softkeys der Messfunktion ACI: mA, 10A, Untermenü FILTER, 2ND MEAS |
@@ -207,6 +208,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Prüfspannung und Prüfstrom setzt ein gemeinsamer Befehl: `CONF:DIOD <Strom>,<Spannung>` mit `ON` = 0,1 mA bzw. 10 V und `OFF` = 1 mA bzw. 5 V. Eine Taste ändert ihre Hälfte, die andere bleibt, wie das Gerät sie gemeldet hat
   - Den Stand liest die Sitzung im Diodentest nach jedem Befehl mit `CONF?` (`Reading.DiodeVolts`, `Reading.DiodeAmps`)
   - Am Gerät getestet (PuTTY, 2026-11-14): `CONF?` liefert `"DIOD +5.000000E+00,+1.000000E-03"`, nach `CONF:DIOD ON,ON` `"DIOD +1.000000E+01,+1.000000E-04"`, am Gerät sind danach 10V und 0.1mA invers. Damit gilt die Zuordnung aus dem Abschnitt MEASure des Manuals. Der Abschnitt CONFigure nennt die Spannung umgekehrt, das ist dort falsch
+  - Beim Umschalten zwischen 1mA und 0.1mA piepst das Gerät. Das ist kein Fehler: Laut Joe (2026-11-14) piepst es auch, wenn man an der Frontplatte umschaltet
   - `CONFigure` stellt am Gerät auch das Triggersystem zurück. Die Sitzung setzt deshalb nach jedem `CONF`-Befehl `TRIG:COUN 1`, `SAMP:COUN 1` und die Triggerquelle neu. Ein von Hand gesetztes Trigger-Delay kann dabei auf automatisch zurückfallen
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
@@ -362,6 +364,14 @@ Am Gerät bestätigt (Joe, 2026-11-13, Version 0.16.0): Bei eingeschaltetem EXT 
 - TRIG ist auch während des Loggings bedienbar, weil die Taste keine Einstellung ändert
 - Geprüfte Alternative: Bus-Trigger (`TRIG:SOUR BUS` und `*TRG`). Verworfen, weil dann die Triggerbuchse nicht mehr wirkt
 
+### Fehleranzeige (ab 0.24.0)
+
+- Nach jedem Befehl, den die App sendet, liest die Sitzung den Fehlerspeicher des Geräts mit `SYST:ERR?`, bis er leer ist (`MeterSession.ErrorReported`). Abfragen der App lösen das nicht aus, nur Befehle
+- Jeder Eintrag erscheint 8 s lang links oben im Display, z. B. `METER ERROR -113 Undefined header`, und steht im Diagnose-Protokoll
+- Zweck: Lehnt das Gerät einen Befehl ab, piepst es nur. Mit der Meldung lässt sich ein abgelehnter Befehl von einem Ton unterscheiden, den das Gerät von sich aus gibt (z. B. im Diodentest)
+- Abfragen, die das Gerät nicht kennt, erscheinen hier nicht: Sie laufen in die Wartezeit, danach löscht die App den Fehlerspeicher beim Neusynchronisieren (`*CLS`)
+- Mit simuliertem Gerät getestet. `SYST:ERR?` selbst ist am Gerät bestätigt (PuTTY)
+
 ### Diagnose-Protokoll (ab 0.10.0)
 
 - Im Konfigurationsfenster einschaltbar (`DiagnosticLog`). Die App schreibt dann alle Befehle (`>`), Antworten (`<`) und Ereignisse (`#`) mit Zeitstempel in `scpi-trace.log` im CSV-Ordner. Die Datei beginnt bei jedem Verbinden neu
@@ -505,7 +515,6 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
-- DIODE-Softkeys am Gerät aus der App heraus prüfen
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen

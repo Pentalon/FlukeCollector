@@ -70,6 +70,9 @@ public partial class MainForm : Form
         _session.StateChanged += (state, text) => Post(() => OnMeterStateChanged(state));
         _session.ReadingReceived += reading => Post(() => OnReadingReceived(reading));
         _session.StatusReceived += status => Post(() => OnStatusReceived(status));
+
+        // The meter rejected a command (it beeps then): say which error it reports.
+        _session.ErrorReported += error => Post(() => ShowNotice($"{UiText.StatusMeterError} {error}", 8));
         _logger.Changed += () => Post(OnLoggerChanged);
 
         // The menu is used from the UI thread only, so its events arrive there.
@@ -470,9 +473,9 @@ public partial class MainForm : Form
     }
 
     /// <summary>Shows a message in place of the status for a few seconds.</summary>
-    private void ShowNotice(string text)
+    private void ShowNotice(string text, double seconds = 3)
     {
-        _noticeUntil = DateTime.UtcNow.AddSeconds(3);
+        _noticeUntil = DateTime.UtcNow.AddSeconds(seconds);
         _display.StatusText = text;
     }
 

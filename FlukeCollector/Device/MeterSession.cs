@@ -77,6 +77,9 @@ internal sealed class MeterSession
     private bool _noSecondaryQuery;
     private bool _noSecondaryValue;
 
+    // The meter did not answer the query for its error queue.
+    private bool _noErrorQuery;
+
     // The meter did not answer the query for the temperature unit.
     private bool _noTempUnitQuery;
 
@@ -128,6 +131,13 @@ internal sealed class MeterSession
     /// the only news until a trigger arrives.
     /// </summary>
     public event Action<Reading>? StatusReceived;
+
+    /// <summary>
+    /// The meter rejected a command: an entry of its error queue, as code and
+    /// text, e.g. "-113 Undefined header". The meter beeps for each of them.
+    /// The queue is read after every command the program sends.
+    /// </summary>
+    public event Action<string>? ErrorReported;
 
     public MeterState State { get; private set; } = MeterState.Disconnected;
 
@@ -474,6 +484,7 @@ internal sealed class MeterSession
             _noSwitchQuery.Clear();
             _noSecondaryQuery = false;
             _noSecondaryValue = false;
+            _noErrorQuery = false;
             _noTempUnitQuery = false;
         }
 
@@ -567,12 +578,14 @@ internal sealed class MeterSession
         while (!soft.IsCancellationRequested)
         {
             long started = clock.ElapsedMilliseconds;
+            bool commandSent = false;
 
             while (_commands.TryDequeue(out Pending pending))
             {
                 if (pending.Answer is null)
                 {
                     await client.WriteAsync(pending.Command, ct).ConfigureAwait(false);
+                    commandSent = true;
                     refresh = true; // a command may have changed function or range
                     if (pending.Command.StartsWith("CONF", StringComparison.OrdinalIgnoreCase))
                     {
@@ -592,6 +605,13 @@ internal sealed class MeterSession
                 {
                     pending.Answer.TrySetResult(null); // the connection failed meanwhile
                 }
+            }
+
+            if (commandSent)
+            {
+                // Did the meter take the commands? A rejected one only shows
+                // as a beep and an entry in the error queue.
+                await ReportErrorsAsync(client, ct).ConfigureAwait(false);
             }
 
             if (refresh)
@@ -832,6 +852,40 @@ internal sealed class MeterSession
             _noZeroQuery.Add(function);
             await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
             return string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Reads the error queue of the meter until it is empty and reports every
+    /// entry. Reading an entry removes it from the queue.
+    /// </summary>
+    private async Task ReportErrorsAsync(ScpiClient client, CancellationToken ct)
+    {
+        const int MostEntries = 10; // the queue of the meter is not longer than that by much
+        for (int i = 0; i < MostEntries && !_noErrorQuery; i++)
+        {
+            string answer;
+            try
+            {
+                answer = await client.QueryAsync("SYST:ERR?", RangeTimeout, ct).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                _noErrorQuery = true;
+                await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+                return;
+            }
+
+            // Answer: +0,"No error" or e.g. -113,"Undefined header"
+            int comma = answer.IndexOf(',');
+            string code = (comma >= 0 ? answer[..comma] : answer).Trim();
+            if (!int.TryParse(code, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) || number == 0)
+            {
+                return;
+            }
+
+            string text = comma >= 0 ? answer[(comma + 1)..].Trim('"', ' ') : string.Empty;
+            ErrorReported?.Invoke($"{number} {text}".TrimEnd());
         }
     }
 
