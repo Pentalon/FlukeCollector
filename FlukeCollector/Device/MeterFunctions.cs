@@ -155,12 +155,15 @@ internal static class MeterFunctions
     /// <summary>
     /// The second measurements 2ND MEAS steps through for a function, in the
     /// order of the meter. DC volts: the ac voltage riding on it. AC volts:
-    /// the dc voltage below it, then the frequency.
+    /// the dc voltage below it, then the frequency. DC current: the ac
+    /// current riding on it, the dc voltage, then the power (volts times
+    /// amps). The names for dc current were read from the meter with FUNC2?.
     /// </summary>
     private static string[] SecondaryCycle(string function) => function switch
     {
         "VOLT" or "VOLT:DC" or "VOLT:RAT" or "VOLT:DC:RAT" => new[] { "VOLT:AC" },
         "VOLT:AC" => new[] { "VOLT:DC", "FREQ" },
+        "CURR" or "CURR:DC" => new[] { "CURR:AC", "VOLT:DC", "POW" },
         _ => Array.Empty<string>(),
     };
 

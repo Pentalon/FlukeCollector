@@ -152,6 +152,7 @@ internal static class ReadingFormatter
         "PER" => ("s", true),
         "CAP" => ("F", true),
         "DIOD" => ("V", true),
+        "POW" => ("VA", true), // second measurement of dc current: volts times amps
         "TEMP" or "TEMP:RTD" or "TEMP:FRTD" => ("°C", false),
         _ => (string.Empty, false),
     };

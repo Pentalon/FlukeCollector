@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.20.1 | 2ND MEAS in DCI: ACI, DCV, Leistung |
 | 0.20.0 | Softkeys der Messfunktion DCI: mA, 10A, A FLTR (D FLTR und 2ND MEAS gesperrt) |
 | 0.19.0 | Softkeys der Messfunktion ACV: dB, dBm, Untermenü FILTER, 2ND MEAS |
 | 0.18.0 | 2ND MEAS in DCV: Zweitmessung ACV mit eigener Zeile im Display |
@@ -142,7 +143,7 @@ Links neben dem Display, am Platz des Buchsenfelds: eine Liste der zuletzt geles
 - Bildlaufleiste (ab 0.13.1): selbst gezeichnet, ein schmaler Balken am rechten Rand (2 % der Listenbreite, mindestens 3 Pixel) ohne sichtbare Laufbahn. Er erscheint nur, wenn die Liste mehr Zeilen hat, als sichtbar sind, und wird heller, solange die Maus über der Liste steht. Ziehen verschiebt die Liste, ein Klick neben den Balken springt an diese Stelle. Als Griffzone zählt ein breiterer Streifen am rechten Rand. Die Bildlaufleiste von Windows (0.13.0) nahm der schmalen Liste zu viel Platz
 - Größe im Konfigurationsfenster einstellbar (`HistorySize`): 100 bis 10000 Zeilen, Vorgabe 500. Die ältesten Zeilen fallen heraus. Die Liste liegt nur im Speicher und beginnt bei jedem Programmstart leer
 - Die Schrift richtet sich nach der Breite der Liste (32 Zeichen je Zeile: Uhrzeit 8, Wert 12, Vermerk 10). Längere Vermerke werden mit `…` gekürzt. Die Einheit steht ohne `DC`/`AC`, die Funktion steht im Display
-- Die Anzeige von REAR/FRONT (`ROUT:TERM?`) hat damit keinen Platz mehr im Fenster
+- Die Anzeige von REAR/FRONT (`ROUT:TERM?`) hat damit keinen Platz mehr im Fenster. Laut Joe (2026-11-14) schaltet am Gerät ein mechanischer Schalter zwischen Front und Rear um, und den 10-A-Anschluss gibt es nur vorne
 
 ### Softkeys
 
@@ -184,7 +185,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - `mA` und `10A` wählen den Stromeingang. Das Programmers Manual nennt dafür keinen Befehl, nur `ROUT:TERM?` für Front/Rear. Die App setzt deshalb einen Bereich des gewünschten Eingangs: `CURR:DC:RANG 0.4` für mA, `CURR:DC:RANG 10` für 10A, und danach wieder `CURR:DC:RANG:AUTO ON`, wenn Autorange ein war (`MeterFunctions.CurrentInputCommands`). Welche Taste invers ist, ergibt sich aus dem Bereich, den das Gerät meldet: bis 400 mA der mA-Eingang, darüber 10A. Annahme: Autorange bleibt innerhalb des gewählten Eingangs
   - `A FLTR`: `CURR:DC:FILT ON|OFF`, Abfrage `CURR:DC:FILT?`, wie bei DCV
   - `D FLTR` ist aus demselben Grund gesperrt wie bei DCV
-  - `2ND MEAS` ist gedimmt, mit Tooltip. Laut Joe schaltet die Taste am Gerät zwischen drei Zweitmessungen um: ACV, DCV, VA. Das Users Manual nennt für DCI dagegen ACI und DCV. Die Namen, unter denen das Gerät die drei über `FUNC2?` meldet, sind noch auszulesen
+  - `2ND MEAS` (ab 0.20.1) schaltet der Reihe nach: ACI (`FUNC2 "CURR:AC"`), DCV (`FUNC2 "VOLT:DC"`), Leistung (`FUNC2 "POW"`), aus. Die Namen hat Joe am 2026-11-14 am Gerät ausgelesen: Stufe an der Frontplatte gewählt, dann `SYST:REM` und `FUNC2?`. Das Gerät meldet `"CURR:AC"`, `"VOLT"` und `"POW"`, der Wechsel in den Fernbetrieb lässt die Zweitmessung also bestehen. `POW` steht nicht im Programmers Manual. Ob das Gerät `FUNC2 "POW"` als Befehl annimmt, ist noch zu prüfen. Die App zeigt die Leistung mit der Einheit `VA`
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -482,7 +483,7 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
-- DCI am Gerät prüfen: `mA`, `10A`, `A FLTR`. Für `2ND MEAS` die drei Namen aus `FUNC2?` auslesen
+- DCI am Gerät prüfen: `mA`, `10A`, `A FLTR`, `2ND MEAS` (vor allem die Stufe Leistung)
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
