@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.27.1 | CAP: Anzeige mit vier Stellen wie am Gerät. CAP hat keine Softkeys |
 | 0.27.0 | `UNDERLOAD`: Die App erkennt den Wert, den das Gerät ohne messbares Signal meldet (-9.9E-37) |
 | 0.26.1 | PERIOD ohne 2ND MEAS: Das Gerät hat dort keine Zweitmessung |
 | 0.26.0 | Softkeys von FREQ und PERIOD: Untermenü APERTURE, 2ND MEAS |
@@ -174,7 +175,8 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
 | FREQ | `APERTURE` | – | – | – | `2ND MEAS` | ab 0.26.0, nach Fotos vom 2026-11-14 |
 | PERIOD | `APERTURE` | – | – | – | – | ab 0.26.1 |
 | FREQ und PERIOD, Untermenü APERTURE | `0.01 SEC` | `0.1 SEC` | `1 SEC` | – | – | ab 0.26.0 |
-| alle anderen | | | | | | offen, Fotos fehlen |
+| CAP | – | – | – | – | – | keine Softkeys am Gerät (Joe, Foto vom 2026-11-14) |
+| TEMP | | | | | | offen, Fotos fehlen |
 
 - Am Gerät bestätigt (Joe, 2026-11-14, Version 0.17.1): `A FLTR` lässt sich aus der App schalten. `RATIO` schaltet um, und die Anzeige der App stimmt mit der des Geräts überein. `FUNC "VOLT:DC:RAT"` wird also angenommen, obwohl das Manual die Funktion nicht nennt
 - Laut Joe sind alle vier DCV-Softkeys Schalter ohne Untermenü. Am Gerät ist `D FLTR` nach dem Einschalten ein, die übrigen sind aus
@@ -226,6 +228,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Ein Wechsel zwischen FREQ und PERIOD schließt die Seite APERTURE
   - Ohne Signal zeigt das Gerät in FREQ `underload`, in PERIOD `overload` (Fotos)
   - Die Stellenzahl der App folgt in FREQ und PERIOD nicht der Torzeit (beim 34401A: 10 ms = 4½, 100 ms = 5½, 1 s = 6½ Stellen)
+- CAP (ab 0.27.1): Das Gerät zeigt Kapazität mit vier Stellen, auf dem Foto `0.229 mF` im 1-mF-Bereich. Die App lässt deshalb in CAP drei Stellen weg (`ReadingFormatter.CapacitanceDropped`), vorher zeigte sie `0.229000 mF`. Für die übrigen Bereiche ist dieselbe Stellenzahl angenommen (z. B. `47.0 µF` im 100-µF-Bereich). CSV und Plot behalten den vollen Wert
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -536,7 +539,8 @@ Ablage:
 - Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
-- Softkey-Beschriftungen der übrigen Messfunktionen (CAP, TEMP), Fotos vom Gerät
+- Softkey-Beschriftungen von TEMP, Fotos vom Gerät
+- CAP am Gerät prüfen: Stellenzahl der App in anderen Bereichen als 1 mF
 - FREQ/PERIOD am Gerät prüfen: Stellenzahl je Torzeit.
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)

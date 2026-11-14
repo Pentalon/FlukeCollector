@@ -15,6 +15,9 @@ internal static class ReadingFormatter
     /// <summary>Number of significant digits, like the 6 1/2 digit display.</summary>
     private const int Digits = 7;
 
+    /// <summary>Digits the meter leaves out in capacitance: it shows four, e.g. 0.229 mF.</summary>
+    private const int CapacitanceDropped = 3;
+
     public static (string Value, string Unit) Format(Reading reading)
     {
         (string unit, bool scalable) = UnitFor(reading.Function);
@@ -40,8 +43,9 @@ internal static class ReadingFormatter
             return (reading.Function is "CONT" or "DIOD" ? Open : Overload, unit);
         }
 
-        // Like the meter: a short integration time shows fewer digits.
-        int dropped = DroppedDigits(reading.Nplc);
+        // Like the meter: a short integration time shows fewer digits, and
+        // capacitance has four digits in every range (0.229 mF in the 1 mF range).
+        int dropped = reading.Function == "CAP" ? CapacitanceDropped : DroppedDigits(reading.Nplc);
 
         if (!scalable)
         {
