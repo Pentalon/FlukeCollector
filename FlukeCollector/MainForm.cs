@@ -31,6 +31,7 @@ public partial class MainForm : Form
     // The softkey labels on the display at the moment.
     private SoftkeyLabel[] _shownSoftkeys = Array.Empty<SoftkeyLabel>();
     private readonly MeasSetupMenu _measMenu;
+    private readonly FunctionKeys _functionKeysMenu = new();
     private PlotForm? _plotForm;
     private string _status = string.Empty;
     private DateTime _noticeUntil = DateTime.MinValue;
@@ -330,16 +331,17 @@ public partial class MainForm : Form
             return;
         }
 
-        IReadOnlyList<string> commands = FunctionKeys.Press(index, meter);
-        if (commands.Count == 0 || RefuseWhileLogging())
+        if (RefuseWhileLogging())
         {
             return; // settings belong before a measurement series
         }
 
-        foreach (string command in commands)
+        foreach (string command in _functionKeysMenu.Press(index, meter))
         {
             _session.Enqueue(command);
         }
+
+        ShowSoftkeys(); // the key may have opened a sub page
     }
 
     /// <summary>BACK: one menu level up, from the first level out of the menu.</summary>
@@ -348,6 +350,10 @@ public partial class MainForm : Form
         if (_measMenu.IsOpen)
         {
             _measMenu.Back();
+        }
+        else if (_functionKeysMenu.Back())
+        {
+            ShowSoftkeys();
         }
         else
         {
@@ -368,7 +374,7 @@ public partial class MainForm : Form
         SoftkeyLabel[] labels = _measMenu.IsOpen
             ? _measMenu.Labels()
             : _session.State == MeterState.Connected && _meter is { } meter
-                ? FunctionKeys.Labels(meter)
+                ? _functionKeysMenu.Labels(meter)
                 : Array.Empty<SoftkeyLabel>();
 
         // Called with every reading: only touch the display when something changed.
@@ -436,6 +442,12 @@ public partial class MainForm : Form
         if (_measMenu.IsOpen)
         {
             _display.StatusText = _measMenu.Title; // like the meter: the menu path in place of the status
+            return;
+        }
+
+        if (_meter is { } meter && _functionKeysMenu.Title(meter) is { Length: > 0 } page)
+        {
+            _display.StatusText = page; // sub page of the function softkeys, e.g. "ACV > FILTER"
             return;
         }
 
@@ -812,6 +824,11 @@ public partial class MainForm : Form
             status += "   ZERO";
         }
 
+        if (ReadingFormatter.DecibelUnit(meter.MathFunction) is { } decibel)
+        {
+            status += "   " + decibel;
+        }
+
         if (meter.ExternalTrigger)
         {
             status += "   EXT TRIG";
@@ -886,6 +903,7 @@ public partial class MainForm : Form
             return;
         }
 
+        _functionKeysMenu.Reset(); // the menu takes over the softkeys
         _measMenu.Open(reading.Function);
     }
 

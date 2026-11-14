@@ -5,10 +5,11 @@ namespace FlukeCollector.Menus;
 
 /// <summary>
 /// The softkeys F1..F5 of the measurement functions, shown while no menu is
-/// open, in the arrangement of the 8846A. All of them are switches without a
-/// sub menu. Their state is not kept here: it comes with the settings the
-/// session reads from the meter, so a label is shown inverse only when the
-/// meter says the switch is on.
+/// open, in the arrangement of the 8846A. Most of them are switches. Their
+/// state is not kept here: it comes with the settings the session reads from
+/// the meter, so a label is shown inverse only when the meter says the
+/// switch is on. The only state of this class is the sub page that is open
+/// (FILTER of the ac functions).
 /// </summary>
 /// <remarks>
 /// D FLTR is shown but cannot be used. The digital filter of the meter only
@@ -18,31 +19,70 @@ namespace FlukeCollector.Menus;
 /// program reads every value with a trigger of its own (READ?), so the
 /// filter is not available to it.
 /// </remarks>
-internal static class FunctionKeys
+internal sealed class FunctionKeys
 {
+    // Filter choices of the ac functions in Hz, in the order of the keys F1..F3.
+    private static readonly int[] AcFilters = { 3, 20, 200 };
+    private static readonly string[] AcFilterLabels = { "3HZ SLOW", "20HZ", "200HZ" };
+
+    // The FILTER page is open, for this function. Empty: the keys of the function itself.
+    private string _filterPageFor = string.Empty;
+
+    /// <summary>Path of the open sub page for the display, e.g. "ACV > FILTER". Empty when none is open.</summary>
+    public string Title(Reading meter) =>
+        FilterPageOpen(meter) ? $"{ReadingFormatter.DisplayName(meter.Function)} > FILTER" : string.Empty;
+
     /// <summary>Labels for the function the meter is in. Empty when the function has no softkeys here yet.</summary>
-    public static SoftkeyLabel[] Labels(Reading meter)
+    public SoftkeyLabel[] Labels(Reading meter)
     {
-        if (!IsDcVolts(meter.Function))
+        if (FilterPageOpen(meter))
         {
-            return Array.Empty<SoftkeyLabel>();
+            var labels = new SoftkeyLabel[5];
+            Array.Fill(labels, SoftkeyLabel.None);
+            for (int i = 0; i < AcFilters.Length; i++)
+            {
+                labels[i] = new SoftkeyLabel(AcFilterLabels[i], Math.Abs(meter.AcFilter - AcFilters[i]) < 0.5, !double.IsNaN(meter.AcFilter));
+            }
+
+            return labels;
         }
 
-        // DC volts: RATIO, -, D FLTR, A FLTR, 2ND MEAS
-        return new[]
-        {
-            new SoftkeyLabel("RATIO", MeterFunctions.IsRatio(meter.Function)),
-            SoftkeyLabel.None,
-            new SoftkeyLabel("D FLTR", false, false, UiText.TipDigitalFilter),
-            Switch("A FLTR", meter.AnalogFilter),
+        SoftkeyLabel secondary = new("2ND MEAS", !string.IsNullOrEmpty(meter.Secondary), meter.Secondary is not null);
 
-            // On while the meter names a function for the second measurement.
-            new SoftkeyLabel("2ND MEAS", !string.IsNullOrEmpty(meter.Secondary), meter.Secondary is not null),
-        };
+        if (IsDcVolts(meter.Function))
+        {
+            // DC volts: RATIO, -, D FLTR, A FLTR, 2ND MEAS
+            return new[]
+            {
+                new SoftkeyLabel("RATIO", MeterFunctions.IsRatio(meter.Function)),
+                SoftkeyLabel.None,
+                new SoftkeyLabel("D FLTR", false, false, UiText.TipDigitalFilter),
+                Switch("A FLTR", meter.AnalogFilter),
+                secondary,
+            };
+        }
+
+        if (meter.Function == "VOLT:AC")
+        {
+            // AC volts: dB, dBm, -, FILTER (sub page), 2ND MEAS
+            return new[]
+            {
+                new SoftkeyLabel("dB", meter.MathFunction == "DB"),
+                new SoftkeyLabel("dBm", meter.MathFunction == "DBM"),
+                SoftkeyLabel.None,
+                new SoftkeyLabel("FILTER"),
+                secondary,
+            };
+        }
+
+        return Array.Empty<SoftkeyLabel>();
     }
 
-    /// <summary>Commands for the key F1..F5 (index 0..4). Empty when the key does nothing.</summary>
-    public static IReadOnlyList<string> Press(int index, Reading meter)
+    /// <summary>
+    /// Key F1..F5 (index 0..4) was pressed. Returns the commands for the
+    /// meter; empty when the key only opens a page or does nothing.
+    /// </summary>
+    public IReadOnlyList<string> Press(int index, Reading meter)
     {
         SoftkeyLabel[] labels = Labels(meter);
         if (index < 0 || index >= labels.Length || !labels[index].Enabled)
@@ -50,16 +90,66 @@ internal static class FunctionKeys
             return Array.Empty<string>();
         }
 
-        return index switch
+        if (FilterPageOpen(meter))
         {
-            // RATIO is a function of its own: dc volts at the input divided by dc volts at the sense terminals.
-            0 => new[] { MeterFunctions.FunctionCommand(MeterFunctions.IsRatio(meter.Function) ? "VOLT:DC" : "VOLT:DC:RAT") },
-            3 => new[] { MeterFunctions.AnalogFilterCommand("VOLT:DC", meter.AnalogFilter != true) },
+            return new[] { MeterFunctions.AcFilterCommand(AcFilters[index]) };
+        }
 
-            // For dc volts there is one second measurement, so the key switches it on and off.
-            4 => new[] { MeterFunctions.SecondaryCommand(string.IsNullOrEmpty(meter.Secondary) ? MeterFunctions.SecondaryFor(meter.Function) : null) },
-            _ => Array.Empty<string>(),
-        };
+        if (index == 4)
+        {
+            // 2ND MEAS steps through the second measurements of the function, then off.
+            return new[] { MeterFunctions.SecondaryCommand(MeterFunctions.NextSecondary(meter.Function, meter.Secondary)) };
+        }
+
+        if (IsDcVolts(meter.Function))
+        {
+            return index switch
+            {
+                // RATIO is a function of its own: dc volts at the input divided by dc volts at the sense terminals.
+                0 => new[] { MeterFunctions.FunctionCommand(MeterFunctions.IsRatio(meter.Function) ? "VOLT:DC" : "VOLT:DC:RAT") },
+                3 => new[] { MeterFunctions.AnalogFilterCommand("VOLT:DC", meter.AnalogFilter != true) },
+                _ => Array.Empty<string>(),
+            };
+        }
+
+        switch (index)
+        {
+            case 0:
+                return meter.MathFunction == "DB" ? new[] { MeterFunctions.MathOffCommand } : MeterFunctions.DecibelOnCommands(dbm: false);
+            case 1:
+                return meter.MathFunction == "DBM" ? new[] { MeterFunctions.MathOffCommand } : MeterFunctions.DecibelOnCommands(dbm: true);
+            case 3:
+                _filterPageFor = meter.Function;
+                return Array.Empty<string>();
+            default:
+                return Array.Empty<string>();
+        }
+    }
+
+    /// <summary>BACK: leaves the open sub page. False when none was open.</summary>
+    public bool Back()
+    {
+        if (_filterPageFor.Length == 0)
+        {
+            return false;
+        }
+
+        _filterPageFor = string.Empty;
+        return true;
+    }
+
+    /// <summary>Closes an open sub page, e.g. when a menu takes over the softkeys.</summary>
+    public void Reset() => _filterPageFor = string.Empty;
+
+    // The page belongs to the function it was opened in: a change of the function closes it.
+    private bool FilterPageOpen(Reading meter)
+    {
+        if (_filterPageFor.Length > 0 && _filterPageFor != meter.Function)
+        {
+            _filterPageFor = string.Empty;
+        }
+
+        return _filterPageFor.Length > 0;
     }
 
     private static bool IsDcVolts(string function) =>

@@ -21,6 +21,12 @@ internal static class ReadingFormatter
             unit = TemperatureUnit(reading.TempUnit);
         }
 
+        if (DecibelUnit(reading.MathFunction) is { } decibel)
+        {
+            // With dB or dBm on the meter reports decibels, whatever the function.
+            return (reading.IsOverload ? Overload : reading.Value.ToString("0.000", CultureInfo.InvariantCulture), decibel);
+        }
+
         if (reading.IsOverload)
         {
             // In continuity and diode test an overload simply means an open circuit.
@@ -212,7 +218,36 @@ internal static class ReadingFormatter
 
     /// <summary>Unit of a reading without prefix. For temperatures the unit set on the meter.</summary>
     public static string BaseUnit(Reading reading) =>
-        MeterFunctions.IsTemperature(reading.Function) ? TemperatureUnit(reading.TempUnit) : BaseUnit(reading.Function);
+        DecibelUnit(reading.MathFunction)
+        ?? (MeterFunctions.IsTemperature(reading.Function) ? TemperatureUnit(reading.TempUnit) : BaseUnit(reading.Function));
+
+    /// <summary>Unit of the values while the math function dB or dBm is on, otherwise null.</summary>
+    public static string? DecibelUnit(string math) => math switch
+    {
+        "DB" => "dB",
+        "DBM" => "dBm",
+        _ => null,
+    };
+
+    /// <summary>
+    /// Remark that says what the values of a row are, when a math function
+    /// changes that: "zero on", "db on", "dbm on". Empty otherwise.
+    /// </summary>
+    public static string MathRemark(Reading reading) => reading.MathFunction switch
+    {
+        "DB" => RemarkDb,
+        "DBM" => RemarkDbm,
+        _ => reading.Zero ? RemarkZero : string.Empty,
+    };
+
+    /// <summary>On every row while the zero function of the meter is on: the values are relative.</summary>
+    public const string RemarkZero = "zero on";
+
+    /// <summary>On every row while dB is on: the values are in dB against the first reading.</summary>
+    public const string RemarkDb = "db on";
+
+    /// <summary>On every row while dBm is on: the values are in dBm.</summary>
+    public const string RemarkDbm = "dbm on";
 
     /// <summary>Unit text for the temperature unit of the meter (C, F or K).</summary>
     public static string TemperatureUnit(char unit) => unit switch
@@ -228,6 +263,20 @@ internal static class ReadingFormatter
     /// </summary>
     public static string UnitForRow(string name, string remark)
     {
+        foreach (string part in remark.Split(','))
+        {
+            string note = part.Trim();
+            if (note == RemarkDb)
+            {
+                return "dB";
+            }
+
+            if (note == RemarkDbm)
+            {
+                return "dBm";
+            }
+        }
+
         if (name is "TEMP2W" or "TEMP4W")
         {
             foreach (string part in remark.Split(','))

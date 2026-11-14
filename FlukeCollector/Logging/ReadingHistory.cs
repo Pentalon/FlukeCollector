@@ -102,9 +102,9 @@ internal sealed class ReadingHistory
             value = unit.Length > 0 ? $"{number} {ShortUnit(unit)}" : number;
         }
 
-        if (reading.Zero)
+        if (ReadingFormatter.MathRemark(reading) is { Length: > 0 } math)
         {
-            remark = Join(remark, CsvLogger.RemarkZeroOn);
+            remark = Join(remark, math);
         }
 
         if (MeterFunctions.IsTemperature(reading.Function) && reading.TempUnit is 'F' or 'K')

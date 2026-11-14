@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.19.0 | Softkeys der Messfunktion ACV: dB, dBm, Untermenü FILTER, 2ND MEAS |
 | 0.18.0 | 2ND MEAS in DCV: Zweitmessung ACV mit eigener Zeile im Display |
 | 0.17.1 | D FLTR gesperrt mit Tooltip: Der Digitalfilter arbeitet im Fernbetrieb mit Einzeltrigger nicht |
 | 0.17.0 | Softkeys der Messfunktion DCV: RATIO, D FLTR, A FLTR (2ND MEAS noch gesperrt) |
@@ -151,6 +152,8 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
 | Funktion | F1 | F2 | F3 | F4 | F5 | Stand |
 |---|---|---|---|---|---|---|
 | DCV (auch bei RATIO) | `RATIO` | – | `D FLTR` | `A FLTR` | `2ND MEAS` | ab 0.17.0, nach Fotos vom 2026-11-14 |
+| ACV | `dB` | `dBm` | – | `FILTER` | `2ND MEAS` | ab 0.19.0, nach Fotos vom 2026-11-14 |
+| ACV, Untermenü FILTER | `3HZ SLOW` | `20HZ` | `200HZ` | – | – | ab 0.19.0 |
 | alle anderen | | | | | | offen, Fotos fehlen |
 
 - Am Gerät bestätigt (Joe, 2026-11-14, Version 0.17.1): `A FLTR` lässt sich aus der App schalten. `RATIO` schaltet um, und die Anzeige der App stimmt mit der des Geräts überein. `FUNC "VOLT:DC:RAT"` wird also angenommen, obwohl das Manual die Funktion nicht nennt
@@ -169,6 +172,12 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Die Sitzung fragt `FUNC2?` nach jedem Befehl ab (`Reading.Secondary`), weil ein Funktionswechsel die Zweitmessung abschalten kann. Bei eingeschalteter Zweitmessung holt sie nach jedem `READ?` den zweiten Wert mit `FETC2?` (`Reading.SecondaryValue`)
   - Anzeige: eigene Zeile über dem Messwert, rechtsbündig, z. B. `2ND   18.04000 µV AC`. Der Hauptwert rückt dafür etwas nach unten. Vorsatz und Stellen richten sich nach der Größe des Wertes, weil der Bereich der Zweitmessung nicht abgefragt wird (laut Users Manual immer Autorange)
   - Messwertliste, CSV und Plot enthalten nur den Hauptwert
+- ACV (ab 0.19.0), mit simuliertem Gerät getestet, am echten Gerät noch zu prüfen. Laut Joe öffnet nur `FILTER` ein Untermenü, alles andere sind Schalter:
+  - `dB`: `CALC:FUNC DB`, dann `CALC:STAT ON`, aus mit `CALC:STAT OFF`. Bezug ist der erste Messwert nach dem Einschalten. `dBm`: `CALC:FUNC DBM`, dann `CALC:STAT ON`, Bezugswiderstand aus MEAS SETUP → dBm REF. Die Befehle stammen vom 34401A
+  - dB, dBm und ZERO teilen sich das Rechenregister des Geräts, es ist immer nur eines davon ein. Die Sitzung liest den Stand nach jedem Befehl (`CALC:STAT?`, `CALC:FUNC?`, `Reading.MathFunction`)
+  - Bei dB und dBm liefert das Gerät Dezibel. Anzeige mit drei Nachkommastellen und Einheit `dB` bzw. `dBm`, im Status steht zusätzlich `dB` bzw. `dBm`. In Liste und CSV trägt jede Zeile den Vermerk `db on` bzw. `dbm on`, beim Laden einer Datei bestimmt er die Einheit
+  - `FILTER` öffnet die Seite `ACV > FILTER` mit `3HZ SLOW`, `20HZ`, `200HZ` (`DET:BAND 3|20|200`, Abfrage `DET:BAND?`, `Reading.AcFilter`). BACK schließt die Seite, ein Funktionswechsel ebenfalls
+  - `2ND MEAS` schaltet der Reihe nach: DCV (`FUNC2 "VOLT:DC"`), Frequenz (`FUNC2 "FREQ"`), aus. Die Reihenfolge stammt aus dem Users Manual, das Foto zeigt DCV als Zweitmessung
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -385,7 +394,7 @@ Umsetzung (`Logging\CsvLogger.cs`), mit simuliertem Gerät getestet:
 - Intervall 0,25 s bis 24 h, Eingabe in s, min oder h. Das zuletzt verwendete Intervall wird gespeichert (`LogIntervalSeconds`, Vorgabe 5 s)
 - Zeitplan ohne Drift: Zeile n ist n × Intervall nach dem Start fällig. Als Zeitstempel steht der Zeitpunkt des Messwertes in der Datei
 - Dauert eine Messung länger als das Intervall, entfällt die Zeile für diesen Takt (keine doppelten Werte)
-- Weitere Vermerke: `overload` (ohne Wert), `not connected` (manuell getrennt), `unit F` und `unit K` (Temperatur nicht in °C, in jeder Zeile), `ext trigger` (erster Messwert eines externen Triggers)
+- Weitere Vermerke: `overload` (ohne Wert), `not connected` (manuell getrennt), `unit F` und `unit K` (Temperatur nicht in °C, in jeder Zeile), `ext trigger` (erster Messwert eines externen Triggers), `db on` und `dbm on` (Werte in dB bzw. dBm, in jeder Zeile)
 - Spalte `function` mit lesbaren Namen statt der SCPI-Namen des Geräts: `DCV`, `ACV`, `DCI`, `ACI` (wie die Tasten des Geräts), `OHM2W`, `OHM4W`, `FREQ`, `PERIOD`, `CAP`, `TEMP2W`, `TEMP4W`, `CONT`, `DIODE`, `DCVRATIO` (Zuordnung in `ReadingFormatter.FunctionName`)
 - Zahlen mit bis zu 9 signifikanten Stellen, sehr kleine Werte in Exponentialschreibweise (z. B. `1,234E-10`)
 - Datei in UTF-8 mit BOM, während des Loggings zum Lesen freigegeben
@@ -465,7 +474,8 @@ Ablage:
 - Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
-- Softkey-Beschriftungen der übrigen Messfunktionen (ACV, DCI, ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- Softkey-Beschriftungen der übrigen Messfunktionen (DCI, ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- ACV-Softkeys am Gerät prüfen: `dB`, `dBm`, `FILTER`, `2ND MEAS` mit DCV und Frequenz
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen

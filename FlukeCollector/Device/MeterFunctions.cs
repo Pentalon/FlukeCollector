@@ -153,14 +153,34 @@ internal static class MeterFunctions
     }
 
     /// <summary>
-    /// The second measurement 2ND MEAS switches on for a function, null when
-    /// there is none here. DC volts: the ac voltage riding on it.
+    /// The second measurements 2ND MEAS steps through for a function, in the
+    /// order of the meter. DC volts: the ac voltage riding on it. AC volts:
+    /// the dc voltage below it, then the frequency.
     /// </summary>
-    public static string? SecondaryFor(string function) => function switch
+    private static string[] SecondaryCycle(string function) => function switch
     {
-        "VOLT" or "VOLT:DC" or "VOLT:RAT" or "VOLT:DC:RAT" => "VOLT:AC",
-        _ => null,
+        "VOLT" or "VOLT:DC" or "VOLT:RAT" or "VOLT:DC:RAT" => new[] { "VOLT:AC" },
+        "VOLT:AC" => new[] { "VOLT:DC", "FREQ" },
+        _ => Array.Empty<string>(),
     };
+
+    /// <summary>
+    /// What the next press of 2ND MEAS selects: the function after the
+    /// current one, the first when it is off, null (off) after the last.
+    /// </summary>
+    public static string? NextSecondary(string function, string? current)
+    {
+        string[] cycle = SecondaryCycle(function);
+        if (string.IsNullOrEmpty(current))
+        {
+            return cycle.Length > 0 ? cycle[0] : null;
+        }
+
+        // The meter may name the dc functions short (VOLT for VOLT:DC).
+        string now = current is "VOLT" ? "VOLT:DC" : current is "CURR" ? "CURR:DC" : current;
+        int index = Array.IndexOf(cycle, now);
+        return index >= 0 && index + 1 < cycle.Length ? cycle[index + 1] : null;
+    }
 
     /// <summary>Most samples per trigger the meter accepts.</summary>
     public const int MaxSamples = 50000;
@@ -192,6 +212,30 @@ internal static class MeterFunctions
     public static readonly string[] ZeroOnCommands = { "CALC:FUNC NULL", "CALC:STAT ON" };
 
     public const string ZeroOffCommand = "CALC:STAT OFF";
+
+    /// <summary>Switches off whichever math function is on (zero, dB, dBm).</summary>
+    public const string MathOffCommand = "CALC:STAT OFF";
+
+    /// <summary>
+    /// Commands that switch dB or dBm on. dB shows the change against the
+    /// first reading taken after switching on, dBm the power into the
+    /// reference impedance set under MEAS SETUP.
+    /// </summary>
+    public static string[] DecibelOnCommands(bool dbm) => new[] { dbm ? "CALC:FUNC DBM" : "CALC:FUNC DB", "CALC:STAT ON" };
+
+    /// <summary>
+    /// Math function from the answer to CALC:FUNC?: NULL, DB, DBM or another
+    /// one the meter knows (e.g. the limit test), in capitals.
+    /// </summary>
+    public static string ParseMath(string answer) => answer.Trim('"', ' ').ToUpperInvariant();
+
+    /// <summary>The ac functions have a filter that is chosen by the lowest frequency to measure.</summary>
+    public static bool HasAcFilter(string function) => function is "VOLT:AC" or "CURR:AC";
+
+    public const string AcFilterQuery = "DET:BAND?";
+
+    /// <summary>Sets the filter of the ac functions: 3, 20 or 200 Hz.</summary>
+    public static string AcFilterCommand(int hertz) => $"DET:BAND {hertz}";
 
     /// <summary>Command that selects a function. Other settings of the meter stay as they are.</summary>
     public static string FunctionCommand(string function) => $"FUNC \"{function}\"";

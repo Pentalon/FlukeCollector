@@ -33,7 +33,7 @@ internal sealed class CsvLogger
     public const string RemarkExtTrigger = "ext trigger";
 
     /// <summary>On every row while the zero function of the meter is on: the values are relative.</summary>
-    public const string RemarkZeroOn = "zero on";
+    public const string RemarkZeroOn = ReadingFormatter.RemarkZero;
 
     private static readonly NumberFormatInfo DecimalComma = new() { NumberDecimalSeparator = "," };
 
@@ -46,7 +46,8 @@ internal sealed class CsvLogger
     private string? _error;
     private volatile bool _running;
     private string _resumeRemark = RemarkReconnected;
-    private bool _zeroOn;
+    // "zero on", "db on" or "dbm on" while the math function of the meter changes what the values are.
+    private string _mathRemark = string.Empty;
 
     // "unit F" or "unit K" while temperatures are not logged in degrees C, otherwise empty.
     private string _unitRemark = string.Empty;
@@ -119,7 +120,7 @@ internal sealed class CsvLogger
         RowCount = 0;
         Interval = interval;
         _error = null;
-        _zeroOn = false;
+        _mathRemark = string.Empty;
         _unitRemark = string.Empty;
         _stop = new CancellationTokenSource();
         CancellationToken ct = _stop.Token;
@@ -253,7 +254,7 @@ internal sealed class CsvLogger
             unit = ReadingFormatter.BaseUnit(first);
             lastLogged = block[block.Count - 1].Timestamp;
 
-            _zeroOn = first.Zero;
+            _mathRemark = ReadingFormatter.MathRemark(first);
             _unitRemark = !MeterFunctions.IsTemperature(first.Function) ? string.Empty : first.TempUnit switch
             {
                 'F' => ReadingFormatter.RemarkUnitF,
@@ -297,9 +298,9 @@ internal sealed class CsvLogger
 
             // Noted on every row, so it cannot be overlooked in a long file. Rows
             // without a value carry the state of the last reading.
-            if (_zeroOn)
+            if (_mathRemark.Length > 0)
             {
-                row = row with { Remark = row.Remark.Length == 0 ? RemarkZeroOn : row.Remark + ", " + RemarkZeroOn };
+                row = row with { Remark = row.Remark.Length == 0 ? _mathRemark : row.Remark + ", " + _mathRemark };
             }
 
             // The file has no column for the unit: a temperature that is not in

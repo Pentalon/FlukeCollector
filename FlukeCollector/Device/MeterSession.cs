@@ -547,6 +547,8 @@ internal sealed class MeterSession
         double range = double.NaN;
         bool autoRange = true;
         bool zero = false;
+        string math = string.Empty;
+        double acFilter = double.NaN;
         char tempUnit = 'C';
         double nplc = double.NaN;
         bool? analogFilter = null;
@@ -586,7 +588,9 @@ internal sealed class MeterSession
             if (refresh)
             {
                 function = await QueryFunctionAsync(client, ct).ConfigureAwait(false);
-                zero = await QueryZeroAsync(client, function, ct).ConfigureAwait(false);
+                math = await QueryMathAsync(client, function, ct).ConfigureAwait(false);
+                zero = math == "NULL";
+                acFilter = await QueryAcFilterAsync(client, function, ct).ConfigureAwait(false);
                 tempUnit = await QueryTempUnitAsync(client, function, ct).ConfigureAwait(false);
                 nplc = await QueryNplcAsync(client, function, ct).ConfigureAwait(false);
 
@@ -617,7 +621,7 @@ internal sealed class MeterSession
 
             if (statusDue)
             {
-                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary));
+                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary, double.NaN, math, acFilter));
             }
 
             // What starts this measurement? With external trigger and no trigger
@@ -654,7 +658,7 @@ internal sealed class MeterSession
                 ? double.NaN
                 : await QuerySecondaryValueAsync(client, ct).ConfigureAwait(false);
 
-            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue);
+            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue, math, acFilter);
             ReadingReceived?.Invoke(reading);
 
             if (!external)
@@ -795,11 +799,11 @@ internal sealed class MeterSession
     /// True when the zero (null) function of the meter is on. Asked after every
     /// command, because changing the function may switch it off.
     /// </summary>
-    private async Task<bool> QueryZeroAsync(ScpiClient client, string function, CancellationToken ct)
+    private async Task<string> QueryMathAsync(ScpiClient client, string function, CancellationToken ct)
     {
         if (_noZeroQuery.Contains(function))
         {
-            return false;
+            return string.Empty;
         }
 
         try
@@ -807,18 +811,38 @@ internal sealed class MeterSession
             string state = await client.QueryAsync("CALC:STAT?", RangeTimeout, ct).ConfigureAwait(false);
             if (state.Trim() is not ("1" or "ON"))
             {
-                return false;
+                return string.Empty;
             }
 
-            // The math register may also hold dB, min/max or a limit test.
-            string math = await client.QueryAsync("CALC:FUNC?", RangeTimeout, ct).ConfigureAwait(false);
-            return math.Trim('"', ' ').StartsWith("NULL", StringComparison.OrdinalIgnoreCase);
+            // The math register holds zero (NULL), dB, dBm, min/max or a limit test.
+            return MeterFunctions.ParseMath(await client.QueryAsync("CALC:FUNC?", RangeTimeout, ct).ConfigureAwait(false));
         }
         catch (TimeoutException)
         {
             _noZeroQuery.Add(function);
             await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
-            return false;
+            return string.Empty;
+        }
+    }
+
+    /// <summary>Filter of an ac function in Hz. NaN for other functions and when the meter does not answer.</summary>
+    private async Task<double> QueryAcFilterAsync(ScpiClient client, string function, CancellationToken ct)
+    {
+        if (!MeterFunctions.HasAcFilter(function) || _noSwitchQuery.Contains(MeterFunctions.AcFilterQuery))
+        {
+            return double.NaN;
+        }
+
+        try
+        {
+            string answer = await client.QueryAsync(MeterFunctions.AcFilterQuery, RangeTimeout, ct).ConfigureAwait(false);
+            return double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex) when (ex is TimeoutException or FormatException)
+        {
+            _noSwitchQuery.Add(MeterFunctions.AcFilterQuery);
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return double.NaN;
         }
     }
 
