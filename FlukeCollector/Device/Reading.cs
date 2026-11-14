@@ -23,6 +23,15 @@ internal readonly record struct Reading(DateTime Timestamp, double Value, string
 {
     /// <summary>The meter reports 9.9E+37 for an overload.</summary>
     public bool IsOverload => Math.Abs(Value) >= 9.0e37;
+
+    /// <summary>
+    /// The meter reports -9.9E-37 for an underload: no signal it can measure,
+    /// seen in frequency without a signal at the input (2026-11-14).
+    /// </summary>
+    public bool IsUnderload => Math.Abs(Value) is >= 9.0e-37 and <= 1.0e-36;
+
+    /// <summary>False for an overload or underload: the number is a mark of the meter, not a measurement.</summary>
+    public bool HasValue => !IsOverload && !IsUnderload;
 }
 
 internal enum MeterState

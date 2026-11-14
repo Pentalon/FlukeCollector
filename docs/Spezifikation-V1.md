@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.27.0 | `UNDERLOAD`: Die App erkennt den Wert, den das Gerät ohne messbares Signal meldet (-9.9E-37) |
 | 0.26.1 | PERIOD ohne 2ND MEAS: Das Gerät hat dort keine Zweitmessung |
 | 0.26.0 | Softkeys von FREQ und PERIOD: Untermenü APERTURE, 2ND MEAS |
 | 0.25.1 | Debug-Zeilen der Messwertliste: lange Fehlertexte laufen in die nächste Zeile weiter statt gekürzt zu werden |
@@ -145,7 +146,7 @@ Links neben dem Display, am Platz des Buchsenfelds: eine Liste der zuletzt geles
 
 - Inhalt: jeder Messwert, den die App empfängt, unabhängig vom Logging und vom Logging-Intervall, sofort beim Eintreffen. Bei mehreren Samples je Trigger eine Zeile je Sample, der erste mit dem Vermerk `ext trigger`
 - Rechtsklick auf die Liste (ab 0.16.0): `Save as CSV...` speichert die Liste im Format der Logging-Dateien (Vorgabe: CSV-Ordner, Name `readings-yyyyMMdd-HHmmss.csv`), die Datei lässt sich im Analyze-Fenster öffnen. `Clear list...` leert die Liste nach Rückfrage. Die Logging-Dateien sind davon nicht berührt
-- Vermerke im Wortlaut der CSV: `ext trigger`, `zero on`, `overload` (ohne Wert), `unit F` / `unit K`, `no reading`, `connection lost`, `not connected`, `resumed`, `reconnected`. Eine Unterbrechung ergibt eine Zeile ohne Wert in Rot. Sie wird nicht mit jedem Wiederholungsversuch wiederholt (anders als in der CSV, die im Takt eine Zeile schreibt)
+- Vermerke im Wortlaut der CSV: `ext trigger`, `zero on`, `overload` und `underload` (ohne Wert), `unit F` / `unit K`, `no reading`, `connection lost`, `not connected`, `resumed`, `reconnected`. Eine Unterbrechung ergibt eine Zeile ohne Wert in Rot. Sie wird nicht mit jedem Wiederholungsversuch wiederholt (anders als in der CSV, die im Takt eine Zeile schreibt)
 - Neueste Zeile unten. Die Liste folgt neuen Messwerten, solange sie am Ende steht. Nach dem Zurückblättern bleibt der Ausschnitt stehen, bis wieder ans Ende geblättert wird
 - Blättern: Mausrad (drei Zeilen), Bildlaufleiste, nach einem Klick in die Liste auch Pfeiltasten, Bild auf/ab, Pos1, Ende
 - Bildlaufleiste (ab 0.13.1): selbst gezeichnet, ein schmaler Balken am rechten Rand (2 % der Listenbreite, mindestens 3 Pixel) ohne sichtbare Laufbahn. Er erscheint nur, wenn die Liste mehr Zeilen hat, als sichtbar sind, und wird heller, solange die Maus über der Liste steht. Ziehen verschiebt die Liste, ein Klick neben den Balken springt an diese Stelle. Als Griffzone zählt ein breiterer Streifen am rechten Rand. Die Bildlaufleiste von Windows (0.13.0) nahm der schmalen Liste zu viel Platz
@@ -221,9 +222,9 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - `APERTURE` öffnet die Seite `FREQ > APERTURE` bzw. `PERIOD > APERTURE` mit den Torzeiten `0.01 SEC`, `0.1 SEC`, `1 SEC`. Befehl `FREQ:APER 0.01|0.1|1` bzw. `PER:APER …`, Abfrage `FREQ:APER?` bzw. `PER:APER?` (`Reading.Aperture`). Die Befehle stammen vom 34401A. Die Torzeit ist am Gerät je Funktion getrennt abfragbar, ob sie dort gemeinsam gilt, ist offen
   - `2ND MEAS` schaltet in FREQ die Periode zu (`FUNC2 "PER"`), der zweite Druck schaltet aus
   - PERIOD hat keine Zweitmessung, F5 ist dort leer (ab 0.26.1). Am Gerät beobachtet (2026-11-14, Version 0.26.0): `FUNC2 "FREQ"` in PERIOD ergibt den Fehler `223 Function/2nd func mismatch`. 4 s danach meldete die App „Connection lost“. Die Ursache des Abbruchs ist nicht geklärt, ein Diagnose-Protokoll dazu liegt nicht vor
-  - Am Gerät beobachtet (2026-11-14): Ohne Signal zeigt die App in FREQ `-0.000000 pHz`, in PERIOD `overload`. Das Gerät meldet „underload“ also nicht als ±9.9E+37, sondern als sehr kleinen oder Null-Wert. Der genaue Wert ist noch auszulesen
+  - Underload (ab 0.27.0): Ohne Signal meldet das Gerät in FREQ den Wert `-9.9E-37` (von Joe am 2026-11-14 aus der gespeicherten Messwertliste abgelesen, bis 0.26.1 zeigte die App dafür `-0.000000 pHz`). Die App wertet Beträge von 9.0E-37 bis 1.0E-36 als Underload (`Reading.IsUnderload`), in jeder Funktion: Anzeige `UNDERLOAD` mit Einheit, in Messwertliste und CSV eine Zeile ohne Wert mit dem Vermerk `underload`, im Plot eine Lücke. In PERIOD meldet das Gerät ohne Signal Überlast
   - Ein Wechsel zwischen FREQ und PERIOD schließt die Seite APERTURE
-  - Ohne Signal zeigt das Gerät in FREQ `underload`, in PERIOD `overload` (Fotos). Die App zeigt für ±9.9E+37 `OVERLOAD`, ein eigenes `UNDERLOAD` kennt sie nicht
+  - Ohne Signal zeigt das Gerät in FREQ `underload`, in PERIOD `overload` (Fotos)
   - Die Stellenzahl der App folgt in FREQ und PERIOD nicht der Torzeit (beim 34401A: 10 ms = 4½, 100 ms = 5½, 1 s = 6½ Stellen)
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
@@ -304,6 +305,7 @@ Anzeige:
 | Verbindung abgebrochen | Rot „Connection lost“, Status `RETRYING` |
 | Manuell getrennt | `-.------`, Status `NOT CONNECTED` |
 | Überlast (Gerät meldet 9.9E+37) | `OVERLOAD` |
+| Kein messbares Signal (Gerät meldet -9.9E-37, ab 0.27.0) | `UNDERLOAD` |
 
 Zeiten: Verbindungsaufbau 3 s Timeout, neuer Versuch alle 3 s, Antwort auf `READ?` 10 s Timeout. Ein gezogenes LAN-Kabel wird deshalb erst nach bis zu 10 s erkannt.
 
@@ -454,7 +456,7 @@ Umsetzung (`Logging\CsvLogger.cs`), mit simuliertem Gerät getestet:
 - Intervall 0,25 s bis 24 h, Eingabe in s, min oder h. Das zuletzt verwendete Intervall wird gespeichert (`LogIntervalSeconds`, Vorgabe 5 s)
 - Zeitplan ohne Drift: Zeile n ist n × Intervall nach dem Start fällig. Als Zeitstempel steht der Zeitpunkt des Messwertes in der Datei
 - Dauert eine Messung länger als das Intervall, entfällt die Zeile für diesen Takt (keine doppelten Werte)
-- Weitere Vermerke: `overload` (ohne Wert), `not connected` (manuell getrennt), `unit F` und `unit K` (Temperatur nicht in °C, in jeder Zeile), `ext trigger` (erster Messwert eines externen Triggers), `db on` und `dbm on` (Werte in dB bzw. dBm, in jeder Zeile)
+- Weitere Vermerke: `overload` und `underload` (ohne Wert), `not connected` (manuell getrennt), `unit F` und `unit K` (Temperatur nicht in °C, in jeder Zeile), `ext trigger` (erster Messwert eines externen Triggers), `db on` und `dbm on` (Werte in dB bzw. dBm, in jeder Zeile)
 - Spalte `function` mit lesbaren Namen statt der SCPI-Namen des Geräts: `DCV`, `ACV`, `DCI`, `ACI` (wie die Tasten des Geräts), `OHM2W`, `OHM4W`, `FREQ`, `PERIOD`, `CAP`, `TEMP2W`, `TEMP4W`, `CONT`, `DIODE`, `DCVRATIO` (Zuordnung in `ReadingFormatter.FunctionName`)
 - Zahlen mit bis zu 9 signifikanten Stellen, sehr kleine Werte in Exponentialschreibweise (z. B. `1,234E-10`)
 - Datei in UTF-8 mit BOM, während des Loggings zum Lesen freigegeben
@@ -535,7 +537,7 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (CAP, TEMP), Fotos vom Gerät
-- FREQ/PERIOD am Gerät prüfen: Stellenzahl je Torzeit. Antwort auf `READ?` in FREQ ohne Signal (Gerät zeigt `underload`, App `-0.000000 pHz`)
+- FREQ/PERIOD am Gerät prüfen: Stellenzahl je Torzeit.
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen

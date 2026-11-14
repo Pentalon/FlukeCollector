@@ -3,7 +3,7 @@ using FlukeCollector.Device;
 namespace FlukeCollector.Logging;
 
 /// <summary>One line of the reading list: time, value with unit, remark.</summary>
-/// <param name="Value">Empty for lines without a value (interruption, overload).</param>
+/// <param name="Value">Empty for lines without a value (interruption, overload, underload).</param>
 /// <param name="Remark">Same wording as the remark column of the CSV file.</param>
 /// <param name="Number">The value in the base unit as the meter reported it, for saving. Null for lines without a value.</param>
 /// <param name="Function">Name of the function as written to a CSV file, e.g. DCV.</param>
@@ -98,9 +98,9 @@ internal sealed class ReadingHistory
         }
 
         string value = string.Empty;
-        if (reading.IsOverload)
+        if (!reading.HasValue)
         {
-            remark = Join(remark, CsvLogger.RemarkOverload);
+            remark = Join(remark, reading.IsOverload ? CsvLogger.RemarkOverload : CsvLogger.RemarkUnderload);
         }
         else
         {
@@ -119,7 +119,7 @@ internal sealed class ReadingHistory
         }
 
         _function = ReadingFormatter.FunctionName(reading.Function);
-        Append(new HistoryRow(reading.Timestamp, value, remark, reading.IsOverload ? null : reading.Value, _function));
+        Append(new HistoryRow(reading.Timestamp, value, remark, reading.HasValue ? reading.Value : null, _function));
     }
 
     /// <summary>

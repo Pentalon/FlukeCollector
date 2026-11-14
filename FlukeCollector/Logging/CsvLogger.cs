@@ -28,6 +28,7 @@ internal sealed class CsvLogger
     public const string RemarkResumed = "resumed";
     public const string RemarkNotConnected = "not connected";
     public const string RemarkOverload = "overload";
+    public const string RemarkUnderload = "underload";
 
     /// <summary>On the first reading an external trigger (or the TRIG key) started.</summary>
     public const string RemarkExtTrigger = "ext trigger";
@@ -276,9 +277,10 @@ internal sealed class CsvLogger
                     remark = remark.Length == 0 ? RemarkExtTrigger : remark + ", " + RemarkExtTrigger;
                 }
 
-                if (reading.IsOverload)
+                if (!reading.HasValue)
                 {
-                    remark = remark.Length == 0 ? RemarkOverload : remark + ", " + RemarkOverload;
+                    string mark = reading.IsOverload ? RemarkOverload : RemarkUnderload;
+                    remark = remark.Length == 0 ? mark : remark + ", " + mark;
                     rows.Add(new LogRow(reading.Timestamp, null, function, unit, remark));
                 }
                 else

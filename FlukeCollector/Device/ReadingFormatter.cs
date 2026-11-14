@@ -7,6 +7,8 @@ internal static class ReadingFormatter
 {
     public const string Overload = "OVERLOAD";
 
+    public const string Underload = "UNDERLOAD";
+
     /// <summary>Shown in continuity and diode test when nothing conducts.</summary>
     public const string Open = "OPEN";
 
@@ -24,7 +26,12 @@ internal static class ReadingFormatter
         if (DecibelUnit(reading.MathFunction) is { } decibel)
         {
             // With dB or dBm on the meter reports decibels, whatever the function.
-            return (reading.IsOverload ? Overload : reading.Value.ToString("0.000", CultureInfo.InvariantCulture), decibel);
+            return (reading.IsOverload ? Overload : reading.IsUnderload ? Underload : reading.Value.ToString("0.000", CultureInfo.InvariantCulture), decibel);
+        }
+
+        if (reading.IsUnderload)
+        {
+            return (Underload, unit);
         }
 
         if (reading.IsOverload)
