@@ -172,12 +172,12 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Die Sitzung fragt `FUNC2?` nach jedem Befehl ab (`Reading.Secondary`), weil ein Funktionswechsel die Zweitmessung abschalten kann. Bei eingeschalteter Zweitmessung holt sie nach jedem `READ?` den zweiten Wert mit `FETC2?` (`Reading.SecondaryValue`)
   - Anzeige: eigene Zeile über dem Messwert, rechtsbündig, z. B. `2ND   18.04000 µV AC`. Der Hauptwert rückt dafür etwas nach unten. Vorsatz und Stellen richten sich nach der Größe des Wertes, weil der Bereich der Zweitmessung nicht abgefragt wird (laut Users Manual immer Autorange)
   - Messwertliste, CSV und Plot enthalten nur den Hauptwert
-- ACV (ab 0.19.0), mit simuliertem Gerät getestet, am echten Gerät noch zu prüfen. Laut Joe öffnet nur `FILTER` ein Untermenü, alles andere sind Schalter:
+- ACV (ab 0.19.0). Am Gerät bestätigt (Joe, 2026-11-14): Die ACV-Softkeys funktionieren, 2ND MEAS hat dort zwei Zweitmessungen, DC und Hz, wie umgesetzt. Laut Joe öffnet nur `FILTER` ein Untermenü, alles andere sind Schalter:
   - `dB`: `CALC:FUNC DB`, dann `CALC:STAT ON`, aus mit `CALC:STAT OFF`. Bezug ist der erste Messwert nach dem Einschalten. `dBm`: `CALC:FUNC DBM`, dann `CALC:STAT ON`, Bezugswiderstand aus MEAS SETUP → dBm REF. Die Befehle stammen vom 34401A
   - dB, dBm und ZERO teilen sich das Rechenregister des Geräts, es ist immer nur eines davon ein. Die Sitzung liest den Stand nach jedem Befehl (`CALC:STAT?`, `CALC:FUNC?`, `Reading.MathFunction`)
   - Bei dB und dBm liefert das Gerät Dezibel. Anzeige mit drei Nachkommastellen und Einheit `dB` bzw. `dBm`, im Status steht zusätzlich `dB` bzw. `dBm`. In Liste und CSV trägt jede Zeile den Vermerk `db on` bzw. `dbm on`, beim Laden einer Datei bestimmt er die Einheit
   - `FILTER` öffnet die Seite `ACV > FILTER` mit `3HZ SLOW`, `20HZ`, `200HZ` (`DET:BAND 3|20|200`, Abfrage `DET:BAND?`, `Reading.AcFilter`). BACK schließt die Seite, ein Funktionswechsel ebenfalls
-  - `2ND MEAS` schaltet der Reihe nach: DCV (`FUNC2 "VOLT:DC"`), Frequenz (`FUNC2 "FREQ"`), aus. Die Reihenfolge stammt aus dem Users Manual, das Foto zeigt DCV als Zweitmessung
+  - `2ND MEAS` schaltet der Reihe nach: DCV (`FUNC2 "VOLT:DC"`), Frequenz (`FUNC2 "FREQ"`), aus
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -475,7 +475,6 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (DCI, ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
-- ACV-Softkeys am Gerät prüfen: `dB`, `dBm`, `FILTER`, `2ND MEAS` mit DCV und Frequenz
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
