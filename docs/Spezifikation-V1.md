@@ -152,6 +152,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
 | DCV (auch bei RATIO) | `RATIO` | – | `D FLTR` | `A FLTR` | `2ND MEAS` | ab 0.17.0, nach Fotos vom 2026-11-14 |
 | alle anderen | | | | | | offen, Fotos fehlen |
 
+- Am Gerät bestätigt (Joe, 2026-11-14, Version 0.17.1): `A FLTR` lässt sich aus der App schalten. `RATIO` schaltet um, und die Anzeige der App stimmt mit der des Geräts überein. `FUNC "VOLT:DC:RAT"` wird also angenommen, obwohl das Manual die Funktion nicht nennt
 - Laut Joe sind alle vier DCV-Softkeys Schalter ohne Untermenü. Am Gerät ist `D FLTR` nach dem Einschalten ein, die übrigen sind aus
 - `RATIO`: `FUNC "VOLT:DC:RAT"` ein, `FUNC "VOLT:DC"` aus. Der Befehl stammt vom 34401A, das Programmers Manual des 8846A nennt für `FUNC` keine Ratio-Funktion. Ob RATIO ein ist, liest die App aus `FUNC?` (`VOLT:RAT` oder `VOLT:DC:RAT`). Lehnt das Gerät den Befehl ab, piepst es und die Taste wird nicht invers. Anzeige rechts oben `DCV RATIO`, der Wert steht ohne Einheit, CSV-Funktionsname `DCVRATIO`. Laut Users Manual liegt die Referenzspannung an den Sense-Buchsen, und `A FLTR` sollte bei RATIO aus sein
 - `A FLTR` (Analogfilter): `VOLT:DC:FILT ON|OFF`, Abfrage `VOLT:DC:FILT?`. Die neuere Ausgabe des Programmers Manual nennt den Befehl ausdrücklich für den analogen DC-Spannungsfilter. Den Zustand fragt die Sitzung nach jedem Befehl ab (`Reading.AnalogFilter`). Die Taste ist nur invers, wenn das Gerät den Filter als ein meldet. Beantwortet es die Abfrage nicht, ist die Taste gedimmt
@@ -460,7 +461,7 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (ACV, DCI, ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
-- DCV-Softkeys am Gerät prüfen: `RATIO`, `A FLTR`. Für `2ND MEAS` die drei Fragen aus Abschnitt „Softkeys“ mit PuTTY klären
+- Für `2ND MEAS` die drei Fragen aus Abschnitt „Softkeys“ mit PuTTY klären
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)
