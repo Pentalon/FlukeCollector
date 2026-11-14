@@ -106,7 +106,8 @@ internal static class ReadingFormatter
             return string.Empty;
         }
 
-        string baseUnit = BaseUnit(reading.Function);
+        // A ratio has no unit, but its range is the one of the dc volts at the input.
+        string baseUnit = MeterFunctions.IsRatio(reading.Function) ? "V" : BaseUnit(reading.Function);
         (double factor, string prefix) = RangeScale(reading.Range, baseUnit);
         string number = (reading.Range * factor).ToString("0.###", CultureInfo.InvariantCulture);
         return $"{(reading.AutoRange ? "AUTO" : "MAN")} {number} {prefix}{baseUnit}";
@@ -180,6 +181,7 @@ internal static class ReadingFormatter
     public static string DisplayName(string function) => function switch
     {
         "VOLT" or "VOLT:DC" => "DCV",
+        "VOLT:RAT" or "VOLT:DC:RAT" => "DCV RATIO",
         "VOLT:AC" => "ACV",
         "CURR" or "CURR:DC" => "DCI",
         "CURR:AC" => "ACI",

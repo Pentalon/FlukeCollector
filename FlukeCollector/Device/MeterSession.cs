@@ -37,6 +37,9 @@ internal sealed class MeterSession
     // Functions in which the meter did not answer the query for the integration time.
     private readonly HashSet<string> _noNplcQuery = new();
 
+    // Queries for an on/off setting the meter did not answer.
+    private readonly HashSet<string> _noSwitchQuery = new();
+
     // The meter did not answer the query for the trigger delay.
     private bool _noDelayQuery;
 
@@ -464,6 +467,7 @@ internal sealed class MeterSession
             _noRangeQuery.Clear();
             _noZeroQuery.Clear();
             _noNplcQuery.Clear();
+            _noSwitchQuery.Clear();
             _noTempUnitQuery = false;
         }
 
@@ -539,6 +543,8 @@ internal sealed class MeterSession
         bool zero = false;
         char tempUnit = 'C';
         double nplc = double.NaN;
+        bool? analogFilter = null;
+        bool? digitalFilter = null;
         double delay = 0;
         bool shownExternal = _external;
 
@@ -577,6 +583,10 @@ internal sealed class MeterSession
                 zero = await QueryZeroAsync(client, function, ct).ConfigureAwait(false);
                 tempUnit = await QueryTempUnitAsync(client, function, ct).ConfigureAwait(false);
                 nplc = await QueryNplcAsync(client, function, ct).ConfigureAwait(false);
+
+                string? filters = MeterFunctions.FilterPrefix(function);
+                analogFilter = filters is null ? null : await QuerySwitchAsync(client, MeterFunctions.AnalogFilterQuery(filters), ct).ConfigureAwait(false);
+                digitalFilter = filters is null ? null : await QuerySwitchAsync(client, MeterFunctions.DigitalFilterQuery(filters), ct).ConfigureAwait(false);
                 delay = await QueryDelayAsync(client, ct).ConfigureAwait(false);
             }
 
@@ -601,7 +611,7 @@ internal sealed class MeterSession
 
             if (statusDue)
             {
-                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external));
+                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, digitalFilter));
             }
 
             // What starts this measurement? With external trigger and no trigger
@@ -632,7 +642,7 @@ internal sealed class MeterSession
                 SetState(MeterState.Connected, InstrumentId);
             }
 
-            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first);
+            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, digitalFilter);
             ReadingReceived?.Invoke(reading);
 
             if (!external)
@@ -838,6 +848,30 @@ internal sealed class MeterSession
             _noTempUnitQuery = true;
             await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
             return 'C';
+        }
+    }
+
+    /// <summary>
+    /// State of an on/off setting. Null when the meter does not answer the
+    /// query: it does not know it in this form. It is not asked again then.
+    /// </summary>
+    private async Task<bool?> QuerySwitchAsync(ScpiClient client, string query, CancellationToken ct)
+    {
+        if (_noSwitchQuery.Contains(query))
+        {
+            return null;
+        }
+
+        try
+        {
+            string answer = await client.QueryAsync(query, RangeTimeout, ct).ConfigureAwait(false);
+            return answer.Trim() is "1" or "ON";
+        }
+        catch (TimeoutException)
+        {
+            _noSwitchQuery.Add(query);
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return null;
         }
     }
 

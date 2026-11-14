@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.17.0 | Softkeys der Messfunktion DCV: RATIO, D FLTR, A FLTR (2ND MEAS noch gesperrt) |
 | 0.16.1 | Programmsymbol: gelbes FC auf dunkler Kachel |
 | 0.16.0 | Samples einzeln statt im Block, Vermerk `ext trigger`, Messwertliste speichern und leeren (Rechtsklick), Neuaufbau der Verbindung mit Wiederholung |
 | 0.12.0 | MEAS SETUP: EXT TRIG und # SAMPLES bedienbar. Die App folgt Triggerquelle und Sample-Zahl des Geräts, eine laufende Messung ist durch einen Befehl unterbrechbar |
@@ -141,7 +142,22 @@ Links neben dem Display, am Platz des Buchsenfelds: eine Liste der zuletzt geles
 
 ### Softkeys
 
-Die Belegung von F1–F5 hängt von der aktiven Messfunktion ab und wird in einer Tabelle im Code geführt (Funktion → fünf Beschriftungen mit zugehörigem SCPI-Befehl). Die Beschriftungen liest Joe bei Bedarf vom Gerät ab. Diese Belegung je Messfunktion ist noch offen.
+Die Belegung von F1–F5 hängt von der aktiven Messfunktion ab und wird in einer Tabelle im Code geführt (Funktion → fünf Beschriftungen mit zugehörigem SCPI-Befehl). Die Beschriftungen liest Joe bei Bedarf vom Gerät ab.
+
+Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen ist:
+
+| Funktion | F1 | F2 | F3 | F4 | F5 | Stand |
+|---|---|---|---|---|---|---|
+| DCV (auch bei RATIO) | `RATIO` | – | `D FLTR` | `A FLTR` | `2ND MEAS` | ab 0.17.0, nach Fotos vom 2026-11-14 |
+| alle anderen | | | | | | offen, Fotos fehlen |
+
+- Laut Joe sind alle vier DCV-Softkeys Schalter ohne Untermenü. Am Gerät ist `D FLTR` nach dem Einschalten ein, die übrigen sind aus
+- `RATIO`: `FUNC "VOLT:DC:RAT"` ein, `FUNC "VOLT:DC"` aus. Der Befehl stammt vom 34401A, das Programmers Manual des 8846A nennt für `FUNC` keine Ratio-Funktion. Ob RATIO ein ist, liest die App aus `FUNC?` (`VOLT:RAT` oder `VOLT:DC:RAT`). Lehnt das Gerät den Befehl ab, piepst es und die Taste wird nicht invers. Anzeige rechts oben `DCV RATIO`, der Wert steht ohne Einheit, CSV-Funktionsname `DCVRATIO`. Laut Users Manual liegt die Referenzspannung an den Sense-Buchsen, und `A FLTR` sollte bei RATIO aus sein
+- `A FLTR` (Analogfilter): `VOLT:DC:FILT ON|OFF`, Abfrage `VOLT:DC:FILT?`. Das Manual nennt diesen Befehl nur „Filter“. Dass er den Analogfilter meint, ist eine Annahme
+- `D FLTR` (digitaler Mittelwertfilter): `VOLT:DC:FILT:DIG ON|OFF`, Abfrage mit `?`. Das Manual belegt `FILT:DIG` nur für 4-Draht-Widerstand, für DCV ist die Form angenommen
+- Die Zustände beider Filter fragt die Sitzung nach jedem Befehl ab (`Reading.AnalogFilter`, `Reading.DigitalFilter`). Eine Taste ist nur invers, wenn das Gerät den Schalter als ein meldet. Beantwortet das Gerät eine der Abfragen nicht, ist die Taste gedimmt und die Abfrage wird nicht wiederholt
+- `2ND MEAS` ist gedimmt, mit Tooltip. Bekannt aus den Manuals: `FUNC2 "<Funktion>"` schaltet die zweite Messung ein, `FUNC2 "NONE"` aus, `FETC2?` liest ihren Wert, am Gerät schaltet die Taste der Reihe nach durch die möglichen Zweitmessungen. Offen und nur am Gerät zu klären: Antwortet `FUNC2?`, wenn keine Zweitmessung aktiv ist? Was liefert `READ?` bei aktiver Zweitmessung (ein Wert oder zwei)? Liefert `FETC2?` danach den zweiten Wert? Bis dahin würde die App bei zwei Werten in einer Antwort den falschen als Messwert zeigen
+- Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
 
@@ -437,7 +453,8 @@ Ablage:
 - Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
-- Softkey-Beschriftungen je Messfunktion (liefert Joe bei Bedarf vom Gerät)
+- Softkey-Beschriftungen der übrigen Messfunktionen (ACV, DCI, ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- DCV-Softkeys am Gerät prüfen: `RATIO`, `D FLTR`, `A FLTR`. Für `2ND MEAS` die drei Fragen aus Abschnitt „Softkeys“ mit PuTTY klären
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)

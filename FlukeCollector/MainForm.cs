@@ -27,6 +27,9 @@ public partial class MainForm : Form
     private PanelButton _analyzeKey = null!;
     private PanelButton _zeroKey = null!;
     private PanelButton _measSetupKey = null!;
+
+    // The softkey labels on the display at the moment.
+    private SoftkeyLabel[] _shownSoftkeys = Array.Empty<SoftkeyLabel>();
     private readonly MeasSetupMenu _measMenu;
     private PlotForm? _plotForm;
     private string _status = string.Empty;
@@ -69,7 +72,7 @@ public partial class MainForm : Form
         _logger.Changed += () => Post(OnLoggerChanged);
 
         // The menu is used from the UI thread only, so its events arrive there.
-        _measMenu.Changed += ShowMenu;
+        _measMenu.Changed += ShowSoftkeys;
         _measMenu.NotAnswered += () => ShowNotice(UiText.StatusNotAnswered);
     }
 
@@ -261,7 +264,7 @@ public partial class MainForm : Form
         _valueFunction = string.Empty;
         SetStatus(_settingsLoadError is null ? UiText.StatusNotConnected : UiText.StatusSettingsUnreadable);
         _display.RangeText = TargetText;
-        _display.SetSoftkeys();
+        ShowSoftkeys();
         LightFunctionKey(string.Empty);
     }
 
@@ -309,18 +312,33 @@ public partial class MainForm : Form
     /// <summary>F1..F5: act on the open menu. Without a menu the keys have no function yet.</summary>
     private async void OnSoftkeyClicked(int index)
     {
-        if (!_measMenu.IsOpen)
+        if (_measMenu.IsOpen)
+        {
+            if (!RefuseWhileLogging())
+            {
+                await _measMenu.PressAsync(index);
+            }
+
+            return;
+        }
+
+        // No menu: the softkeys of the measurement function.
+        if (_session.State != MeterState.Connected || _meter is not { } meter)
         {
             _display.StatusText = $"F{index + 1}";
             return;
         }
 
-        if (RefuseWhileLogging())
+        IReadOnlyList<string> commands = FunctionKeys.Press(index, meter);
+        if (commands.Count == 0 || RefuseWhileLogging())
         {
-            return;
+            return; // settings belong before a measurement series
         }
 
-        await _measMenu.PressAsync(index);
+        foreach (string command in commands)
+        {
+            _session.Enqueue(command);
+        }
     }
 
     /// <summary>BACK: one menu level up, from the first level out of the menu.</summary>
@@ -337,21 +355,34 @@ public partial class MainForm : Form
     }
 
     /// <summary>The menu changed: show its labels and its path, or remove them.</summary>
-    private void ShowMenu()
+    private void ShowSoftkeys()
     {
         if (IsDisposed)
         {
             return;
         }
 
-        SoftkeyLabel[] labels = _measMenu.IsOpen ? _measMenu.Labels() : Array.Empty<SoftkeyLabel>();
-        _display.SetSoftkeys(labels);
+        // An open menu owns the softkeys. Otherwise they belong to the
+        // measurement function, as far as the meter has reported its settings.
+        SoftkeyLabel[] labels = _measMenu.IsOpen
+            ? _measMenu.Labels()
+            : _session.State == MeterState.Connected && _meter is { } meter
+                ? FunctionKeys.Labels(meter)
+                : Array.Empty<SoftkeyLabel>();
 
-        // A label with an explanation shows it also over the key below.
-        for (int i = 0; i < _softkeys.Length; i++)
+        // Called with every reading: only touch the display when something changed.
+        if (!labels.AsSpan().SequenceEqual(_shownSoftkeys))
         {
-            _toolTip.SetToolTip(_softkeys[i], i < labels.Length ? labels[i].Tip : string.Empty);
+            _shownSoftkeys = labels;
+            _display.SetSoftkeys(labels);
+
+            // A label with an explanation shows it also over the key below.
+            for (int i = 0; i < _softkeys.Length; i++)
+            {
+                _toolTip.SetToolTip(_softkeys[i], i < labels.Length ? labels[i].Tip : string.Empty);
+            }
         }
+
         _measSetupKey.Lit = _measMenu.IsOpen;
         SetStatus(_status);
     }
@@ -659,6 +690,7 @@ public partial class MainForm : Form
             _meter = null;
             _zeroKey.Lit = false;
             _measMenu.Close();
+            ShowSoftkeys(); // the softkeys of the function go with the connection
         }
 
         switch (state)
@@ -770,6 +802,7 @@ public partial class MainForm : Form
         string functionName = ReadingFormatter.DisplayName(meter.Function);
         _display.RangeText = rangeLabel.Length > 0 ? $"{functionName}   {rangeLabel}" : functionName;
         LightFunctionKey(meter.Function);
+        ShowSoftkeys();
     }
 
     /// <summary>Lights the key that belongs to the function reported by the meter.</summary>
@@ -783,7 +816,7 @@ public partial class MainForm : Form
         _shownFunction = function;
         string key = function switch
         {
-            "VOLT" or "VOLT:DC" => "DCV",
+            "VOLT" or "VOLT:DC" or "VOLT:RAT" or "VOLT:DC:RAT" => "DCV",
             "VOLT:AC" => "ACV",
             "CURR" or "CURR:DC" => "DCI",
             "CURR:AC" => "ACI",

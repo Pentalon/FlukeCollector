@@ -23,7 +23,7 @@ internal static class MeterFunctions
     /// </summary>
     public static string? RangePrefix(string function) => function switch
     {
-        "VOLT" or "VOLT:DC" => "VOLT:DC",
+        "VOLT" or "VOLT:DC" or "VOLT:RAT" or "VOLT:DC:RAT" => "VOLT:DC",
         "VOLT:AC" => "VOLT:AC",
         "CURR" or "CURR:DC" => "CURR:DC",
         "CURR:AC" => "CURR:AC",
@@ -113,12 +113,35 @@ internal static class MeterFunctions
     /// </summary>
     public static string? NplcPrefix(string function) => function switch
     {
-        "VOLT" or "VOLT:DC" => "VOLT:DC",
+        "VOLT" or "VOLT:DC" or "VOLT:RAT" or "VOLT:DC:RAT" => "VOLT:DC",
         "CURR" or "CURR:DC" => "CURR:DC",
         "RES" => "RES",
         "FRES" => "FRES",
         _ => null,
     };
+
+    /// <summary>DC voltage ratio: volts at the input divided by volts at the sense terminals. The meter may name it short or long.</summary>
+    public static bool IsRatio(string function) => function is "VOLT:RAT" or "VOLT:DC:RAT";
+
+    /// <summary>
+    /// SCPI path of the filters of a function. Only the dc functions have
+    /// them, the same ones that have an integration time. Null for the others.
+    /// </summary>
+    public static string? FilterPrefix(string function) => NplcPrefix(function);
+
+    /// <summary>
+    /// Analog filter (A FLTR) of a dc function on or off. The manual names
+    /// this command only "the filter"; that it is the analog one follows from
+    /// the separate command for the digital filter.
+    /// </summary>
+    public static string AnalogFilterCommand(string prefix, bool on) => $"{prefix}:FILT {(on ? "ON" : "OFF")}";
+
+    public static string AnalogFilterQuery(string prefix) => $"{prefix}:FILT?";
+
+    /// <summary>Digital averaging filter (D FLTR) of a dc function on or off.</summary>
+    public static string DigitalFilterCommand(string prefix, bool on) => $"{prefix}:FILT:DIG {(on ? "ON" : "OFF")}";
+
+    public static string DigitalFilterQuery(string prefix) => $"{prefix}:FILT:DIG?";
 
     /// <summary>Most samples per trigger the meter accepts.</summary>
     public const int MaxSamples = 50000;
