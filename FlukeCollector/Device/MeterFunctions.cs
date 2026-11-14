@@ -166,6 +166,8 @@ internal static class MeterFunctions
         "VOLT:AC" => new[] { "VOLT:DC", "FREQ" },
         "CURR" or "CURR:DC" => new[] { "CURR:AC", "VOLT:DC", "POW" },
         "CURR:AC" => new[] { "CURR:DC", "FREQ" },
+        "TEMP" or "TEMP:RTD" => new[] { "RES" }, // temperature shows the resistance of the RTD
+        "TEMP:FRTD" => new[] { "FRES" },
         "FREQ" => new[] { "PER" }, // period has no second measurement: the meter answers 223 Function/2nd func mismatch
         _ => Array.Empty<string>(),
     };
@@ -306,6 +308,47 @@ internal static class MeterFunctions
 
     /// <summary>Sets the filter of the ac functions: 3, 20 or 200 Hz.</summary>
     public static string AcFilterCommand(int hertz) => $"DET:BAND {hertz}";
+
+    /// <summary>
+    /// Start of the commands for the RTD of the temperature function: the
+    /// settings exist once for two-wire (RTD) and once for four-wire (FRTD).
+    /// </summary>
+    public static string RtdPrefix(string function) => function == "TEMP:FRTD" ? "TEMP:FRTD" : "TEMP:RTD";
+
+    public static string RtdTypeQuery(string function) => $"{RtdPrefix(function)}:TYP?";
+
+    public static string RtdR0Query(string function) => $"{RtdPrefix(function)}:R0?";
+
+    public static string RtdAlphaQuery(string function) => $"{RtdPrefix(function)}:ALPH?";
+
+    /// <summary>Standard type PT100 385: R0 = 100 Ohm, alpha = 0.00385055.</summary>
+    public static string Rtd385Command(string function) => $"{RtdPrefix(function)}:TYP PT100_385";
+
+    /// <summary>Custom type: the meter calculates with the values set for R0 and alpha.</summary>
+    public static string RtdCustomCommand(string function) => $"{RtdPrefix(function)}:TYP CUST1";
+
+    public static string RtdR0Command(string function, double ohms) =>
+        $"{RtdPrefix(function)}:R0 {ohms.ToString("0.00", CultureInfo.InvariantCulture)}";
+
+    public static string RtdAlphaCommand(string function, double alpha) =>
+        $"{RtdPrefix(function)}:ALPH {alpha.ToString("0.00000000", CultureInfo.InvariantCulture)}";
+
+    /// <summary>Answer to TYP?: 385 or CUSTOM. Null when it is neither.</summary>
+    public static bool? ParseRtd385(string answer)
+    {
+        string text = answer.Trim().Trim('"').ToUpperInvariant();
+        return text.Contains("385") ? true : text.Contains("CUST") || text.Contains("392") ? false : null;
+    }
+
+    public const double RtdDefaultR0 = 100;
+    public const double RtdDefaultAlpha = 0.00385055;
+
+    // Limits for the entry. Alpha from the programmers manual; R0 by the
+    // entry field of the meter (0000.00), the meter itself decides.
+    public const double RtdMinR0 = 1;
+    public const double RtdMaxR0 = 9999.99;
+    public const double RtdMinAlpha = 0.00374;
+    public const double RtdMaxAlpha = 0.00393;
 
     /// <summary>Frequency and period have a gate time (aperture): the longer, the more digits.</summary>
     public static bool HasAperture(string function) => function is "FREQ" or "PER";

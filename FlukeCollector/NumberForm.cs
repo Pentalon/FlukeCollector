@@ -17,7 +17,8 @@ internal sealed class NumberForm : Form
     /// <param name="minimum">Smallest value that can be entered.</param>
     /// <param name="maximum">Largest value that can be entered.</param>
     /// <param name="decimals">Decimal places, 0 for whole numbers.</param>
-    public NumberForm(string title, string label, double value, double minimum, double maximum, int decimals)
+    /// <param name="increment">Step of the arrow keys. 0: 1 for whole numbers, else 0.1.</param>
+    public NumberForm(string title, string label, double value, double minimum, double maximum, int decimals, double increment = 0)
     {
         Text = title;
         AppIcon.ApplyTo(this);
@@ -34,7 +35,7 @@ internal sealed class NumberForm : Form
         Padding = new Padding(12);
 
         _number.DecimalPlaces = decimals;
-        _number.Increment = decimals == 0 ? 1m : 0.1m;
+        _number.Increment = increment > 0 ? (decimal)increment : decimals == 0 ? 1m : 0.1m;
         _number.Minimum = (decimal)minimum;
         _number.Maximum = (decimal)maximum;
         _number.Value = (decimal)Math.Clamp(value, minimum, maximum);

@@ -12,9 +12,9 @@ Left of the display a list shows the last readings with time, value and remark.
 Debug (setup window): errors the meter reports after a command appear as lines of their own in that list.
 TRIG takes a measurement while the meter waits for an external trigger.
 The softkeys of DC volts, AC volts, DC current, AC current, resistance, diode test,
-frequency and period work like on the meter
-(ratio, filters, dB, dBm, current input, aperture, second measurement).
-Open: softkeys of the other functions, INSTR SETUP, MEMORY.
+frequency, period and temperature work like on the meter
+(ratio, filters, dB, dBm, current input, aperture, RTD type, R0, alpha, second measurement).
+Open: INSTR SETUP, MEMORY.
 
 ## Requirements
 

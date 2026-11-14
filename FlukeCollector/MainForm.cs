@@ -339,6 +339,21 @@ public partial class MainForm : Form
             return; // settings belong before a measurement series
         }
 
+        if (_functionKeysMenu.Entry(index, meter) is { } entry)
+        {
+            // The key asks for a number (R0, ALPHA).
+            using var dialog = new NumberForm(entry.Title, entry.Label, entry.Current, entry.Minimum, entry.Maximum, entry.Decimals, entry.Increment);
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                foreach (string command in entry.Commands(dialog.Number))
+                {
+                    _session.Enqueue(command);
+                }
+            }
+
+            return;
+        }
+
         foreach (string command in _functionKeysMenu.Press(index, meter))
         {
             _session.Enqueue(command);

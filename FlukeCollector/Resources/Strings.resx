@@ -278,4 +278,16 @@ Their names on the meter have to be read out first.</value>
   <data name="CheckDebug" xml:space="preserve">
     <value>Show errors the meter reports after a command in the reading list</value>
   </data>
+  <data name="R0Title" xml:space="preserve">
+    <value>RTD R0</value>
+  </data>
+  <data name="LabelR0" xml:space="preserve">
+    <value>Resistance at 0 °C in Ω ({0} to {1})</value>
+  </data>
+  <data name="AlphaTitle" xml:space="preserve">
+    <value>RTD Alpha</value>
+  </data>
+  <data name="LabelAlpha" xml:space="preserve">
+    <value>Alpha ({0} to {1})</value>
+  </data>
 </root>

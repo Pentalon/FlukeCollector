@@ -21,6 +21,9 @@ namespace FlukeCollector.Menus;
 /// </remarks>
 internal sealed class FunctionKeys
 {
+    /// <summary>A softkey that asks for a number: what the entry window shows, and the commands for the entered value.</summary>
+    internal sealed record NumberEntry(string Title, string Label, double Current, double Minimum, double Maximum, int Decimals, double Increment, Func<double, IReadOnlyList<string>> Commands);
+
     // Filter choices of the ac functions in Hz, in the order of the keys F1..F3.
     private static readonly int[] AcFilters = { 3, 20, 200 };
     private static readonly string[] AcFilterLabels = { "3HZ SLOW", "20HZ", "200HZ" };
@@ -114,6 +117,21 @@ internal sealed class FunctionKeys
             };
         }
 
+        if (MeterFunctions.IsTemperature(meter.Function))
+        {
+            // Temperature: 4WIRE, RTD 385, R0, ALPHA, 2ND MEAS (the resistance
+            // of the RTD). R0 and ALPHA ask for a value. RTD 385 is on while
+            // the meter uses the standard type, and sets it again.
+            return new[]
+            {
+                new SoftkeyLabel("4WIRE", meter.Function == "TEMP:FRTD"),
+                Switch("RTD 385", meter.Rtd385),
+                new SoftkeyLabel("R0"),
+                new SoftkeyLabel("ALPHA"),
+                secondary,
+            };
+        }
+
         if (MeterFunctions.HasAperture(meter.Function))
         {
             // Frequency: APERTURE (sub page), -, -, -, 2ND MEAS (the period).
@@ -165,6 +183,40 @@ internal sealed class FunctionKeys
     }
 
     /// <summary>
+    /// The key F1..F5 (index 0..4) asks for a number: R0 and ALPHA of the
+    /// temperature function. Null for all other keys.
+    /// </summary>
+    public NumberEntry? Entry(int index, Reading meter)
+    {
+        if (!MeterFunctions.IsTemperature(meter.Function) || PageOpen(meter))
+        {
+            return null;
+        }
+
+        // A value of its own only counts with the custom type.
+        string function = meter.Function;
+        IReadOnlyList<string> Custom(string command) =>
+            meter.Rtd385 == false ? new[] { command } : new[] { MeterFunctions.RtdCustomCommand(function), command };
+
+        return index switch
+        {
+            2 => new NumberEntry(
+                UiText.R0Title,
+                string.Format(UiText.LabelR0, MeterFunctions.RtdMinR0, MeterFunctions.RtdMaxR0),
+                double.IsNaN(meter.RtdR0) ? MeterFunctions.RtdDefaultR0 : meter.RtdR0,
+                MeterFunctions.RtdMinR0, MeterFunctions.RtdMaxR0, 2, 1,
+                value => Custom(MeterFunctions.RtdR0Command(function, value))),
+            3 => new NumberEntry(
+                UiText.AlphaTitle,
+                string.Format(UiText.LabelAlpha, MeterFunctions.RtdMinAlpha, MeterFunctions.RtdMaxAlpha),
+                double.IsNaN(meter.RtdAlpha) ? MeterFunctions.RtdDefaultAlpha : meter.RtdAlpha,
+                MeterFunctions.RtdMinAlpha, MeterFunctions.RtdMaxAlpha, 8, 0.00001,
+                value => Custom(MeterFunctions.RtdAlphaCommand(function, value))),
+            _ => null,
+        };
+    }
+
+    /// <summary>
     /// Key F1..F5 (index 0..4) was pressed. Returns the commands for the
     /// meter; empty when the key only opens a page or does nothing.
     /// </summary>
@@ -199,6 +251,16 @@ internal sealed class FunctionKeys
         {
             // 2ND MEAS steps through the second measurements of the function, then off.
             return new[] { MeterFunctions.SecondaryCommand(MeterFunctions.NextSecondary(meter.Function, meter.Secondary)) };
+        }
+
+        if (MeterFunctions.IsTemperature(meter.Function))
+        {
+            return index switch
+            {
+                0 => new[] { MeterFunctions.FunctionCommand(meter.Function == "TEMP:FRTD" ? "TEMP:RTD" : "TEMP:FRTD") },
+                1 => new[] { MeterFunctions.Rtd385Command(meter.Function) },
+                _ => Array.Empty<string>(), // R0 and ALPHA ask for a value: see Entry
+            };
         }
 
         if (MeterFunctions.HasAperture(meter.Function))

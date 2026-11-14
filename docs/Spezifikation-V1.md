@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.28.0 | Softkeys von TEMP: 4WIRE, RTD 385, R0, ALPHA, 2ND MEAS |
 | 0.27.1 | CAP: Anzeige mit vier Stellen wie am Gerät. CAP hat keine Softkeys |
 | 0.27.0 | `UNDERLOAD`: Die App erkennt den Wert, den das Gerät ohne messbares Signal meldet (-9.9E-37) |
 | 0.26.1 | PERIOD ohne 2ND MEAS: Das Gerät hat dort keine Zweitmessung |
@@ -176,7 +177,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
 | PERIOD | `APERTURE` | – | – | – | – | ab 0.26.1 |
 | FREQ und PERIOD, Untermenü APERTURE | `0.01 SEC` | `0.1 SEC` | `1 SEC` | – | – | ab 0.26.0 |
 | CAP | – | – | – | – | – | keine Softkeys am Gerät (Joe, Foto vom 2026-11-14) |
-| TEMP | | | | | | offen, Fotos fehlen |
+| TEMP (2W und 4W) | `4WIRE` | `RTD 385` | `R0` | `ALPHA` | `2ND MEAS` | ab 0.28.0, nach Fotos vom 2026-11-14 |
 
 - Am Gerät bestätigt (Joe, 2026-11-14, Version 0.17.1): `A FLTR` lässt sich aus der App schalten. `RATIO` schaltet um, und die Anzeige der App stimmt mit der des Geräts überein. `FUNC "VOLT:DC:RAT"` wird also angenommen, obwohl das Manual die Funktion nicht nennt
 - Laut Joe sind alle vier DCV-Softkeys Schalter ohne Untermenü. Am Gerät ist `D FLTR` nach dem Einschalten ein, die übrigen sind aus
@@ -228,7 +229,15 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Ein Wechsel zwischen FREQ und PERIOD schließt die Seite APERTURE
   - Ohne Signal zeigt das Gerät in FREQ `underload`, in PERIOD `overload` (Fotos)
   - Die Stellenzahl der App folgt in FREQ und PERIOD nicht der Torzeit (beim 34401A: 10 ms = 4½, 100 ms = 5½, 1 s = 6½ Stellen)
-- CAP (ab 0.27.1): Das Gerät zeigt Kapazität mit vier Stellen, auf dem Foto `0.229 mF` im 1-mF-Bereich. Die App lässt deshalb in CAP drei Stellen weg (`ReadingFormatter.CapacitanceDropped`), vorher zeigte sie `0.229000 mF`. Für die übrigen Bereiche ist dieselbe Stellenzahl angenommen (z. B. `47.0 µF` im 100-µF-Bereich). CSV und Plot behalten den vollen Wert
+- CAP (ab 0.27.1): Das Gerät zeigt Kapazität mit vier Stellen, auf dem Foto `0.229 mF` im 1-mF-Bereich. Die App lässt deshalb in CAP drei Stellen weg (`ReadingFormatter.CapacitanceDropped`), vorher zeigte sie `0.229000 mF`. Für die übrigen Bereiche ist dieselbe Stellenzahl angenommen (z. B. `47.0 µF` im 100-µF-Bereich). CSV und Plot behalten den vollen Wert. Am Gerät bestätigt (Joe, 2026-11-14, Version 0.27.1)
+- TEMP (ab 0.28.0), mit simuliertem Gerät getestet, am Gerät noch zu prüfen. Laut Joe (2026-11-14) öffnen `R0` und `ALPHA` am Gerät eine Werteingabe, `2ND MEAS` zeigt Ohm, `RTD 385` setzt Alpha zurück auf 385:
+  - Die Befehle stehen im Programmers Manual: `TEMP:<RTD|FRTD>:TYP PT100_385|PT100_392|CUST1` (Abfrage liefert `385` oder `CUSTOM`), `TEMP:<RTD|FRTD>:ALPH <Wert>` (0,00374 bis 0,00393), `TEMP:<RTD|FRTD>:R0 <Wert>`. Die Einstellungen gibt es je einmal für 2-Draht (`RTD`) und 4-Draht (`FRTD`), die App nimmt die der aktiven Funktion (`MeterFunctions.RtdPrefix`)
+  - `4WIRE`: schaltet zwischen `FUNC "TEMP:RTD"` und `FUNC "TEMP:FRTD"`, invers bei 4-Draht. Die Taste TEMP schaltet weiterhin ebenfalls um
+  - `RTD 385`: sendet `TYP PT100_385` (R0 = 100 Ω, Alpha = 0,00385055). Invers, solange das Gerät den Typ als `385` meldet (`Reading.Rtd385`)
+  - `R0` und `ALPHA`: fragen den Wert in einem kleinen Fenster ab (`NumberForm`, `FunctionKeys.Entry`), vorbelegt mit dem Wert, den das Gerät meldet (`Reading.RtdR0`, `Reading.RtdAlpha`, Abfragen `R0?`, `ALPH?`). Die Eingabe am Gerät Stelle für Stelle (`<--`, `--`, `++`, `-->`, `ENTER`) ist nicht nachgebaut. Grenzen: Alpha laut Manual, R0 von 1 bis 9999,99 Ω nach dem Eingabefeld des Geräts (`0100.00`), die Grenzen des Geräts für R0 sind nicht bekannt
+  - Annahme: Ein eigener Wert zählt nur beim Typ `CUST1`. Meldet das Gerät nicht schon `CUSTOM`, sendet die App vor dem Wert `TYP CUST1`. Ob das Gerät den Typ beim Setzen eines Wertes von selbst umstellt und ob `CUST1` die Werte verändert, ist am Gerät zu prüfen
+  - `2ND MEAS`: der Widerstand des Fühlers. Angenommene Namen: `FUNC2 "RES"` bei 2-Draht, `FUNC2 "FRES"` bei 4-Draht
+  - Die Abfrageform `R0?` ist aus dem Befehl abgeleitet. Beantwortet das Gerät eine der drei Abfragen nicht, fragt die App sie nicht mehr. `R0` und `ALPHA` bleiben bedienbar und starten dann mit den Vorgaben 100 Ω bzw. 0,00385055
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -539,7 +548,7 @@ Ablage:
 - Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
-- Softkey-Beschriftungen von TEMP, Fotos vom Gerät
+- TEMP am Gerät prüfen: `TYP`, `R0`, `ALPH` samt Abfragen, Wirkung von `TYP CUST1`, Namen der Zweitmessung (`RES`, `FRES`)
 - CAP am Gerät prüfen: Stellenzahl der App in anderen Bereichen als 1 mF
 - FREQ/PERIOD am Gerät prüfen: Stellenzahl je Torzeit.
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären

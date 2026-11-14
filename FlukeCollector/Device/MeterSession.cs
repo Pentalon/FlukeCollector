@@ -572,6 +572,9 @@ internal sealed class MeterSession
         string math = string.Empty;
         double acFilter = double.NaN;
         double aperture = double.NaN;
+        bool? rtd385 = null;
+        double rtdR0 = double.NaN;
+        double rtdAlpha = double.NaN;
         double diodeVolts = double.NaN;
         double diodeAmps = double.NaN;
         char tempUnit = 'C';
@@ -633,6 +636,7 @@ internal sealed class MeterSession
                 zero = math == "NULL";
                 acFilter = await QueryAcFilterAsync(client, function, ct).ConfigureAwait(false);
                 aperture = await QueryApertureAsync(client, function, ct).ConfigureAwait(false);
+                (rtd385, rtdR0, rtdAlpha) = await QueryRtdAsync(client, function, ct).ConfigureAwait(false);
                 (diodeVolts, diodeAmps) = await QueryDiodeAsync(client, function, ct).ConfigureAwait(false);
                 tempUnit = await QueryTempUnitAsync(client, function, ct).ConfigureAwait(false);
                 nplc = await QueryNplcAsync(client, function, ct).ConfigureAwait(false);
@@ -664,7 +668,7 @@ internal sealed class MeterSession
 
             if (statusDue)
             {
-                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary, double.NaN, math, acFilter, diodeVolts, diodeAmps, aperture));
+                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary, double.NaN, math, acFilter, diodeVolts, diodeAmps, aperture, rtd385, rtdR0, rtdAlpha));
             }
 
             // What starts this measurement? With external trigger and no trigger
@@ -701,7 +705,7 @@ internal sealed class MeterSession
                 ? double.NaN
                 : await QuerySecondaryValueAsync(client, ct).ConfigureAwait(false);
 
-            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue, math, acFilter, diodeVolts, diodeAmps, aperture);
+            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue, math, acFilter, diodeVolts, diodeAmps, aperture, rtd385, rtdR0, rtdAlpha);
             ReadingReceived?.Invoke(reading);
 
             if (!external)
@@ -920,6 +924,62 @@ internal sealed class MeterSession
             _noSwitchQuery.Add(MeterFunctions.ConfigurationQuery);
             await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
             return (double.NaN, double.NaN);
+        }
+    }
+
+    /// <summary>
+    /// Temperature: type, R0 and alpha of the RTD. Null and NaN in other
+    /// functions and for what the meter does not answer.
+    /// </summary>
+    private async Task<(bool? Is385, double R0, double Alpha)> QueryRtdAsync(ScpiClient client, string function, CancellationToken ct)
+    {
+        if (!MeterFunctions.IsTemperature(function))
+        {
+            return (null, double.NaN, double.NaN);
+        }
+
+        bool? is385 = null;
+        string typeQuery = MeterFunctions.RtdTypeQuery(function);
+        if (!_noSwitchQuery.Contains(typeQuery))
+        {
+            try
+            {
+                is385 = MeterFunctions.ParseRtd385(await client.QueryAsync(typeQuery, RangeTimeout, ct).ConfigureAwait(false));
+            }
+            catch (TimeoutException)
+            {
+                _noSwitchQuery.Add(typeQuery);
+                await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            }
+        }
+
+        double r0 = await QueryNumberAsync(client, MeterFunctions.RtdR0Query(function), ct).ConfigureAwait(false);
+        double alpha = await QueryNumberAsync(client, MeterFunctions.RtdAlphaQuery(function), ct).ConfigureAwait(false);
+        return (is385, r0, alpha);
+    }
+
+    /// <summary>A setting that is a number. NaN when the meter does not answer; it is not asked again then.</summary>
+    private async Task<double> QueryNumberAsync(ScpiClient client, string query, CancellationToken ct)
+    {
+        if (_noSwitchQuery.Contains(query))
+        {
+            return double.NaN;
+        }
+
+        try
+        {
+            string answer = await client.QueryAsync(query, RangeTimeout, ct).ConfigureAwait(false);
+            return double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex) when (ex is TimeoutException or FormatException)
+        {
+            _noSwitchQuery.Add(query);
+            if (ex is TimeoutException)
+            {
+                await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            }
+
+            return double.NaN;
         }
     }
 
