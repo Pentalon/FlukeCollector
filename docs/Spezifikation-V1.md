@@ -189,7 +189,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - `A FLTR`: `CURR:DC:FILT ON|OFF`, Abfrage `CURR:DC:FILT?`, wie bei DCV
   - `D FLTR` ist aus demselben Grund gesperrt wie bei DCV
   - `2ND MEAS` (ab 0.20.1) schaltet der Reihe nach: ACI (`FUNC2 "CURR:AC"`), DCV (`FUNC2 "VOLT:DC"`), Leistung (`FUNC2 "POW"`), aus. Die Namen hat Joe am 2026-11-14 am Gerät ausgelesen: Stufe an der Frontplatte gewählt, dann `SYST:REM` und `FUNC2?`. Das Gerät meldet `"CURR:AC"`, `"VOLT"` und `"POW"`, der Wechsel in den Fernbetrieb lässt die Zweitmessung also bestehen. `POW` steht nicht im Programmers Manual. Ob das Gerät `FUNC2 "POW"` als Befehl annimmt, ist noch zu prüfen. Die App zeigt die Leistung mit der Einheit `VA`
-- ACI (ab 0.21.0), mit simuliertem Gerät getestet, am echten Gerät noch zu prüfen. Laut Joe öffnet nur `FILTER` ein Untermenü:
+- ACI (ab 0.21.0). Am Gerät bestätigt (Joe, 2026-11-14): Die ACI-Softkeys funktionieren. Laut Joe öffnet nur `FILTER` ein Untermenü:
   - `mA` und `10A` wie bei DCI, mit `CURR:AC:RANG 0.4` bzw. `CURR:AC:RANG 10`
   - `FILTER` öffnet die Seite `ACI > FILTER` mit denselben drei Filtern wie bei ACV (`DET:BAND`). Die Einstellung gilt am Gerät für beide Wechselgrößen gemeinsam, soweit der Befehl das erkennen lässt
   - `2ND MEAS` schaltet der Reihe nach: DCI (`FUNC2 "CURR:DC"`), Frequenz (`FUNC2 "FREQ"`), aus (Reihenfolge laut Joe: DCI / HZ)
@@ -490,7 +490,6 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
-- ACI-Softkeys am Gerät prüfen
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
