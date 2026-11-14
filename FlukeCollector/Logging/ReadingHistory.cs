@@ -7,7 +7,8 @@ namespace FlukeCollector.Logging;
 /// <param name="Remark">Same wording as the remark column of the CSV file.</param>
 /// <param name="Number">The value in the base unit as the meter reported it, for saving. Null for lines without a value.</param>
 /// <param name="Function">Name of the function as written to a CSV file, e.g. DCV.</param>
-internal readonly record struct HistoryRow(DateTime Time, string Value, string Remark, double? Number = null, string Function = "");
+/// <param name="Debug">A debug line: the remark is an entry of the error queue of the meter, e.g. -113 Undefined header.</param>
+internal readonly record struct HistoryRow(DateTime Time, string Value, string Remark, double? Number = null, string Function = "", bool Debug = false);
 
 /// <summary>
 /// The last readings for the list in the main window, independent of the
@@ -116,6 +117,13 @@ internal sealed class ReadingHistory
         Append(new HistoryRow(reading.Timestamp, value, remark, reading.IsOverload ? null : reading.Value, _function));
     }
 
+    /// <summary>
+    /// Debug: the meter reported an error after a command. Gives a line of
+    /// its own without value, e.g. -113 Undefined header.
+    /// </summary>
+    public void AddDebug(DateTime time, string error) =>
+        Append(new HistoryRow(time, string.Empty, error.Replace(';', ','), null, _function, Debug: true));
+
     /// <summary>Empties the list.</summary>
     public void Clear()
     {
@@ -136,7 +144,8 @@ internal sealed class ReadingHistory
         for (int i = 0; i < Count; i++)
         {
             HistoryRow row = this[i];
-            writer.WriteLine(CsvLogger.FormatRow(row.Time, row.Number, row.Function, row.Remark));
+            string remark = row.Debug ? $"{CsvLogger.RemarkMeterError} {row.Remark}" : row.Remark;
+            writer.WriteLine(CsvLogger.FormatRow(row.Time, row.Number, row.Function, remark));
         }
     }
 

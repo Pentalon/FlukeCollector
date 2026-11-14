@@ -272,7 +272,10 @@ In remote operation the meter switches it off.</value>
     <value>The second measurements of this function are not set up yet.
 Their names on the meter have to be read out first.</value>
   </data>
-  <data name="StatusMeterError" xml:space="preserve">
-    <value>METER ERROR</value>
+  <data name="LabelDebug" xml:space="preserve">
+    <value>Debug</value>
+  </data>
+  <data name="CheckDebug" xml:space="preserve">
+    <value>Show errors the meter reports after a command in the reading list</value>
   </data>
 </root>

@@ -79,6 +79,7 @@ internal sealed class MeterSession
 
     // The meter did not answer the query for its error queue.
     private bool _noErrorQuery;
+    private volatile bool _reportErrors;
 
     // The meter did not answer the query for the temperature unit.
     private bool _noTempUnitQuery;
@@ -138,6 +139,16 @@ internal sealed class MeterSession
     /// The queue is read after every command the program sends.
     /// </summary>
     public event Action<string>? ErrorReported;
+
+    /// <summary>
+    /// Debug: read the error queue of the meter after every command and
+    /// report the entries with ErrorReported. Can be changed while connected.
+    /// </summary>
+    public bool ReportErrors
+    {
+        get => _reportErrors;
+        set => _reportErrors = value;
+    }
 
     public MeterState State { get; private set; } = MeterState.Disconnected;
 
@@ -607,7 +618,7 @@ internal sealed class MeterSession
                 }
             }
 
-            if (commandSent)
+            if (commandSent && _reportErrors)
             {
                 // Did the meter take the commands? A rejected one only shows
                 // as a beep and an entry in the error queue.

@@ -72,7 +72,7 @@ public partial class MainForm : Form
         _session.StatusReceived += status => Post(() => OnStatusReceived(status));
 
         // The meter rejected a command (it beeps then): say which error it reports.
-        _session.ErrorReported += error => Post(() => ShowNotice($"{UiText.StatusMeterError} {error}", 8));
+        _session.ErrorReported += error => Post(() => _history.AddDebug(DateTime.Now, error));
         _logger.Changed += () => Post(OnLoggerChanged);
 
         // The menu is used from the UI thread only, so its events arrive there.
@@ -592,6 +592,7 @@ public partial class MainForm : Form
         string oldHost = _settings.Host;
         int oldPort = _settings.Port;
         bool oldTrace = _settings.DiagnosticLog;
+        bool oldDebug = _settings.Debug;
         ConnectionRequest request;
 
         using (var dialog = new SettingsForm(_settings, _session.IsActive, _session.InstrumentId))
@@ -633,6 +634,13 @@ public partial class MainForm : Form
         {
             StartSession();
         }
+
+        // Debug switched on while the connection stays: empty the error queue
+        // of the meter, so that older entries do not show up with the next command.
+        if (_settings.Debug && !oldDebug && wasActive && shouldRun && !addressChanged)
+        {
+            _session.Enqueue("*CLS");
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -648,6 +656,7 @@ public partial class MainForm : Form
 
     private void StartSession()
     {
+        _session.ReportErrors = _settings.Debug;
         _session.TracePath = _settings.DiagnosticLog
             ? Path.Combine(_settings.DataFolder, ScpiTrace.FileName)
             : null;

@@ -32,6 +32,9 @@ internal sealed class CsvLogger
     /// <summary>On the first reading an external trigger (or the TRIG key) started.</summary>
     public const string RemarkExtTrigger = "ext trigger";
 
+    /// <summary>Debug line of the reading list when saved: followed by number and text of the error.</summary>
+    public const string RemarkMeterError = "meter error";
+
     /// <summary>On every row while the zero function of the meter is on: the values are relative.</summary>
     public const string RemarkZeroOn = ReadingFormatter.RemarkZero;
 

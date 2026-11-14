@@ -35,6 +35,7 @@ internal sealed class SettingsForm : Form
     };
 
     private readonly CheckBox _trace = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 8) };
+    private readonly CheckBox _debug = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 8) };
     private readonly ErrorProvider _errors = new();
 
     /// <param name="settings">Settings to edit. Changed only when the dialog is closed with OK.</param>
@@ -122,7 +123,14 @@ internal sealed class SettingsForm : Form
         grid.Controls.Add(_trace, 1, 6);
         grid.SetColumnSpan(_trace, 2);
 
-        // Row 7: buttons
+        // Row 7: debug
+        _debug.Text = UiText.CheckDebug;
+        _debug.Checked = settings.Debug;
+        grid.Controls.Add(CreateLabel(UiText.LabelDebug), 0, 7);
+        grid.Controls.Add(_debug, 1, 7);
+        grid.SetColumnSpan(_debug, 2);
+
+        // Row 8: buttons
         var ok = new Button { Text = UiText.ButtonOk, AutoSize = true, MinimumSize = new Size(86, 0) };
         var cancel = new Button { Text = UiText.ButtonCancel, AutoSize = true, MinimumSize = new Size(86, 0), DialogResult = DialogResult.Cancel };
         var defaults = new Button { Text = UiText.ButtonDefaults, AutoSize = true, MinimumSize = new Size(86, 0) };
@@ -150,7 +158,7 @@ internal sealed class SettingsForm : Form
         buttons.Controls.Add(ok);
         buttons.Controls.Add(defaults);
         buttons.Controls.Add(connection);
-        grid.Controls.Add(buttons, 0, 7);
+        grid.Controls.Add(buttons, 0, 8);
         grid.SetColumnSpan(buttons, 3);
 
         Controls.Add(grid);
@@ -236,6 +244,7 @@ internal sealed class SettingsForm : Form
         _settings.Port = (int)_port.Value;
         _settings.DataFolder = folder;
         _settings.DiagnosticLog = _trace.Checked;
+        _settings.Debug = _debug.Checked;
         _settings.HistorySize = (int)_history.Value;
         Request = request;
         DialogResult = DialogResult.OK;

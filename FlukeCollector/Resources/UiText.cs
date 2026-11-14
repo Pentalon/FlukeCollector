@@ -24,7 +24,6 @@ internal static class UiText
     public static string StatusLockedWhileLogging => Get(nameof(StatusLockedWhileLogging));
     public static string StatusRemote => Get(nameof(StatusRemote));
     public static string StatusNotAnswered => Get(nameof(StatusNotAnswered));
-    public static string StatusMeterError => Get(nameof(StatusMeterError));
     public static string StatusTrigNeedsExt => Get(nameof(StatusTrigNeedsExt));
     public static string DelayTitle => Get(nameof(DelayTitle));
     public static string LabelDelay => Get(nameof(LabelDelay));
@@ -54,6 +53,8 @@ internal static class UiText
     public static string HistoryClearConfirm => Get(nameof(HistoryClearConfirm));
     public static string ErrorSaveHistory => Get(nameof(ErrorSaveHistory));
     public static string CheckTrace => Get(nameof(CheckTrace));
+    public static string LabelDebug => Get(nameof(LabelDebug));
+    public static string CheckDebug => Get(nameof(CheckDebug));
     public static string LabelVersion => Get(nameof(LabelVersion));
     public static string LabelInstrument => Get(nameof(LabelInstrument));
     public static string InstrumentNotConnected => Get(nameof(InstrumentNotConnected));

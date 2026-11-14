@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.25.0 | Debug: Fehlerabfrage im Konfigurationsfenster einschaltbar, Ausgabe als eigene Zeile in der Messwertliste (andere Farbe). Tooltip für gekürzte Vermerke |
 | 0.24.0 | Fehleranzeige: Die App liest nach jedem Befehl den Fehlerspeicher des Geräts und zeigt abgelehnte Befehle im Display |
 | 0.23.0 | Softkeys des Diodentests: 5V, 10V, 1mA, 0.1mA |
 | 0.22.0 | Softkeys der Messfunktion Ω: 2W 2X4W, 4WIRE, A FLTR (D FLTR gesperrt) |
@@ -146,7 +147,7 @@ Links neben dem Display, am Platz des Buchsenfelds: eine Liste der zuletzt geles
 - Blättern: Mausrad (drei Zeilen), Bildlaufleiste, nach einem Klick in die Liste auch Pfeiltasten, Bild auf/ab, Pos1, Ende
 - Bildlaufleiste (ab 0.13.1): selbst gezeichnet, ein schmaler Balken am rechten Rand (2 % der Listenbreite, mindestens 3 Pixel) ohne sichtbare Laufbahn. Er erscheint nur, wenn die Liste mehr Zeilen hat, als sichtbar sind, und wird heller, solange die Maus über der Liste steht. Ziehen verschiebt die Liste, ein Klick neben den Balken springt an diese Stelle. Als Griffzone zählt ein breiterer Streifen am rechten Rand. Die Bildlaufleiste von Windows (0.13.0) nahm der schmalen Liste zu viel Platz
 - Größe im Konfigurationsfenster einstellbar (`HistorySize`): 100 bis 10000 Zeilen, Vorgabe 500. Die ältesten Zeilen fallen heraus. Die Liste liegt nur im Speicher und beginnt bei jedem Programmstart leer
-- Die Schrift richtet sich nach der Breite der Liste (32 Zeichen je Zeile: Uhrzeit 8, Wert 12, Vermerk 10). Längere Vermerke werden mit `…` gekürzt. Die Einheit steht ohne `DC`/`AC`, die Funktion steht im Display
+- Die Schrift richtet sich nach der Breite der Liste (32 Zeichen je Zeile: Uhrzeit 8, Wert 12, Vermerk 10). Längere Vermerke werden mit `…` gekürzt, ein Tooltip über der Zeile zeigt dann den ganzen Vermerk (ab 0.25.0). Die Einheit steht ohne `DC`/`AC`, die Funktion steht im Display
 - Die Anzeige von REAR/FRONT (`ROUT:TERM?`) hat damit keinen Platz mehr im Fenster. Laut Joe (2026-11-14) schaltet am Gerät ein mechanischer Schalter zwischen Front und Rear um, und den 10-A-Anschluss gibt es nur vorne
 
 ### Softkeys
@@ -222,6 +223,7 @@ Geöffnet über das Zahnrad-Symbol (Fenstertitel „Application Setup“). INSTR
 - Speicherort der CSV-Dateien mit Ordnerauswahl. Vorgabe: `Dokumente\Flukecollector` des angemeldeten Benutzers (`Environment.SpecialFolder.MyDocuments`). Der Ordner wird bei Bedarf angelegt
 - Geräte-Info (Antwort auf `*IDN?`)
 - Größe der Messwertliste im Hauptfenster (`HistorySize`, 100 bis 10000, Vorgabe 500)
+- Debug (`Debug`, ab 0.25.0): Fehlerabfrage nach jedem Befehl, Ausgabe in der Messwertliste
 
 Die Einstellungen werden pro Benutzer gespeichert: `%AppData%\Flukecollector\settings.json`.
 
@@ -364,13 +366,16 @@ Am Gerät bestätigt (Joe, 2026-11-13, Version 0.16.0): Bei eingeschaltetem EXT 
 - TRIG ist auch während des Loggings bedienbar, weil die Taste keine Einstellung ändert
 - Geprüfte Alternative: Bus-Trigger (`TRIG:SOUR BUS` und `*TRG`). Verworfen, weil dann die Triggerbuchse nicht mehr wirkt
 
-### Fehleranzeige (ab 0.24.0)
+### Debug: Fehlerabfrage (ab 0.24.0, schaltbar ab 0.25.0)
 
-- Nach jedem Befehl, den die App sendet, liest die Sitzung den Fehlerspeicher des Geräts mit `SYST:ERR?`, bis er leer ist (`MeterSession.ErrorReported`). Abfragen der App lösen das nicht aus, nur Befehle
-- Jeder Eintrag erscheint 8 s lang links oben im Display, z. B. `METER ERROR -113 Undefined header`, und steht im Diagnose-Protokoll
-- Zweck: Lehnt das Gerät einen Befehl ab, piepst es nur. Mit der Meldung lässt sich ein abgelehnter Befehl von einem Ton unterscheiden, den das Gerät von sich aus gibt (z. B. im Diodentest)
+- Im Konfigurationsfenster einschaltbar (`Debug`, Vorgabe aus). Wirkt sofort, ohne neue Verbindung (`MeterSession.ReportErrors`)
+- Eingeschaltet: Nach jedem Befehl, den die App sendet, liest die Sitzung den Fehlerspeicher des Geräts mit `SYST:ERR?`, bis er leer ist (`MeterSession.ErrorReported`). Abfragen der App lösen das nicht aus, nur Befehle. Ausgeschaltet sendet die App kein `SYST:ERR?`
+- Ausgabe (ab 0.25.0): je Eintrag eine eigene Zeile in der Messwertliste, Uhrzeit und dahinter Nummer und Text, z. B. `-113 Undefined header`, in Bernstein (`PanelTheme.Debug`), damit sie sich von Messwerten (türkis) und Unterbrechungen (rot) abhebt. In 0.24.0 stand die Meldung 8 s lang im Display
+- Beim Speichern der Liste als CSV steht der Eintrag als Zeile ohne Wert mit dem Vermerk `meter error -113 Undefined header`. In die Logging-Dateien kommen die Einträge nicht
+- Beim Einschalten bei bestehender Verbindung sendet die App `*CLS`, damit ältere Einträge des Fehlerspeichers nicht dem nächsten Befehl zugeschrieben werden
+- Zweck: Lehnt das Gerät einen Befehl ab, piepst es nur. Mit der Zeile lässt sich ein abgelehnter Befehl von einem Ton unterscheiden, den das Gerät von sich aus gibt (z. B. im Diodentest)
 - Abfragen, die das Gerät nicht kennt, erscheinen hier nicht: Sie laufen in die Wartezeit, danach löscht die App den Fehlerspeicher beim Neusynchronisieren (`*CLS`)
-- Mit simuliertem Gerät getestet. `SYST:ERR?` selbst ist am Gerät bestätigt (PuTTY)
+- Mit simuliertem Gerät getestet (Schalter aus/ein, Zeilen der Liste, gespeicherte CSV). Einstellungsfenster und Zeichnung sind nur syntaxgeprüft. `SYST:ERR?` selbst ist am Gerät bestätigt (PuTTY)
 
 ### Diagnose-Protokoll (ab 0.10.0)
 

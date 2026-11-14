@@ -11,6 +11,7 @@ internal static class PanelTheme
     public static readonly Color Vfd = Color.FromArgb(120, 255, 220);
     public static readonly Color VfdDim = Color.FromArgb(60, 140, 122);
     public static readonly Color Error = Color.FromArgb(255, 70, 60);
+    public static readonly Color Debug = Color.FromArgb(255, 190, 60);
 
     public static readonly Color KeyDark = Color.FromArgb(58, 60, 64);
     public static readonly Color KeyDarkText = Color.White;

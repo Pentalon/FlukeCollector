@@ -37,6 +37,9 @@ internal sealed class AppSettings
     /// <summary>Writes all commands and answers of the meter to scpi-trace.log in the data folder.</summary>
     public bool DiagnosticLog { get; set; }
 
+    /// <summary>Debug: reads the error queue of the meter after every command and shows the entries in the reading list.</summary>
+    public bool Debug { get; set; }
+
     /// <summary>Number of readings kept in the list of the main window.</summary>
     public int HistorySize { get; set; } = Logging.ReadingHistory.DefaultCapacity;
 

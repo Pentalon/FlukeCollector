@@ -30,6 +30,10 @@ internal sealed class ReadingListPanel : Control
     private bool _dragging;        // the thumb of the scroll bar is being dragged
     private float _dragOffset;     // distance from the top of the thumb to the mouse at the start of the drag
 
+    // Shows the whole text of a line whose remark does not fit.
+    private readonly ToolTip _toolTip = new();
+    private string _tipText = string.Empty;
+
     public ReadingListPanel(ReadingHistory history)
     {
         _history = history;
@@ -135,6 +139,7 @@ internal sealed class ReadingListPanel : Control
 
     private void OnHistoryReset()
     {
+        ShowTip(string.Empty);
         _follow = true;
         ClampTop();
         Invalidate();
@@ -193,6 +198,37 @@ internal sealed class ReadingListPanel : Control
         {
             DragTo(e.Y);
         }
+
+        ShowTip(TipAt(e.Y));
+    }
+
+    /// <summary>The whole remark of the line at this height when it is cut off in the list, else empty.</summary>
+    private string TipAt(float mouseY)
+    {
+        float first = TextArea.Y + RowHeight * 1.4f; // below the header line
+        if (_dragging || mouseY < first)
+        {
+            return string.Empty;
+        }
+
+        int index = _top + (int)((mouseY - first) / RowHeight);
+        if (index >= Math.Min(_history.Count, _top + VisibleRows))
+        {
+            return string.Empty;
+        }
+
+        HistoryRow row = _history[index];
+        int room = row.Value.Length > 0 ? LineChars - TimeChars - ValueChars - 3 : LineChars - TimeChars - 1;
+        return row.Remark.Length > room ? row.Remark : string.Empty;
+    }
+
+    private void ShowTip(string text)
+    {
+        if (text != _tipText)
+        {
+            _tipText = text;
+            _toolTip.SetToolTip(this, text);
+        }
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -226,6 +262,7 @@ internal sealed class ReadingListPanel : Control
     {
         base.OnMouseLeave(e);
         _hover = false;
+        ShowTip(string.Empty);
         Invalidate();
     }
 
@@ -286,6 +323,7 @@ internal sealed class ReadingListPanel : Control
         using var brush = new SolidBrush(PanelTheme.Vfd);
         using var dimBrush = new SolidBrush(PanelTheme.VfdDim);
         using var errorBrush = new SolidBrush(PanelTheme.Error);
+        using var debugBrush = new SolidBrush(PanelTheme.Debug);
         using var dimPen = new Pen(PanelTheme.VfdDim, 1f);
 
         // GenericTypographic: no padding around the text, so the columns line up.
@@ -317,7 +355,7 @@ internal sealed class ReadingListPanel : Control
             {
                 // No value: the remark is the content of the line and gets the room of the value too.
                 float x = area.X + (TimeChars + 1) * charWidth;
-                g.DrawString(row.Remark, font, errorBrush, new RectangleF(x, y, area.Right - x, rowHeight), left);
+                g.DrawString(row.Remark, font, row.Debug ? debugBrush : errorBrush, new RectangleF(x, y, area.Right - x, rowHeight), left);
             }
         }
 
@@ -344,6 +382,7 @@ internal sealed class ReadingListPanel : Control
         {
             _history.Added -= OnRowAdded;
             _history.Reset -= OnHistoryReset;
+            _toolTip.Dispose();
         }
 
         base.Dispose(disposing);
