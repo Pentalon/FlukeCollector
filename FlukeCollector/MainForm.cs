@@ -345,7 +345,7 @@ public partial class MainForm : Form
             using var dialog = new NumberForm(entry.Title, entry.Label, entry.Current, entry.Minimum, entry.Maximum, entry.Decimals, entry.Increment);
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
-                foreach (string command in entry.Commands(dialog.Number))
+                foreach (string command in entry.CommandsFor(dialog.Number))
                 {
                     _session.Enqueue(command);
                 }

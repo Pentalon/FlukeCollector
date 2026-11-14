@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.28.1 | R0 und ALPHA: ein unveränderter Wert löst keinen Befehl aus |
 | 0.28.0 | Softkeys von TEMP: 4WIRE, RTD 385, R0, ALPHA, 2ND MEAS |
 | 0.27.1 | CAP: Anzeige mit vier Stellen wie am Gerät. CAP hat keine Softkeys |
 | 0.27.0 | `UNDERLOAD`: Die App erkennt den Wert, den das Gerät ohne messbares Signal meldet (-9.9E-37) |
@@ -236,6 +237,8 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - `RTD 385`: sendet `TYP PT100_385` (R0 = 100 Ω, Alpha = 0,00385055). Invers, solange das Gerät den Typ als `385` meldet (`Reading.Rtd385`)
   - `R0` und `ALPHA`: fragen den Wert in einem kleinen Fenster ab (`NumberForm`, `FunctionKeys.Entry`), vorbelegt mit dem Wert, den das Gerät meldet (`Reading.RtdR0`, `Reading.RtdAlpha`, Abfragen `R0?`, `ALPH?`). Die Eingabe am Gerät Stelle für Stelle (`<--`, `--`, `++`, `-->`, `ENTER`) ist nicht nachgebaut. Grenzen: Alpha laut Manual, R0 von 1 bis 9999,99 Ω nach dem Eingabefeld des Geräts (`0100.00`), die Grenzen des Geräts für R0 sind nicht bekannt
   - Annahme: Ein eigener Wert zählt nur beim Typ `CUST1`. Meldet das Gerät nicht schon `CUSTOM`, sendet die App vor dem Wert `TYP CUST1`. Ob das Gerät den Typ beim Setzen eines Wertes von selbst umstellt und ob `CUST1` die Werte verändert, ist am Gerät zu prüfen
+  - Keine Änderung, kein Befehl (ab 0.28.1, Entscheidung von Joe am 2026-11-14): Bestätigt man das Fenster mit dem Wert, den das Gerät gemeldet hat, sendet die App nichts (`NumberEntry.CommandsFor`). Sonst ginge `RTD 385` durch das vorangestellte `TYP CUST1` aus, ohne dass sich ein Wert geändert hat. Stammt der Startwert nicht vom Gerät, sondern aus der Vorgabe, wird immer gesendet
+  - Alpha hat acht Nachkommastellen wie am Gerät. `0,00385055` ist der genormte Wert des Typs PT100 385, kein Anzeigefehler, und laut Joe am Gerät in allen Stellen änderbar
   - `2ND MEAS`: der Widerstand des Fühlers. Angenommene Namen: `FUNC2 "RES"` bei 2-Draht, `FUNC2 "FRES"` bei 4-Draht
   - Die Abfrageform `R0?` ist aus dem Befehl abgeleitet. Beantwortet das Gerät eine der drei Abfragen nicht, fragt die App sie nicht mehr. `R0` und `ALPHA` bleiben bedienbar und starten dann mit den Vorgaben 100 Ω bzw. 0,00385055
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt

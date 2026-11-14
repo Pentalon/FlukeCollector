@@ -22,7 +22,16 @@ namespace FlukeCollector.Menus;
 internal sealed class FunctionKeys
 {
     /// <summary>A softkey that asks for a number: what the entry window shows, and the commands for the entered value.</summary>
-    internal sealed record NumberEntry(string Title, string Label, double Current, double Minimum, double Maximum, int Decimals, double Increment, Func<double, IReadOnlyList<string>> Commands);
+    internal sealed record NumberEntry(string Title, string Label, double Current, double Minimum, double Maximum, int Decimals, double Increment, bool Known, Func<double, IReadOnlyList<string>> Commands)
+    {
+        /// <summary>
+        /// Commands for the value entered. None when it is the value the
+        /// window started with: no change, no command. That only holds when
+        /// the start value came from the meter (Known), not for a default.
+        /// </summary>
+        public IReadOnlyList<string> CommandsFor(double entered) =>
+            Known && Math.Abs(entered - Math.Round(Current, Decimals)) < Math.Pow(10, -Decimals) / 2 ? Array.Empty<string>() : Commands(entered);
+    }
 
     // Filter choices of the ac functions in Hz, in the order of the keys F1..F3.
     private static readonly int[] AcFilters = { 3, 20, 200 };
@@ -204,13 +213,13 @@ internal sealed class FunctionKeys
                 UiText.R0Title,
                 string.Format(UiText.LabelR0, MeterFunctions.RtdMinR0, MeterFunctions.RtdMaxR0),
                 double.IsNaN(meter.RtdR0) ? MeterFunctions.RtdDefaultR0 : meter.RtdR0,
-                MeterFunctions.RtdMinR0, MeterFunctions.RtdMaxR0, 2, 1,
+                MeterFunctions.RtdMinR0, MeterFunctions.RtdMaxR0, 2, 1, !double.IsNaN(meter.RtdR0),
                 value => Custom(MeterFunctions.RtdR0Command(function, value))),
             3 => new NumberEntry(
                 UiText.AlphaTitle,
                 string.Format(UiText.LabelAlpha, MeterFunctions.RtdMinAlpha, MeterFunctions.RtdMaxAlpha),
                 double.IsNaN(meter.RtdAlpha) ? MeterFunctions.RtdDefaultAlpha : meter.RtdAlpha,
-                MeterFunctions.RtdMinAlpha, MeterFunctions.RtdMaxAlpha, 8, 0.00001,
+                MeterFunctions.RtdMinAlpha, MeterFunctions.RtdMaxAlpha, 8, 0.00001, !double.IsNaN(meter.RtdAlpha),
                 value => Custom(MeterFunctions.RtdAlphaCommand(function, value))),
             _ => null,
         };
