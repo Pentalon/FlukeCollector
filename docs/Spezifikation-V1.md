@@ -217,9 +217,9 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Am Gerät getestet (PuTTY, 2026-11-14): `CONF?` liefert `"DIOD +5.000000E+00,+1.000000E-03"`, nach `CONF:DIOD ON,ON` `"DIOD +1.000000E+01,+1.000000E-04"`, am Gerät sind danach 10V und 0.1mA invers. Damit gilt die Zuordnung aus dem Abschnitt MEASure des Manuals. Der Abschnitt CONFigure nennt die Spannung umgekehrt, das ist dort falsch
   - Beim Umschalten zwischen 1mA und 0.1mA piepst das Gerät. Das ist kein Fehler: Laut Joe (2026-11-14) piepst es auch, wenn man an der Frontplatte umschaltet
   - `CONFigure` stellt am Gerät auch das Triggersystem zurück. Die Sitzung setzt deshalb nach jedem `CONF`-Befehl `TRIG:COUN 1`, `SAMP:COUN 1` und die Triggerquelle neu. Ein von Hand gesetztes Trigger-Delay kann dabei auf automatisch zurückfallen
-- FREQ und PERIOD (ab 0.26.0), mit simuliertem Gerät getestet. Laut Joe (2026-11-14) schaltet der erste Druck auf FREQ/PERIOD auf Hz, der zweite auf Sekunden, `APERTURE` ist ein Untermenü und in beiden Funktionen gleich. `2ND MEAS` gibt es nur in FREQ (Korrektur von Joe am selben Tag):
-  - `APERTURE` öffnet die Seite `FREQ > APERTURE` bzw. `PERIOD > APERTURE` mit den Torzeiten `0.01 SEC`, `0.1 SEC`, `1 SEC`. Befehl `FREQ:APER 0.01|0.1|1` bzw. `PER:APER …`, Abfrage `FREQ:APER?` bzw. `PER:APER?` (`Reading.Aperture`). Die Befehle stammen vom 34401A, am Gerät noch nicht geprüft. Die Torzeit ist am Gerät je Funktion getrennt abfragbar, ob sie dort gemeinsam gilt, ist offen
-  - `2ND MEAS` schaltet in FREQ die Periode zu (`FUNC2 "PER"`), der zweite Druck schaltet aus. Der Name `PER` für `FUNC2` ist angenommen
+- FREQ und PERIOD (ab 0.26.0). Am Gerät bestätigt (Joe, 2026-11-14, Version 0.26.1): Die Softkeys funktionieren. Laut Joe (2026-11-14) schaltet der erste Druck auf FREQ/PERIOD auf Hz, der zweite auf Sekunden, `APERTURE` ist ein Untermenü und in beiden Funktionen gleich. `2ND MEAS` gibt es nur in FREQ (Korrektur von Joe am selben Tag):
+  - `APERTURE` öffnet die Seite `FREQ > APERTURE` bzw. `PERIOD > APERTURE` mit den Torzeiten `0.01 SEC`, `0.1 SEC`, `1 SEC`. Befehl `FREQ:APER 0.01|0.1|1` bzw. `PER:APER …`, Abfrage `FREQ:APER?` bzw. `PER:APER?` (`Reading.Aperture`). Die Befehle stammen vom 34401A. Die Torzeit ist am Gerät je Funktion getrennt abfragbar, ob sie dort gemeinsam gilt, ist offen
+  - `2ND MEAS` schaltet in FREQ die Periode zu (`FUNC2 "PER"`), der zweite Druck schaltet aus
   - PERIOD hat keine Zweitmessung, F5 ist dort leer (ab 0.26.1). Am Gerät beobachtet (2026-11-14, Version 0.26.0): `FUNC2 "FREQ"` in PERIOD ergibt den Fehler `223 Function/2nd func mismatch`. 4 s danach meldete die App „Connection lost“. Die Ursache des Abbruchs ist nicht geklärt, ein Diagnose-Protokoll dazu liegt nicht vor
   - Am Gerät beobachtet (2026-11-14): Ohne Signal zeigt die App in FREQ `-0.000000 pHz`, in PERIOD `overload`. Das Gerät meldet „underload“ also nicht als ±9.9E+37, sondern als sehr kleinen oder Null-Wert. Der genaue Wert ist noch auszulesen
   - Ein Wechsel zwischen FREQ und PERIOD schließt die Seite APERTURE
@@ -535,7 +535,7 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (CAP, TEMP), Fotos vom Gerät
-- FREQ/PERIOD am Gerät prüfen: `FREQ:APER`, `PER:APER`, `FUNC2 "PER"`, Stellenzahl je Torzeit. Antwort auf `READ?` in FREQ ohne Signal (Gerät zeigt `underload`, App `-0.000000 pHz`)
+- FREQ/PERIOD am Gerät prüfen: Stellenzahl je Torzeit. Antwort auf `READ?` in FREQ ohne Signal (Gerät zeigt `underload`, App `-0.000000 pHz`)
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
