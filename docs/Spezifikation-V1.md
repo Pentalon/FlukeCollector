@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.29.1 | Hinweisfenster von INSTR SETUP und MEMORY: verweist auf das Beenden des Programms statt auf `Disconnect` |
 | 0.29.0 | INSTR SETUP und MEMORY: Hinweisfenster statt Fernsteuerung |
 | 0.28.1 | R0 und ALPHA: ein unveränderter Wert löst keinen Befehl aus |
 | 0.28.0 | Softkeys von TEMP: 4WIRE, RTD 385, R0, ALPHA, 2ND MEAS |
@@ -133,7 +134,7 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 
 Statt des Fluke-Logos ein eigener Schriftzug.
 
-INSTR SETUP und MEMORY (ab 0.29.0, Entscheidung von Joe am 2026-11-14): Beide Tasten werden nicht ferngesteuert, der Anwender bedient diese Funktionen am Gerät. Ein Druck auf eine der beiden Tasten zeigt ein Hinweisfenster mit `OK` (`UiText.InfoMeterOnly`, Titel ist der Name der Taste): Die Funktion wird von der App nicht ferngesteuert, und für Änderungen am Gerät muss die Fernsteuerung vorher getrennt werden (Zahnrad, `Disconnect`), weil die Tasten des Geräts bei bestehender Verbindung gesperrt sind. Das Fenster erscheint auch ohne Verbindung und während des Loggings. Nur syntaxgeprüft.
+INSTR SETUP und MEMORY (ab 0.29.0, Entscheidung von Joe am 2026-11-14): Beide Tasten werden nicht ferngesteuert, der Anwender bedient diese Funktionen am Gerät. Ein Druck auf eine der beiden Tasten zeigt ein Hinweisfenster mit `OK` (`UiText.InfoMeterOnly`, Titel ist der Name der Taste): Die Funktion wird von der App nicht ferngesteuert, und für Änderungen am Gerät muss das Programm vorher beendet werden, weil die Tasten des Geräts gesperrt sind, solange es läuft. Seit 0.29.1 nennt der Text das Beenden und nicht mehr `Disconnect` im Konfigurationsfenster (Wunsch von Joe, 2026-11-14): Beenden trennt die Verbindung ebenfalls, und der Programmstart verbindet wieder. Das Fenster erscheint auch ohne Verbindung und während des Loggings. Nur syntaxgeprüft.
 
 Grundlage der Entscheidung: Über LAN wäre nur ein Teil steuerbar (Datum/Uhrzeit, Reset, Kennung, Fehlerliste, Speichern von Messwerten). Schnittstelle, IP und Port gehen nur an der Frontplatte, die Kalibrierung fasst die App nicht an, für die Helligkeit des Displays wurde kein Befehl gefunden. Ein Menü in der App wäre gegenüber dem Gerät lückenhaft.
 

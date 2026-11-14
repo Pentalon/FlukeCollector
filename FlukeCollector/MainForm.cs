@@ -433,7 +433,7 @@ public partial class MainForm : Form
     /// <summary>
     /// MEMORY and INSTR SETUP are not remote controlled (decision of
     /// 2026-11-14). The key tells so, and that the keys of the meter only
-    /// work after the remote control was ended.
+    /// work after the program was exited.
     /// </summary>
     private void ShowMeterOnly(string key) =>
         MessageBox.Show(this, string.Format(UiText.InfoMeterOnly, key), key, MessageBoxButtons.OK, MessageBoxIcon.Information);
