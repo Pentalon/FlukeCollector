@@ -2,6 +2,13 @@
 
 Windows tool for the Fluke 8846A bench multimeter: reads measurements over LAN (SCPI, raw TCP port 3490), shows them in a front-panel style window, logs them to CSV at a configurable interval and plots them.
 
+## Portable version
+
+`PORTABLE/FlukeCollector.zip` holds the program as one file, `FlukeCollector.exe`, for Windows.
+No installation and no .NET runtime needed: unpack and start.
+It is published by hand with the profile `FolderProfile.pubxml` (Release, win-x86, self-contained, single file)
+and is not rebuilt with every commit. Version in the zip: 0.29.1.
+
 ## Status
 
 Working: connection with automatic reconnect, live reading in the front-panel window, logging to CSV and plot with CSV loading in the Analyze window (ANALYZE).
