@@ -166,8 +166,7 @@ internal static class MeterFunctions
         "VOLT:AC" => new[] { "VOLT:DC", "FREQ" },
         "CURR" or "CURR:DC" => new[] { "CURR:AC", "VOLT:DC", "POW" },
         "CURR:AC" => new[] { "CURR:DC", "FREQ" },
-        "FREQ" => new[] { "PER" }, // frequency and period show each other
-        "PER" => new[] { "FREQ" },
+        "FREQ" => new[] { "PER" }, // period has no second measurement: the meter answers 223 Function/2nd func mismatch
         _ => Array.Empty<string>(),
     };
 

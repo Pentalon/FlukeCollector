@@ -116,8 +116,16 @@ internal sealed class FunctionKeys
 
         if (MeterFunctions.HasAperture(meter.Function))
         {
-            // Frequency and period: APERTURE (sub page), -, -, -, 2ND MEAS (the other of the two)
-            return new[] { new SoftkeyLabel("APERTURE"), SoftkeyLabel.None, SoftkeyLabel.None, SoftkeyLabel.None, secondary };
+            // Frequency: APERTURE (sub page), -, -, -, 2ND MEAS (the period).
+            // Period: APERTURE only, the meter has no second measurement there.
+            return new[]
+            {
+                new SoftkeyLabel("APERTURE"),
+                SoftkeyLabel.None,
+                SoftkeyLabel.None,
+                SoftkeyLabel.None,
+                meter.Function == "FREQ" ? secondary : SoftkeyLabel.None,
+            };
         }
 
         if (meter.Function == "DIOD")

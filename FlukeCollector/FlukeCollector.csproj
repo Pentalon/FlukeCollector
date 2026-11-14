@@ -11,7 +11,7 @@
     <RootNamespace>FlukeCollector</RootNamespace>
     <AssemblyName>FlukeCollector</AssemblyName>
     <!-- The one place where the version number is maintained (major.minor.patch). -->
-    <Version>0.26.0</Version>
+    <Version>0.26.1</Version>
     <!-- Icon of the exe. Drawn by tools\make_icon.py. -->
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
   </PropertyGroup>
