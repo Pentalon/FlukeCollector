@@ -427,8 +427,16 @@ public partial class MainForm : Form
         return dialog.ShowDialog(this) == DialogResult.OK ? (int)Math.Round(dialog.Number) : null;
     }
 
-    // Reserved for the memory functions of the meter (internal and USB memory).
-    private void OnMemoryClicked(object? sender, EventArgs e) => _display.StatusText = "MEMORY";
+    // The memory functions of the meter (internal and USB memory) are used on the meter only.
+    private void OnMemoryClicked(object? sender, EventArgs e) => ShowMeterOnly("MEMORY");
+
+    /// <summary>
+    /// MEMORY and INSTR SETUP are not remote controlled (decision of
+    /// 2026-11-14). The key tells so, and that the keys of the meter only
+    /// work after the remote control was ended.
+    /// </summary>
+    private void ShowMeterOnly(string key) =>
+        MessageBox.Show(this, string.Format(UiText.InfoMeterOnly, key), key, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     /// <summary>A row was written or the logging ended.</summary>
     private void OnLoggerChanged()
@@ -598,8 +606,8 @@ public partial class MainForm : Form
         _plotForm.Activate();
     }
 
-    // Reserved for the settings of the meter itself.
-    private void OnInstrSetupClicked(object? sender, EventArgs e) => _display.StatusText = "INSTR SETUP";
+    // The settings of the meter itself (interface, system, reset) are used on the meter only.
+    private void OnInstrSetupClicked(object? sender, EventArgs e) => ShowMeterOnly("INSTR SETUP");
 
     /// <summary>Program settings: address of the meter and data folder.</summary>
     private async void OnAppSetupClicked(object? sender, EventArgs e)

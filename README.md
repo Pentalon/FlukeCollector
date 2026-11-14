@@ -14,7 +14,7 @@ TRIG takes a measurement while the meter waits for an external trigger.
 The softkeys of DC volts, AC volts, DC current, AC current, resistance, diode test,
 frequency, period and temperature work like on the meter
 (ratio, filters, dB, dBm, current input, aperture, RTD type, R0, alpha, second measurement).
-Open: INSTR SETUP, MEMORY.
+INSTR SETUP and MEMORY are not remote controlled: the keys show a notice, these functions are used on the meter.
 
 ## Requirements
 

@@ -290,4 +290,9 @@ Their names on the meter have to be read out first.</value>
   <data name="LabelAlpha" xml:space="preserve">
     <value>Alpha ({0} to {1})</value>
   </data>
+  <data name="InfoMeterOnly" xml:space="preserve">
+    <value>{0} is not remote controlled by this program. Use the {0} key on the meter itself.
+
+While the program is connected, the keys of the meter are locked. To change something there, end the remote control first: click the gear symbol, then Disconnect. Connect starts it again.</value>
+  </data>
 </root>

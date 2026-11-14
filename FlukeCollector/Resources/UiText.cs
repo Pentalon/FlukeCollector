@@ -55,6 +55,7 @@ internal static class UiText
     public static string HistorySave => Get(nameof(HistorySave));
     public static string HistoryClear => Get(nameof(HistoryClear));
     public static string HistoryClearConfirm => Get(nameof(HistoryClearConfirm));
+    public static string InfoMeterOnly => Get(nameof(InfoMeterOnly));
     public static string ErrorSaveHistory => Get(nameof(ErrorSaveHistory));
     public static string CheckTrace => Get(nameof(CheckTrace));
     public static string LabelDebug => Get(nameof(LabelDebug));

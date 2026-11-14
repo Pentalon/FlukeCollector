@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.29.0 | INSTR SETUP und MEMORY: Hinweisfenster statt Fernsteuerung |
 | 0.28.1 | R0 und ALPHA: ein unveränderter Wert löst keinen Befehl aus |
 | 0.28.0 | Softkeys von TEMP: 4WIRE, RTD 385, R0, ALPHA, 2ND MEAS |
 | 0.27.1 | CAP: Anzeige mit vier Stellen wie am Gerät. CAP hat keine Softkeys |
@@ -102,7 +103,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 - Bereich: RANGE auf/ab, Autorange
 - ZERO (Null-Offset), TRIG
 - MEAS SETUP: NPLC, Filter, Eingangsimpedanz, Trigger-Delay
-- INSTR SETUP: Einstellungen des Geräts (Umfang noch festzulegen)
+- INSTR SETUP und MEMORY: werden nicht ferngesteuert, die Tasten zeigen ein Hinweisfenster (Entscheidung vom 2026-11-14, siehe 4)
 - APP SETUP: Programmeinstellungen (Verbindung, Speicherort, Geräte-Info)
 
 ### Später
@@ -122,8 +123,8 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | ZERO | Schaltet die Nullfunktion des Geräts ein/aus. Eingeschaltet ist die Taste hervorgehoben und im Display steht `ZERO` |
 | TRIG | Löst bei eingeschaltetem EXT TRIG eine Messung aus (ab 0.15.0, siehe 7, Trigger und Samples). Ohne EXT TRIG zeigt die Taste 3 s lang `TRIG WORKS WITH EXT TRIG ONLY` |
 | ANALYZE | Öffnet das Analyze-Fenster mit Logging (Intervall, Start/Stopp) und Plot. Die Taste ist während des Loggings hervorgehoben |
-| MEMORY | Reserviert für die Speicherfunktionen des Geräts (interner Speicher, USB), noch ohne Funktion |
-| INSTR SETUP | Reserviert für die Einstellungen des Geräts (Beeper, Display, Reset usw.), noch ohne Funktion |
+| MEMORY | Nicht ferngesteuert. Die Taste zeigt ein Hinweisfenster (ab 0.29.0, siehe unten) |
+| INSTR SETUP | Nicht ferngesteuert. Die Taste zeigt ein Hinweisfenster (ab 0.29.0, siehe unten) |
 | Freier Platz über der Power-Taste (am Gerät der USB-Anschluss) | Zahnrad-Symbol ohne Beschriftung (intern APP SETUP): öffnet das Konfigurationsfenster des Programms |
 | Netzschalter | Runde grüne Taste mit Power-Symbol: beendet das Programm, wie das X des Fensters |
 | MEAS SETUP | Öffnet das Softkey-Menü mit den Messeinstellungen des Geräts, Aufbau wie am Gerät (siehe 7, MEAS SETUP). Die Taste ist bei offenem Menü hervorgehoben |
@@ -131,6 +132,10 @@ Der Aufbau von Version 1 wird so angelegt, dass Stufe 3 und 4 ohne Umbau dazupas
 | BACK | Im Softkey-Menü eine Ebene zurück, aus der ersten Ebene heraus schließt es das Menü |
 
 Statt des Fluke-Logos ein eigener Schriftzug.
+
+INSTR SETUP und MEMORY (ab 0.29.0, Entscheidung von Joe am 2026-11-14): Beide Tasten werden nicht ferngesteuert, der Anwender bedient diese Funktionen am Gerät. Ein Druck auf eine der beiden Tasten zeigt ein Hinweisfenster mit `OK` (`UiText.InfoMeterOnly`, Titel ist der Name der Taste): Die Funktion wird von der App nicht ferngesteuert, und für Änderungen am Gerät muss die Fernsteuerung vorher getrennt werden (Zahnrad, `Disconnect`), weil die Tasten des Geräts bei bestehender Verbindung gesperrt sind. Das Fenster erscheint auch ohne Verbindung und während des Loggings. Nur syntaxgeprüft.
+
+Grundlage der Entscheidung: Über LAN wäre nur ein Teil steuerbar (Datum/Uhrzeit, Reset, Kennung, Fehlerliste, Speichern von Messwerten). Schnittstelle, IP und Port gehen nur an der Frontplatte, die Kalibrierung fasst die App nicht an, für die Helligkeit des Displays wurde kein Befehl gefunden. Ein Menü in der App wäre gegenüber dem Gerät lückenhaft.
 
 Programmsymbol (ab 0.16.1): die Buchstaben `FC` in Gelb auf einer dunklen, abgerundeten Kachel. Die Buchstaben sind aus einfachen Formen gezeichnet, ohne Schriftart und ohne Bezug auf ein bestehendes Logo. Datei `Resources\app.ico` mit den Größen 16 bis 256 Pixel, erzeugt von `tools\make_icon.py` (Python mit Pillow). Sie ist das Symbol der exe (`ApplicationIcon`) und eingebettet das Symbol aller Fenster (`AppIcon.cs`).
 
