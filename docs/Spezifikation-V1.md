@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.18.0 | 2ND MEAS in DCV: Zweitmessung ACV mit eigener Zeile im Display |
 | 0.17.1 | D FLTR gesperrt mit Tooltip: Der Digitalfilter arbeitet im Fernbetrieb mit Einzeltrigger nicht |
 | 0.17.0 | Softkeys der Messfunktion DCV: RATIO, D FLTR, A FLTR (2ND MEAS noch gesperrt) |
 | 0.16.1 | Programmsymbol: gelbes FC auf dunkler Kachel |
@@ -163,7 +164,11 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - `FETC?` liefert in diesem Zustand keine Antwort (danach `-102 "Syntax error"` im Fehlerspeicher)
   - `READ?` bei `TRIG:COUN INF` startet einen Dauerlauf: Das Gerät sendet laufend Werte, mit Komma getrennt in einer endlosen Zeile
   - Verworfene Wege: immer im Dauerlauf lesen (Option 1) oder nur bei eingeschaltetem Filter (Option 3). Im Dauerlauf kann die App nichts anderes senden, jeder Befehl braucht einen Neuaufbau der Verbindung, und der Bereich bei Autorange ist nicht mehr abfragbar. Der Dauerlauf bleibt als Möglichkeit für später vermerkt
-- `2ND MEAS` ist gedimmt, mit Tooltip. Bekannt aus den Manuals: `FUNC2 "<Funktion>"` schaltet die zweite Messung ein, `FUNC2 "NONE"` aus, `FETC2?` liest ihren Wert, am Gerät schaltet die Taste der Reihe nach durch die möglichen Zweitmessungen. Offen und nur am Gerät zu klären: Antwortet `FUNC2?`, wenn keine Zweitmessung aktiv ist? Was liefert `READ?` bei aktiver Zweitmessung (ein Wert oder zwei)? Liefert `FETC2?` danach den zweiten Wert? Bis dahin würde die App bei zwei Werten in einer Antwort den falschen als Messwert zeigen
+- `2ND MEAS` (ab 0.18.0): schaltet in DCV die Zweitmessung ACV ein und aus (`FUNC2 "VOLT:AC"`, `FUNC2 "NONE"`), also den Wechselanteil auf der Gleichspannung. Am Gerät schaltet die Taste der Reihe nach durch die möglichen Zweitmessungen. Für DCV ist hier eine angenommen, welche das Gerät dort anbietet, ist nicht bestätigt
+  - Am Gerät getestet (PuTTY, 2026-11-14): `FUNC2?` antwortet auch im ausgeschalteten Zustand, mit `"NONe"`. Nach `FUNC2 "VOLT:AC"` liefert `FUNC2?` `"VOLT:AC"`. `READ?` gibt weiterhin nur den Hauptwert, `FETC2?` danach den Wert der Zweitmessung. Kein Fehler im Fehlerspeicher
+  - Die Sitzung fragt `FUNC2?` nach jedem Befehl ab (`Reading.Secondary`), weil ein Funktionswechsel die Zweitmessung abschalten kann. Bei eingeschalteter Zweitmessung holt sie nach jedem `READ?` den zweiten Wert mit `FETC2?` (`Reading.SecondaryValue`)
+  - Anzeige: eigene Zeile über dem Messwert, rechtsbündig, z. B. `2ND   18.04000 µV AC`. Der Hauptwert rückt dafür etwas nach unten. Vorsatz und Stellen richten sich nach der Größe des Wertes, weil der Bereich der Zweitmessung nicht abgefragt wird (laut Users Manual immer Autorange)
+  - Messwertliste, CSV und Plot enthalten nur den Hauptwert
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -461,7 +466,7 @@ Ablage:
 
 
 - Softkey-Beschriftungen der übrigen Messfunktionen (ACV, DCI, ACI, Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
-- Für `2ND MEAS` die drei Fragen aus Abschnitt „Softkeys“ mit PuTTY klären
+- `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)

@@ -11,8 +11,10 @@ namespace FlukeCollector.Device;
 /// <param name="Nplc">Integration time in power line cycles, NaN when the function has none or it is unknown. It sets the number of digits the meter shows.</param>
 /// <param name="ExternalTrigger">True when the meter measures on an external trigger instead of continuously.</param>
 /// <param name="Triggered">True for the reading an external trigger (or the TRIG key) started: the first of its samples.</param>
+/// <param name="Secondary">Function of the second measurement (2ND MEAS) as the meter names it, e.g. VOLT:AC. Empty when it is off, null when the meter did not report it.</param>
+/// <param name="SecondaryValue">Value of the second measurement, taken with this reading. NaN when there is none.</param>
 /// <param name="AnalogFilter">State of the analog filter of the function. Null when the function has none or the meter did not report it.</param>
-internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C', double Nplc = double.NaN, bool ExternalTrigger = false, bool Triggered = false, bool? AnalogFilter = null)
+internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C', double Nplc = double.NaN, bool ExternalTrigger = false, bool Triggered = false, bool? AnalogFilter = null, string? Secondary = null, double SecondaryValue = double.NaN)
 {
     /// <summary>The meter reports 9.9E+37 for an overload.</summary>
     public bool IsOverload => Math.Abs(Value) >= 9.0e37;

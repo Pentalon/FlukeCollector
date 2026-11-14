@@ -36,8 +36,8 @@ internal static class FunctionKeys
             new SoftkeyLabel("D FLTR", false, false, UiText.TipDigitalFilter),
             Switch("A FLTR", meter.AnalogFilter),
 
-            // How the meter reports a second measurement over the interface is not known yet.
-            new SoftkeyLabel("2ND MEAS", false, false, UiText.TipSecondMeas),
+            // On while the meter names a function for the second measurement.
+            new SoftkeyLabel("2ND MEAS", !string.IsNullOrEmpty(meter.Secondary), meter.Secondary is not null),
         };
     }
 
@@ -55,6 +55,9 @@ internal static class FunctionKeys
             // RATIO is a function of its own: dc volts at the input divided by dc volts at the sense terminals.
             0 => new[] { MeterFunctions.FunctionCommand(MeterFunctions.IsRatio(meter.Function) ? "VOLT:DC" : "VOLT:DC:RAT") },
             3 => new[] { MeterFunctions.AnalogFilterCommand("VOLT:DC", meter.AnalogFilter != true) },
+
+            // For dc volts there is one second measurement, so the key switches it on and off.
+            4 => new[] { MeterFunctions.SecondaryCommand(string.IsNullOrEmpty(meter.Secondary) ? MeterFunctions.SecondaryFor(meter.Function) : null) },
             _ => Array.Empty<string>(),
         };
     }

@@ -134,6 +134,34 @@ internal static class MeterFunctions
 
     public static string AnalogFilterQuery(string prefix) => $"{prefix}:FILT?";
 
+    public const string SecondaryQuery = "FUNC2?";
+
+    /// <summary>Query for the value of the second measurement that belongs to the last reading.</summary>
+    public const string SecondaryValueQuery = "FETC2?";
+
+    /// <summary>Switches the second measurement to the given function, or off with null.</summary>
+    public static string SecondaryCommand(string? function) => $"FUNC2 \"{function ?? "NONE"}\"";
+
+    /// <summary>
+    /// Function from the answer to FUNC2?. The meter answers "NONe" while
+    /// the second measurement is off: that gives an empty string.
+    /// </summary>
+    public static string ParseSecondary(string answer)
+    {
+        string text = answer.Trim('"', ' ').ToUpperInvariant();
+        return text == "NONE" ? string.Empty : text;
+    }
+
+    /// <summary>
+    /// The second measurement 2ND MEAS switches on for a function, null when
+    /// there is none here. DC volts: the ac voltage riding on it.
+    /// </summary>
+    public static string? SecondaryFor(string function) => function switch
+    {
+        "VOLT" or "VOLT:DC" or "VOLT:RAT" or "VOLT:DC:RAT" => "VOLT:AC",
+        _ => null,
+    };
+
     /// <summary>Most samples per trigger the meter accepts.</summary>
     public const int MaxSamples = 50000;
 

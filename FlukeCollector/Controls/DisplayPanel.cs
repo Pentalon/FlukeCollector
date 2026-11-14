@@ -20,6 +20,7 @@ internal sealed class DisplayPanel : Control
     private string _unitText = string.Empty;
     private string _statusText = string.Empty;
     private string _rangeText = string.Empty;
+    private string _secondaryText = string.Empty;
     private string _headerTitle = "FlukeCollector";
     private string _headerSubtitle = string.Empty;
     private bool _isError;
@@ -53,6 +54,13 @@ internal sealed class DisplayPanel : Control
     /// <summary>Small text top right, e.g. "AUTO 10 V".</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string RangeText { get => _rangeText; set => Set(ref _rangeText, value); }
+
+    /// <summary>
+    /// The second measurement, e.g. "2ND   18.04 µV AC". Shown as a line of
+    /// its own above the reading. Empty when there is none.
+    /// </summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string SecondaryText { get => _secondaryText; set => Set(ref _secondaryText, value); }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string HeaderTitle { get => _headerTitle; set => Set(ref _headerTitle, value); }
@@ -167,12 +175,25 @@ internal sealed class DisplayPanel : Control
 
     private void DrawReading(Graphics g, RectangleF screen)
     {
-        // Area between annunciators (top) and softkey labels (bottom).
+        // Area between annunciators (top) and softkey labels (bottom). A
+        // second measurement takes a line at the top of it.
+        bool hasSecondary = _secondaryText.Length > 0 && !_isError;
+        float top = hasSecondary ? 0.29f : 0.16f;
         var area = new RectangleF(
             screen.X + screen.Width * 0.03f,
-            screen.Y + screen.Height * 0.16f,
+            screen.Y + screen.Height * top,
             screen.Width * 0.94f,
-            screen.Height * 0.56f);
+            screen.Height * (0.72f - top));
+
+        if (hasSecondary)
+        {
+            float px = Math.Max(6f, screen.Height * 0.105f);
+            using var secondaryFont = new Font(PanelTheme.DisplayFont, px, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var secondaryBrush = new SolidBrush(PanelTheme.Vfd);
+            using var right = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
+            var line = new RectangleF(area.X, screen.Y + screen.Height * 0.165f, area.Width, screen.Height * 0.125f);
+            g.DrawString(_secondaryText, secondaryFont, secondaryBrush, line, right);
+        }
 
         Color color = _isError ? PanelTheme.Error : PanelTheme.Vfd;
         using var brush = new SolidBrush(color);

@@ -261,6 +261,7 @@ public partial class MainForm : Form
         _display.IsError = false;
         _display.ValueText = NoValue;
         _display.UnitText = string.Empty;
+        _display.SecondaryText = string.Empty;
         _valueFunction = string.Empty;
         SetStatus(_settingsLoadError is null ? UiText.StatusNotConnected : UiText.StatusSettingsUnreadable);
         _display.RangeText = TargetText;
@@ -727,6 +728,7 @@ public partial class MainForm : Form
         _display.IsError = true;
         _display.ValueText = message;
         _display.UnitText = string.Empty;
+        _display.SecondaryText = string.Empty;
         _valueFunction = string.Empty;
         _display.RangeText = TargetText;
         SetStatus(UiText.StatusRetrying);
@@ -745,6 +747,7 @@ public partial class MainForm : Form
         _display.IsError = false;
         _display.ValueText = value;
         _display.UnitText = unit;
+        _display.SecondaryText = SecondaryText(reading);
         _valueFunction = reading.Function;
         ShowMeterSettings(reading);
     }
@@ -767,16 +770,41 @@ public partial class MainForm : Form
             _display.IsError = false;
             _display.ValueText = NoValue;
             _display.UnitText = string.Empty;
+            _display.SecondaryText = string.Empty;
             _valueFunction = status.Function;
         }
 
         ShowMeterSettings(status);
     }
 
+    /// <summary>
+    /// Text for the second measurement (2ND MEAS): its value, formatted like
+    /// a reading of its function. Empty while it is off.
+    /// </summary>
+    private static string SecondaryText(Reading reading)
+    {
+        if (string.IsNullOrEmpty(reading.Secondary))
+        {
+            return string.Empty;
+        }
+
+        if (double.IsNaN(reading.SecondaryValue))
+        {
+            return "2ND   ---";
+        }
+
+        (string value, string unit) = ReadingFormatter.Format(new Reading(reading.Timestamp, reading.SecondaryValue, reading.Secondary));
+        return $"2ND   {value} {unit}".TrimEnd();
+    }
+
     /// <summary>Everything on the panel that follows the settings of the meter, not the value.</summary>
     private void ShowMeterSettings(Reading meter)
     {
         _meter = meter;
+        if (string.IsNullOrEmpty(meter.Secondary))
+        {
+            _display.SecondaryText = string.Empty; // switched off: do not keep the last value
+        }
 
         string status = UiText.StatusRemote;
         if (meter.Zero)

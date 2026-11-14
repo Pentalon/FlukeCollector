@@ -73,6 +73,10 @@ internal sealed class MeterSession
     /// <summary>A measurement that takes longer than this is interrupted for a new command.</summary>
     private const double LongBlockSeconds = 2;
 
+    // The meter did not answer the query for the second measurement, or for its value.
+    private bool _noSecondaryQuery;
+    private bool _noSecondaryValue;
+
     // The meter did not answer the query for the temperature unit.
     private bool _noTempUnitQuery;
 
@@ -468,6 +472,8 @@ internal sealed class MeterSession
             _noZeroQuery.Clear();
             _noNplcQuery.Clear();
             _noSwitchQuery.Clear();
+            _noSecondaryQuery = false;
+            _noSecondaryValue = false;
             _noTempUnitQuery = false;
         }
 
@@ -544,6 +550,7 @@ internal sealed class MeterSession
         char tempUnit = 'C';
         double nplc = double.NaN;
         bool? analogFilter = null;
+        string? secondary = null;
         double delay = 0;
         bool shownExternal = _external;
 
@@ -585,6 +592,7 @@ internal sealed class MeterSession
 
                 string? filters = MeterFunctions.FilterPrefix(function);
                 analogFilter = filters is null ? null : await QuerySwitchAsync(client, MeterFunctions.AnalogFilterQuery(filters), ct).ConfigureAwait(false);
+                secondary = await QuerySecondaryAsync(client, ct).ConfigureAwait(false);
                 delay = await QueryDelayAsync(client, ct).ConfigureAwait(false);
             }
 
@@ -609,7 +617,7 @@ internal sealed class MeterSession
 
             if (statusDue)
             {
-                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter));
+                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary));
             }
 
             // What starts this measurement? With external trigger and no trigger
@@ -640,7 +648,13 @@ internal sealed class MeterSession
                 SetState(MeterState.Connected, InstrumentId);
             }
 
-            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter);
+            // READ? gives the main value only. The value of the second
+            // measurement that was taken with it is fetched separately.
+            double secondaryValue = string.IsNullOrEmpty(secondary)
+                ? double.NaN
+                : await QuerySecondaryValueAsync(client, ct).ConfigureAwait(false);
+
+            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue);
             ReadingReceived?.Invoke(reading);
 
             if (!external)
@@ -846,6 +860,54 @@ internal sealed class MeterSession
             _noTempUnitQuery = true;
             await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
             return 'C';
+        }
+    }
+
+    /// <summary>
+    /// Function of the second measurement: empty while it is off, null when
+    /// the meter does not answer. Asked after every command, because a change
+    /// of the function can switch it off.
+    /// </summary>
+    private async Task<string?> QuerySecondaryAsync(ScpiClient client, CancellationToken ct)
+    {
+        if (_noSecondaryQuery)
+        {
+            return null;
+        }
+
+        try
+        {
+            return MeterFunctions.ParseSecondary(await client.QueryAsync(MeterFunctions.SecondaryQuery, RangeTimeout, ct).ConfigureAwait(false));
+        }
+        catch (TimeoutException)
+        {
+            _noSecondaryQuery = true;
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return null;
+        }
+    }
+
+    /// <summary>Value of the second measurement for the reading just taken. NaN when the meter gives none.</summary>
+    private async Task<double> QuerySecondaryValueAsync(ScpiClient client, CancellationToken ct)
+    {
+        if (_noSecondaryValue)
+        {
+            return double.NaN;
+        }
+
+        try
+        {
+            return ParseReading(await client.QueryAsync(MeterFunctions.SecondaryValueQuery, RangeTimeout, ct).ConfigureAwait(false));
+        }
+        catch (FormatException)
+        {
+            return double.NaN;
+        }
+        catch (TimeoutException)
+        {
+            _noSecondaryValue = true;
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return double.NaN;
         }
     }
 

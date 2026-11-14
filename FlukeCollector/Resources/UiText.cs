@@ -39,7 +39,6 @@ internal static class UiText
     public static string TipAppSetup => Get(nameof(TipAppSetup));
     public static string TipExit => Get(nameof(TipExit));
     public static string TipContinOhms => Get(nameof(TipContinOhms));
-    public static string TipSecondMeas => Get(nameof(TipSecondMeas));
     public static string TipDigitalFilter => Get(nameof(TipDigitalFilter));
 
     public static string SettingsTitle => Get(nameof(SettingsTitle));
