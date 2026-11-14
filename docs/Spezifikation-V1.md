@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.22.0 | Softkeys der Messfunktion Ω: 2W 2X4W, 4WIRE, A FLTR (D FLTR gesperrt) |
 | 0.21.0 | Softkeys der Messfunktion ACI: mA, 10A, Untermenü FILTER, 2ND MEAS |
 | 0.20.1 | 2ND MEAS in DCI: ACI, DCV, Leistung |
 | 0.20.0 | Softkeys der Messfunktion DCI: mA, 10A, A FLTR (D FLTR und 2ND MEAS gesperrt) |
@@ -160,6 +161,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
 | DCI | `mA` | `10A` | `D FLTR` | `A FLTR` | `2ND MEAS` | ab 0.20.0, nach Foto vom 2026-11-14 |
 | ACI | `mA` | `10A` | – | `FILTER` | `2ND MEAS` | ab 0.21.0, nach Fotos vom 2026-11-14 |
 | ACI, Untermenü FILTER | `3HZ SLOW` | `20HZ` | `200HZ` | – | – | ab 0.21.0, wie bei ACV |
+| Ω (2W und 4W) | `2W 2X4W` | `4WIRE` | `D FLTR` | `A FLTR` | – | ab 0.22.0, nach Foto vom 2026-11-14 |
 | alle anderen | | | | | | offen, Fotos fehlen |
 
 - Am Gerät bestätigt (Joe, 2026-11-14, Version 0.17.1): `A FLTR` lässt sich aus der App schalten. `RATIO` schaltet um, und die Anzeige der App stimmt mit der des Geräts überein. `FUNC "VOLT:DC:RAT"` wird also angenommen, obwohl das Manual die Funktion nicht nennt
@@ -193,6 +195,11 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - `mA` und `10A` wie bei DCI, mit `CURR:AC:RANG 0.4` bzw. `CURR:AC:RANG 10`
   - `FILTER` öffnet die Seite `ACI > FILTER` mit denselben drei Filtern wie bei ACV (`DET:BAND`). Die Einstellung gilt am Gerät für beide Wechselgrößen gemeinsam, soweit der Befehl das erkennen lässt
   - `2ND MEAS` schaltet der Reihe nach: DCI (`FUNC2 "CURR:DC"`), Frequenz (`FUNC2 "FREQ"`), aus (Reihenfolge laut Joe: DCI / HZ)
+- Ω (ab 0.22.0), mit simuliertem Gerät getestet, am echten Gerät noch zu prüfen. Laut Joe sind alle Tasten Schalter:
+  - `2W 2X4W` wählt `FUNC "RES"`, `4WIRE` wählt `FUNC "FRES"`. Invers ist die Taste der Funktion, die das Gerät meldet. Die Taste Ω schaltet weiterhin zwischen beiden um
+  - Annahme zur Zuordnung: `2W 2X4W` misst über die beiden Eingangsbuchsen, mit normalen Leitungen zweipolig, mit den 2x4-Leitungen des Geräts vierpolig. `4WIRE` nutzt die getrennten Sense-Buchsen. Der Befehlssatz kennt nur `RES` und `FRES`
+  - `A FLTR`: `RES:FILT ON|OFF` bzw. `FRES:FILT ON|OFF`, je Funktion getrennt
+  - `D FLTR` ist aus demselben Grund gesperrt wie bei DCV
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -489,7 +496,8 @@ Ablage:
 - Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
-- Softkey-Beschriftungen der übrigen Messfunktionen (Ω, CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- Softkey-Beschriftungen der übrigen Messfunktionen (CONT/DIODE, FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- Ω-Softkeys am Gerät prüfen, vor allem ob `2W 2X4W` zu `RES` und `4WIRE` zu `FRES` gehört
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen

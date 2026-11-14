@@ -98,6 +98,22 @@ internal sealed class FunctionKeys
             };
         }
 
+        if (meter.Function is "RES" or "FRES")
+        {
+            // Resistance: 2W 2X4W, 4WIRE, D FLTR, A FLTR, -. The first one
+            // measures through the two input terminals: two-wire with normal
+            // leads, four-wire with the 2x4 leads of the meter. 4WIRE uses the
+            // separate sense terminals.
+            return new[]
+            {
+                new SoftkeyLabel("2W 2X4W", meter.Function == "RES"),
+                new SoftkeyLabel("4WIRE", meter.Function == "FRES"),
+                digitalFilter,
+                Switch("A FLTR", meter.AnalogFilter),
+                SoftkeyLabel.None,
+            };
+        }
+
         return Array.Empty<SoftkeyLabel>();
     }
 
@@ -131,6 +147,17 @@ internal sealed class FunctionKeys
                 0 => MeterFunctions.CurrentInputCommands(meter.Function, tenAmps: false, meter.AutoRange),
                 1 => MeterFunctions.CurrentInputCommands(meter.Function, tenAmps: true, meter.AutoRange),
                 3 => new[] { MeterFunctions.AnalogFilterCommand("CURR:DC", meter.AnalogFilter != true) },
+                _ => Array.Empty<string>(),
+            };
+        }
+
+        if (meter.Function is "RES" or "FRES")
+        {
+            return index switch
+            {
+                0 when meter.Function != "RES" => new[] { MeterFunctions.FunctionCommand("RES") },
+                1 when meter.Function != "FRES" => new[] { MeterFunctions.FunctionCommand("FRES") },
+                3 => new[] { MeterFunctions.AnalogFilterCommand(meter.Function, meter.AnalogFilter != true) },
                 _ => Array.Empty<string>(),
             };
         }
