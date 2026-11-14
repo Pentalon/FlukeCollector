@@ -571,6 +571,7 @@ internal sealed class MeterSession
         bool zero = false;
         string math = string.Empty;
         double acFilter = double.NaN;
+        double aperture = double.NaN;
         double diodeVolts = double.NaN;
         double diodeAmps = double.NaN;
         char tempUnit = 'C';
@@ -631,6 +632,7 @@ internal sealed class MeterSession
                 math = await QueryMathAsync(client, function, ct).ConfigureAwait(false);
                 zero = math == "NULL";
                 acFilter = await QueryAcFilterAsync(client, function, ct).ConfigureAwait(false);
+                aperture = await QueryApertureAsync(client, function, ct).ConfigureAwait(false);
                 (diodeVolts, diodeAmps) = await QueryDiodeAsync(client, function, ct).ConfigureAwait(false);
                 tempUnit = await QueryTempUnitAsync(client, function, ct).ConfigureAwait(false);
                 nplc = await QueryNplcAsync(client, function, ct).ConfigureAwait(false);
@@ -662,7 +664,7 @@ internal sealed class MeterSession
 
             if (statusDue)
             {
-                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary, double.NaN, math, acFilter, diodeVolts, diodeAmps));
+                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary, double.NaN, math, acFilter, diodeVolts, diodeAmps, aperture));
             }
 
             // What starts this measurement? With external trigger and no trigger
@@ -699,7 +701,7 @@ internal sealed class MeterSession
                 ? double.NaN
                 : await QuerySecondaryValueAsync(client, ct).ConfigureAwait(false);
 
-            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue, math, acFilter, diodeVolts, diodeAmps);
+            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue, math, acFilter, diodeVolts, diodeAmps, aperture);
             ReadingReceived?.Invoke(reading);
 
             if (!external)
@@ -918,6 +920,33 @@ internal sealed class MeterSession
             _noSwitchQuery.Add(MeterFunctions.ConfigurationQuery);
             await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
             return (double.NaN, double.NaN);
+        }
+    }
+
+    /// <summary>Gate time of frequency or period in seconds. NaN for other functions and when the meter does not answer.</summary>
+    private async Task<double> QueryApertureAsync(ScpiClient client, string function, CancellationToken ct)
+    {
+        if (!MeterFunctions.HasAperture(function))
+        {
+            return double.NaN;
+        }
+
+        string query = MeterFunctions.ApertureQuery(function);
+        if (_noSwitchQuery.Contains(query))
+        {
+            return double.NaN;
+        }
+
+        try
+        {
+            string answer = await client.QueryAsync(query, RangeTimeout, ct).ConfigureAwait(false);
+            return double.Parse(answer, NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex) when (ex is TimeoutException or FormatException)
+        {
+            _noSwitchQuery.Add(query);
+            await client.ResyncAsync(QueryTimeout, ct).ConfigureAwait(false);
+            return double.NaN;
         }
     }
 

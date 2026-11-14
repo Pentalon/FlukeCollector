@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.26.0 | Softkeys von FREQ und PERIOD: Untermenü APERTURE, 2ND MEAS |
 | 0.25.1 | Debug-Zeilen der Messwertliste: lange Fehlertexte laufen in die nächste Zeile weiter statt gekürzt zu werden |
 | 0.25.0 | Debug: Fehlerabfrage im Konfigurationsfenster einschaltbar, Ausgabe als eigene Zeile in der Messwertliste (andere Farbe). Tooltip für gekürzte Vermerke |
 | 0.24.0 | Fehleranzeige: Die App liest nach jedem Befehl den Fehlerspeicher des Geräts und zeigt abgelehnte Befehle im Display |
@@ -168,6 +169,8 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
 | Ω (2W und 4W) | `2W 2X4W` | `4WIRE` | `D FLTR` | `A FLTR` | – | ab 0.22.0, nach Foto vom 2026-11-14 |
 | DIODE | `5V` | `10V` | – | `1mA` | `0.1mA` | ab 0.23.0, nach Foto vom 2026-11-14 |
 | CONT | – | – | – | – | – | keine Softkeys am Gerät |
+| FREQ und PERIOD | `APERTURE` | – | – | – | `2ND MEAS` | ab 0.26.0, nach Fotos vom 2026-11-14 |
+| FREQ und PERIOD, Untermenü APERTURE | `0.01 SEC` | `0.1 SEC` | `1 SEC` | – | – | ab 0.26.0 |
 | alle anderen | | | | | | offen, Fotos fehlen |
 
 - Am Gerät bestätigt (Joe, 2026-11-14, Version 0.17.1): `A FLTR` lässt sich aus der App schalten. `RATIO` schaltet um, und die Anzeige der App stimmt mit der des Geräts überein. `FUNC "VOLT:DC:RAT"` wird also angenommen, obwohl das Manual die Funktion nicht nennt
@@ -212,6 +215,12 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Am Gerät getestet (PuTTY, 2026-11-14): `CONF?` liefert `"DIOD +5.000000E+00,+1.000000E-03"`, nach `CONF:DIOD ON,ON` `"DIOD +1.000000E+01,+1.000000E-04"`, am Gerät sind danach 10V und 0.1mA invers. Damit gilt die Zuordnung aus dem Abschnitt MEASure des Manuals. Der Abschnitt CONFigure nennt die Spannung umgekehrt, das ist dort falsch
   - Beim Umschalten zwischen 1mA und 0.1mA piepst das Gerät. Das ist kein Fehler: Laut Joe (2026-11-14) piepst es auch, wenn man an der Frontplatte umschaltet
   - `CONFigure` stellt am Gerät auch das Triggersystem zurück. Die Sitzung setzt deshalb nach jedem `CONF`-Befehl `TRIG:COUN 1`, `SAMP:COUN 1` und die Triggerquelle neu. Ein von Hand gesetztes Trigger-Delay kann dabei auf automatisch zurückfallen
+- FREQ und PERIOD (ab 0.26.0), mit simuliertem Gerät getestet. Laut Joe (2026-11-14) schaltet der erste Druck auf FREQ/PERIOD auf Hz, der zweite auf Sekunden, `APERTURE` ist ein Untermenü und in beiden Funktionen gleich, `2ND MEAS` zeigt die jeweils andere Messgröße:
+  - `APERTURE` öffnet die Seite `FREQ > APERTURE` bzw. `PERIOD > APERTURE` mit den Torzeiten `0.01 SEC`, `0.1 SEC`, `1 SEC`. Befehl `FREQ:APER 0.01|0.1|1` bzw. `PER:APER …`, Abfrage `FREQ:APER?` bzw. `PER:APER?` (`Reading.Aperture`). Die Befehle stammen vom 34401A, am Gerät noch nicht geprüft. Die Torzeit ist am Gerät je Funktion getrennt abfragbar, ob sie dort gemeinsam gilt, ist offen
+  - `2ND MEAS` schaltet in FREQ die Periode zu (`FUNC2 "PER"`), in PERIOD die Frequenz (`FUNC2 "FREQ"`), der zweite Druck schaltet aus. Der Name `PER` für `FUNC2` ist angenommen
+  - Ein Wechsel zwischen FREQ und PERIOD schließt die Seite APERTURE
+  - Ohne Signal zeigt das Gerät in FREQ `underload`, in PERIOD `overload` (Fotos). Was es in diesem Zustand auf `READ?` antwortet, ist nicht bekannt. Die App zeigt für ±9.9E+37 `OVERLOAD`, ein eigenes `UNDERLOAD` kennt sie nicht
+  - Die Stellenzahl der App folgt in FREQ und PERIOD nicht der Torzeit (beim 34401A: 10 ms = 4½, 100 ms = 5½, 1 s = 6½ Stellen)
 - Die Softkeys sind wie Funktionstasten und ZERO während des Loggings gesperrt
 
 Darstellung im Display (ab 0.11.0, `DisplayPanel.SetSoftkeys` mit `SoftkeyLabel`): Beschriftung ein- oder zweizeilig in der Reiterform des Geräts, die aktive Einstellung invers (heller Block, dunkle Schrift), nicht bedienbare Tasten gedimmt. Bei offenem Menü steht links oben der Menüpfad statt des Status, z. B. `MEAS > TRIGGER`.
@@ -521,7 +530,8 @@ Ablage:
 - Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
-- Softkey-Beschriftungen der übrigen Messfunktionen (FREQ/PERIOD, CAP, TEMP), Fotos vom Gerät
+- Softkey-Beschriftungen der übrigen Messfunktionen (CAP, TEMP), Fotos vom Gerät
+- FREQ/PERIOD am Gerät prüfen: `FREQ:APER`, `PER:APER`, `FUNC2 "PER"`, Anzeige der App ohne Signal (Gerät zeigt `underload` bzw. `overload`), Stellenzahl je Torzeit
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen

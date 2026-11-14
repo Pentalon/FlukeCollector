@@ -166,6 +166,8 @@ internal static class MeterFunctions
         "VOLT:AC" => new[] { "VOLT:DC", "FREQ" },
         "CURR" or "CURR:DC" => new[] { "CURR:AC", "VOLT:DC", "POW" },
         "CURR:AC" => new[] { "CURR:DC", "FREQ" },
+        "FREQ" => new[] { "PER" }, // frequency and period show each other
+        "PER" => new[] { "FREQ" },
         _ => Array.Empty<string>(),
     };
 
@@ -305,6 +307,15 @@ internal static class MeterFunctions
 
     /// <summary>Sets the filter of the ac functions: 3, 20 or 200 Hz.</summary>
     public static string AcFilterCommand(int hertz) => $"DET:BAND {hertz}";
+
+    /// <summary>Frequency and period have a gate time (aperture): the longer, the more digits.</summary>
+    public static bool HasAperture(string function) => function is "FREQ" or "PER";
+
+    public static string ApertureQuery(string function) => $"{function}:APER?";
+
+    /// <summary>Sets the gate time of frequency or period: 0.01, 0.1 or 1 second.</summary>
+    public static string ApertureCommand(string function, double seconds) =>
+        $"{function}:APER {seconds.ToString("0.##", CultureInfo.InvariantCulture)}";
 
     /// <summary>Command that selects a function. Other settings of the meter stay as they are.</summary>
     public static string FunctionCommand(string function) => $"FUNC \"{function}\"";

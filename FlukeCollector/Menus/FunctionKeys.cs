@@ -9,7 +9,7 @@ namespace FlukeCollector.Menus;
 /// state is not kept here: it comes with the settings the session reads from
 /// the meter, so a label is shown inverse only when the meter says the
 /// switch is on. The only state of this class is the sub page that is open
-/// (FILTER of the ac functions).
+/// (FILTER of the ac functions, APERTURE of frequency and period).
 /// </summary>
 /// <remarks>
 /// D FLTR is shown but cannot be used. The digital filter of the meter only
@@ -25,20 +25,36 @@ internal sealed class FunctionKeys
     private static readonly int[] AcFilters = { 3, 20, 200 };
     private static readonly string[] AcFilterLabels = { "3HZ SLOW", "20HZ", "200HZ" };
 
-    // The FILTER page is open, for this function. Empty: the keys of the function itself.
-    private string _filterPageFor = string.Empty;
+    // Gate times of frequency and period in seconds, in the order of the keys F1..F3.
+    private static readonly double[] Apertures = { 0.01, 0.1, 1 };
+    private static readonly string[] ApertureLabels = { "0.01 SEC", "0.1 SEC", "1 SEC" };
+
+    // The sub page is open, for this function: FILTER in the ac functions,
+    // APERTURE in frequency and period. Empty: the keys of the function itself.
+    private string _pageFor = string.Empty;
 
     /// <summary>Path of the open sub page for the display, e.g. "ACV > FILTER". Empty when none is open.</summary>
     public string Title(Reading meter) =>
-        FilterPageOpen(meter) ? $"{ReadingFormatter.DisplayName(meter.Function)} > FILTER" : string.Empty;
+        !PageOpen(meter) ? string.Empty
+        : $"{ReadingFormatter.DisplayName(meter.Function)} > {(MeterFunctions.HasAperture(meter.Function) ? "APERTURE" : "FILTER")}";
 
     /// <summary>Labels for the function the meter is in. Empty when the function has no softkeys here yet.</summary>
     public SoftkeyLabel[] Labels(Reading meter)
     {
-        if (FilterPageOpen(meter))
+        if (PageOpen(meter))
         {
             var labels = new SoftkeyLabel[5];
             Array.Fill(labels, SoftkeyLabel.None);
+            if (MeterFunctions.HasAperture(meter.Function))
+            {
+                for (int i = 0; i < Apertures.Length; i++)
+                {
+                    labels[i] = new SoftkeyLabel(ApertureLabels[i], Math.Abs(meter.Aperture - Apertures[i]) < Apertures[i] * 0.1, !double.IsNaN(meter.Aperture));
+                }
+
+                return labels;
+            }
+
             for (int i = 0; i < AcFilters.Length; i++)
             {
                 labels[i] = new SoftkeyLabel(AcFilterLabels[i], Math.Abs(meter.AcFilter - AcFilters[i]) < 0.5, !double.IsNaN(meter.AcFilter));
@@ -98,6 +114,12 @@ internal sealed class FunctionKeys
             };
         }
 
+        if (MeterFunctions.HasAperture(meter.Function))
+        {
+            // Frequency and period: APERTURE (sub page), -, -, -, 2ND MEAS (the other of the two)
+            return new[] { new SoftkeyLabel("APERTURE"), SoftkeyLabel.None, SoftkeyLabel.None, SoftkeyLabel.None, secondary };
+        }
+
         if (meter.Function == "DIOD")
         {
             // Diode test: 5V, 10V, -, 1mA, 0.1mA. Largest voltage and test
@@ -146,9 +168,14 @@ internal sealed class FunctionKeys
             return Array.Empty<string>();
         }
 
-        if (FilterPageOpen(meter))
+        if (PageOpen(meter))
         {
-            return new[] { MeterFunctions.AcFilterCommand(AcFilters[index]) };
+            return new[]
+            {
+                MeterFunctions.HasAperture(meter.Function)
+                    ? MeterFunctions.ApertureCommand(meter.Function, Apertures[index])
+                    : MeterFunctions.AcFilterCommand(AcFilters[index]),
+            };
         }
 
         if (meter.Function == "DIOD")
@@ -164,6 +191,16 @@ internal sealed class FunctionKeys
         {
             // 2ND MEAS steps through the second measurements of the function, then off.
             return new[] { MeterFunctions.SecondaryCommand(MeterFunctions.NextSecondary(meter.Function, meter.Secondary)) };
+        }
+
+        if (MeterFunctions.HasAperture(meter.Function))
+        {
+            if (index == 0)
+            {
+                _pageFor = meter.Function;
+            }
+
+            return Array.Empty<string>();
         }
 
         if (IsDcCurrent(meter.Function))
@@ -192,7 +229,7 @@ internal sealed class FunctionKeys
         {
             if (index == 3)
             {
-                _filterPageFor = meter.Function;
+                _pageFor = meter.Function;
                 return Array.Empty<string>();
             }
 
@@ -219,7 +256,7 @@ internal sealed class FunctionKeys
             case 1:
                 return meter.MathFunction == "DBM" ? new[] { MeterFunctions.MathOffCommand } : MeterFunctions.DecibelOnCommands(dbm: true);
             case 3:
-                _filterPageFor = meter.Function;
+                _pageFor = meter.Function;
                 return Array.Empty<string>();
             default:
                 return Array.Empty<string>();
@@ -229,27 +266,27 @@ internal sealed class FunctionKeys
     /// <summary>BACK: leaves the open sub page. False when none was open.</summary>
     public bool Back()
     {
-        if (_filterPageFor.Length == 0)
+        if (_pageFor.Length == 0)
         {
             return false;
         }
 
-        _filterPageFor = string.Empty;
+        _pageFor = string.Empty;
         return true;
     }
 
     /// <summary>Closes an open sub page, e.g. when a menu takes over the softkeys.</summary>
-    public void Reset() => _filterPageFor = string.Empty;
+    public void Reset() => _pageFor = string.Empty;
 
     // The page belongs to the function it was opened in: a change of the function closes it.
-    private bool FilterPageOpen(Reading meter)
+    private bool PageOpen(Reading meter)
     {
-        if (_filterPageFor.Length > 0 && _filterPageFor != meter.Function)
+        if (_pageFor.Length > 0 && _pageFor != meter.Function)
         {
-            _filterPageFor = string.Empty;
+            _pageFor = string.Empty;
         }
 
-        return _filterPageFor.Length > 0;
+        return _pageFor.Length > 0;
     }
 
     private static bool IsDcCurrent(string function) => function is "CURR" or "CURR:DC";
