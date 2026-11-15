@@ -42,6 +42,9 @@ internal sealed class MeasSetupMenu
         "4 DIGIT\n.02 PLC", "5 DIGIT\n.2 PLC", "5 DIGIT\n1 PLC", "6 DIGIT\n10 PLC", "6 DIGIT\n100 PLC",
     };
 
+    // Resolution of the ac functions: the keys F1, F3, F5 and their level 0..2.
+    private static readonly string[] AcResolutionLabels = { "LOW", "MEDIUM", "HIGH" };
+
     private const string TempUnits = "CFK";
 
     // Reference impedances for dBm in Ohm.
@@ -122,7 +125,7 @@ internal sealed class MeasSetupMenu
         switch (_page)
         {
             case Page.Top:
-                labels[0] = new SoftkeyLabel("RESOLUTN\n#DIG PLC", false, MeterFunctions.NplcPrefix(Function) is not null);
+                labels[0] = new SoftkeyLabel("RESOLUTN\n#DIG PLC", false, MeterFunctions.NplcPrefix(Function) is not null || MeterFunctions.HasDisplayResolution(Function));
                 labels[1] = new SoftkeyLabel("TRIGGER");
                 labels[2] = new SoftkeyLabel("TEMP\nUNITS");
                 labels[3] = new SoftkeyLabel("dBm REF");
@@ -130,6 +133,17 @@ internal sealed class MeasSetupMenu
                 break;
 
             case Page.Resolution:
+                if (MeterFunctions.HasDisplayResolution(Function))
+                {
+                    // AC functions: LOW, MEDIUM, HIGH on F1, F3, F5 like on the meter.
+                    for (int level = 0; level < AcResolutionLabels.Length; level++)
+                    {
+                        labels[level * 2] = new SoftkeyLabel(AcResolutionLabels[level], level * 2 == _selected, _answered);
+                    }
+
+                    break;
+                }
+
                 for (int i = 0; i < NplcLabels.Length; i++)
                 {
                     labels[i] = new SoftkeyLabel(NplcLabels[i], i == _selected, _answered);
@@ -233,6 +247,20 @@ internal sealed class MeasSetupMenu
                 return;
 
             case Page.Resolution:
+                if (MeterFunctions.HasDisplayResolution(Function))
+                {
+                    // MEDIUM is a value relative to the range, so the range is asked right now.
+                    double acRange = double.NaN;
+                    if (index == 2 && !TryNumber(await _query($"{Function}:RANG?").ConfigureAwait(true), out acRange))
+                    {
+                        NotAnswered?.Invoke();
+                        return;
+                    }
+
+                    _send(MeterFunctions.ResolutionCommand(Function, index / 2, acRange));
+                    break;
+                }
+
                 string nplc = NplcValues[index].ToString("0.##", CultureInfo.InvariantCulture);
                 _send($"{MeterFunctions.NplcPrefix(Function)}:NPLC {nplc}");
                 break;
@@ -325,6 +353,22 @@ internal sealed class MeasSetupMenu
         switch (_page)
         {
             case Page.Resolution:
+                if (MeterFunctions.HasDisplayResolution(Function))
+                {
+                    Task<string?> resolution = _query(MeterFunctions.ResolutionQuery(Function));
+                    Task<string?> acRange = _query($"{Function}:RANG?");
+                    await Task.WhenAll(resolution, acRange).ConfigureAwait(true);
+                    if (TryNumber(resolution.Result, out double volts)
+                        && TryNumber(acRange.Result, out double full)
+                        && MeterFunctions.ResolutionLevel(volts, full) is { } level)
+                    {
+                        selected = level * 2;
+                        known = true;
+                    }
+
+                    break;
+                }
+
                 if (TryNumber(await _query($"{MeterFunctions.NplcPrefix(Function)}:NPLC?").ConfigureAwait(true), out double nplc))
                 {
                     selected = NearestNplc(nplc);

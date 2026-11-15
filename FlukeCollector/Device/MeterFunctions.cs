@@ -304,6 +304,39 @@ internal static class MeterFunctions
     /// <summary>The ac functions have a filter that is chosen by the lowest frequency to measure.</summary>
     public static bool HasAcFilter(string function) => function is "VOLT:AC" or "CURR:AC";
 
+    /// <summary>
+    /// AC volts and AC current always measure with 6 1/2 digits. RESOLUTN
+    /// there (LOW, MEDIUM, HIGH) only sets how many digits are displayed.
+    /// </summary>
+    public static bool HasDisplayResolution(string function) => function is "VOLT:AC" or "CURR:AC";
+
+    public static string ResolutionQuery(string function) => $"{function}:RES?";
+
+    /// <summary>
+    /// Sets the displayed digits of an ac function: level 0 = LOW, 1 = MEDIUM,
+    /// 2 = HIGH. The meter takes the resolution in the unit of the function:
+    /// MAX is the coarsest (range / 10^4), MIN the finest (range / 10^6).
+    /// MEDIUM lies between them and needs the range.
+    /// </summary>
+    public static string ResolutionCommand(string function, int level, double range) => level switch
+    {
+        0 => $"{function}:RES MAX",
+        2 => $"{function}:RES MIN",
+        _ => $"{function}:RES {(range * 1e-5).ToString("0.###E+0", CultureInfo.InvariantCulture)}",
+    };
+
+    /// <summary>Level 0..2 from the resolution and the range the meter reports. Null when one of them is unknown.</summary>
+    public static int? ResolutionLevel(double resolution, double range)
+    {
+        if (!(resolution > 0) || !(range > 0))
+        {
+            return null;
+        }
+
+        double digits = -Math.Log10(resolution / range);
+        return digits < 4.5 ? 0 : digits < 5.5 ? 1 : 2;
+    }
+
     public const string AcFilterQuery = "DET:BAND?";
 
     /// <summary>Sets the filter of the ac functions: 3, 20 or 200 Hz.</summary>
