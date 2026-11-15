@@ -117,8 +117,21 @@ internal static class MeterFunctions
         "CURR" or "CURR:DC" => "CURR:DC",
         "RES" => "RES",
         "FRES" => "FRES",
+        "TEMP" or "TEMP:RTD" => "TEMP:RTD", // TEMP:NPLC without RTD is a syntax error on the meter
+        "TEMP:FRTD" => "TEMP:FRTD",
         _ => null,
     };
+
+    /// <summary>
+    /// Temperature: the meter offers LOW, MEDIUM, HIGH (1, 2, 3 decimals)
+    /// instead of the five integration times. Over the interface that is the
+    /// integration time: readings come with 2 decimals at 1 PLC and with 3
+    /// at 10 PLC. Integration times of the three levels, 0 = LOW.
+    /// </summary>
+    public static readonly double[] TemperatureNplc = { 0.02, 1, 10 };
+
+    /// <summary>Level 0 = LOW, 1 = MEDIUM, 2 = HIGH for the integration time of the temperature function.</summary>
+    public static int TemperatureLevel(double nplc) => nplc < 0.1 ? 0 : nplc < 5 ? 1 : 2;
 
     /// <summary>DC voltage ratio: volts at the input divided by volts at the sense terminals. The meter may name it short or long.</summary>
     public static bool IsRatio(string function) => function is "VOLT:RAT" or "VOLT:DC:RAT";
@@ -127,7 +140,7 @@ internal static class MeterFunctions
     /// SCPI path of the analog filter of a function. Only the dc functions
     /// have one, the same ones that have an integration time. Null for the others.
     /// </summary>
-    public static string? FilterPrefix(string function) => NplcPrefix(function);
+    public static string? FilterPrefix(string function) => IsTemperature(function) ? null : NplcPrefix(function);
 
     /// <summary>Analog filter (A FLTR) of a dc function on or off.</summary>
     public static string AnalogFilterCommand(string prefix, bool on) => $"{prefix}:FILT {(on ? "ON" : "OFF")}";

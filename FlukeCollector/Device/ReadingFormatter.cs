@@ -43,6 +43,13 @@ internal static class ReadingFormatter
             return (reading.Function is "CONT" or "DIOD" ? Open : Overload, unit);
         }
 
+        if (MeterFunctions.IsTemperature(reading.Function))
+        {
+            // Like the meter: 3 decimals with HIGH, 2 with MEDIUM, 1 with LOW.
+            int places = 3 - DroppedDigits(reading.Nplc);
+            return (reading.Value.ToString("F" + places.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture), unit);
+        }
+
         // Like the meter: a short integration time shows fewer digits, and
         // capacitance has four digits in every range (0.229 mF in the 1 mF range).
         // The ac functions and capacitance show the digits chosen with LOW,

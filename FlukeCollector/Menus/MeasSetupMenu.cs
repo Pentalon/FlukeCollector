@@ -148,6 +148,17 @@ internal sealed class MeasSetupMenu
                     break;
                 }
 
+                if (MeterFunctions.IsTemperature(Function))
+                {
+                    // Temperature: LOW, MEDIUM, HIGH on F1, F2, F3.
+                    for (int level = 0; level < ResolutionLabels.Length; level++)
+                    {
+                        labels[level] = new SoftkeyLabel(ResolutionLabels[level], level == _selected, _answered);
+                    }
+
+                    break;
+                }
+
                 for (int i = 0; i < NplcLabels.Length; i++)
                 {
                     labels[i] = new SoftkeyLabel(NplcLabels[i], i == _selected, _answered);
@@ -266,7 +277,9 @@ internal sealed class MeasSetupMenu
                     break;
                 }
 
-                string nplc = NplcValues[index].ToString("0.##", CultureInfo.InvariantCulture);
+                // Temperature has three levels, each with its integration time.
+                double cycles = MeterFunctions.IsTemperature(Function) ? MeterFunctions.TemperatureNplc[index] : NplcValues[index];
+                string nplc = cycles.ToString("0.##", CultureInfo.InvariantCulture);
                 _send($"{MeterFunctions.NplcPrefix(Function)}:NPLC {nplc}");
                 break;
 
@@ -376,7 +389,7 @@ internal sealed class MeasSetupMenu
 
                 if (TryNumber(await _query($"{MeterFunctions.NplcPrefix(Function)}:NPLC?").ConfigureAwait(true), out double nplc))
                 {
-                    selected = NearestNplc(nplc);
+                    selected = MeterFunctions.IsTemperature(Function) ? MeterFunctions.TemperatureLevel(nplc) : NearestNplc(nplc);
                     known = true;
                 }
 
