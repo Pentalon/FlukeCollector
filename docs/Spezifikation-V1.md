@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.29.2 | SET DELAY startet auch bei automatischem Delay mit dem Wert, den das Gerät meldet |
 | 0.29.1 | Hinweisfenster von INSTR SETUP und MEMORY: verweist auf das Beenden des Programms statt auf `Disconnect` |
 | 0.29.0 | INSTR SETUP und MEMORY: Hinweisfenster statt Fernsteuerung |
 | 0.28.1 | R0 und ALPHA: ein unveränderter Wert löst keinen Befehl aus |
@@ -381,6 +382,8 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 - Beantwortet das Gerät eine Abfrage nicht (Befehl in dieser Form unbekannt), sind die Tasten des Untermenüs gedimmt und im Display steht 3 s lang `NOT ANSWERED BY THE METER`. Die Verbindung bleibt bestehen (Neusynchronisieren wie bei der Bereichsabfrage). So zeigt der erste Lauf am Gerät, welche Befehle stimmen
 - Abfragen der Menüs laufen über `MeterSession.QueryAsync`: Sie werden wie die Befehle zwischen zwei Messungen gesendet. Bei langer Messzeit (100 PLC) reagiert das Menü entsprechend verzögert
 - `EXT TRIG` und `# SAMPLES` sind seit 0.12.0 bedienbar, siehe „Trigger und Samples“
+- Am Gerät bestätigt (Joe, 2026-11-15, Version 0.29.1): `SET DELAY` mit 2 s verlangsamt die Messfolge auf diesen Wert, `AUTO DELAY` stellt den schnellen Takt wieder her. Am Gerät steht in SET DELAY nach AUTO DELAY der Wert 0,3 s
+- Startwert von SET DELAY (ab 0.29.2): Das Fenster beginnt mit dem Wert, den das Gerät auf `TRIG:DEL?` meldet, auch bei automatischem Delay. Bis 0.29.1 begann es dann mit 0, das Gerät zeigt dort 0,3 s. Annahme: `TRIG:DEL?` liefert bei automatischem Delay diese 0,3 s, am Gerät noch zu prüfen
 - Das Trigger-Delay ist auf 3 s begrenzt (`MeasSetupMenu.MaxDelaySeconds`), das Gerät ließe 3600 s zu. Grund: Die App wartet höchstens 10 s auf einen Messwert und wertet längeres Warten als ausbleibenden Messwert
 - Das Menü schließt sich bei MEAS SETUP, bei BACK aus der ersten Ebene, bei einem Funktionswechsel, bei Verbindungsverlust und beim Start des Loggings. Während des Loggings lässt es sich nicht öffnen
 - Am Gerät bestätigt (2026-11-13): Die Stellenzahl der App stimmt in allen fünf Auflösungen mit dem Gerät überein
@@ -579,7 +582,7 @@ Ablage:
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)
-- MEAS SETUP am Gerät prüfen: `TRIG:DEL`, `UNIT:TEMP`
+- MEAS SETUP am Gerät prüfen: Startwert von SET DELAY nach AUTO DELAY (Soll 0,3), `UNIT:TEMP`
 - Erledigt (Joe, 2026-11-15, Version 0.29.1): Nach dem Beenden der App während einer Messung mit 100 PLC ist das Gerät bedienbar
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
 - Erledigt (Test 2026-11-10): Mit der geordneten Freigabe sind die Tasten am Gerät nach dem Beenden der App wieder bedienbar

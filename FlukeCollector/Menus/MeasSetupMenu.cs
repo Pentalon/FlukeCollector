@@ -254,7 +254,9 @@ internal sealed class MeasSetupMenu
                 {
                     _send("TRIG:DEL:AUTO ON");
                 }
-                else if (_askDelay(_autoDelay ? 0 : _delay) is { } seconds)
+                // Start value: what the meter reports with TRIG:DEL?, also while
+                // the delay is automatic. The meter itself shows 0.3 s there.
+                else if (_askDelay(_delay) is { } seconds)
                 {
                     seconds = Math.Clamp(seconds, 0, MaxDelaySeconds);
                     _send($"TRIG:DEL {seconds.ToString("0.######", CultureInfo.InvariantCulture)}");
