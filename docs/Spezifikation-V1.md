@@ -251,7 +251,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - Underload (ab 0.27.0): Ohne Signal meldet das Gerät in FREQ den Wert `-9.9E-37` (von Joe am 2026-11-14 aus der gespeicherten Messwertliste abgelesen, bis 0.26.1 zeigte die App dafür `-0.000000 pHz`). Die App wertet Beträge von 9.0E-37 bis 1.0E-36 als Underload (`Reading.IsUnderload`), in jeder Funktion: Anzeige `UNDERLOAD` mit Einheit, in Messwertliste und CSV eine Zeile ohne Wert mit dem Vermerk `underload`, im Plot eine Lücke. In PERIOD meldet das Gerät ohne Signal Überlast. Am Gerät bestätigt (Joe, 2026-11-14, Version 0.27.0, Screenshot): Display `UNDERLOAD Hz`, Liste `underload`
   - Ein Wechsel zwischen FREQ und PERIOD schließt die Seite APERTURE
   - Ohne Signal zeigt das Gerät in FREQ `underload`, in PERIOD `overload` (Fotos)
-  - Die Stellenzahl der App folgt in FREQ und PERIOD nicht der Torzeit (beim 34401A: 10 ms = 4½, 100 ms = 5½, 1 s = 6½ Stellen)
+  - Die Stellenzahl der App folgt in FREQ und PERIOD nicht der Torzeit (beim 34401A: 10 ms = 4½, 100 ms = 5½, 1 s = 6½ Stellen). Am Gerät geprüft (Joe, 2026-11-15, Version 0.29.3, FREQ mit Signal): Auch das Gerät ändert die Stellenzahl mit der Torzeit nicht. App und Gerät zeigen bei allen drei Torzeiten fünf Nachkommastellen, die App stimmt damit überein
 - CAP (ab 0.27.1): Das Gerät zeigt Kapazität mit vier Stellen, auf dem Foto `0.229 mF` im 1-mF-Bereich. Die App lässt deshalb in CAP drei Stellen weg (`ReadingFormatter.CapacitanceDropped`), vorher zeigte sie `0.229000 mF`. Für die übrigen Bereiche ist dieselbe Stellenzahl angenommen (z. B. `47.0 µF` im 100-µF-Bereich). CSV und Plot behalten den vollen Wert. Am Gerät bestätigt (Joe, 2026-11-14, Version 0.27.1)
 - TEMP (ab 0.28.0). Am Gerät bestätigt (Joe, 2026-11-14, Version 0.28.1): Die Softkeys funktionieren. Laut Joe (2026-11-14) öffnen `R0` und `ALPHA` am Gerät eine Werteingabe, `2ND MEAS` zeigt Ohm, `RTD 385` setzt Alpha zurück auf 385:
   - Die Befehle stehen im Programmers Manual: `TEMP:<RTD|FRTD>:TYP PT100_385|PT100_392|CUST1` (Abfrage liefert `385` oder `CUSTOM`), `TEMP:<RTD|FRTD>:ALPH <Wert>` (0,00374 bis 0,00393), `TEMP:<RTD|FRTD>:R0 <Wert>`. Die Einstellungen gibt es je einmal für 2-Draht (`RTD`) und 4-Draht (`FRTD`), die App nimmt die der aktiven Funktion (`MeterFunctions.RtdPrefix`)
@@ -580,7 +580,6 @@ Ablage:
 
 
 - CAP am Gerät prüfen: Stellenzahl der App in anderen Bereichen als 1 mF
-- FREQ/PERIOD am Gerät prüfen: Stellenzahl je Torzeit.
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen.
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
