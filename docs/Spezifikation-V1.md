@@ -212,7 +212,7 @@ Stand der Belegung (`Menus\FunctionKeys.cs`), sichtbar, solange kein Menü offen
   - `FETC?` liefert in diesem Zustand keine Antwort (danach `-102 "Syntax error"` im Fehlerspeicher)
   - `READ?` bei `TRIG:COUN INF` startet einen Dauerlauf: Das Gerät sendet laufend Werte, mit Komma getrennt in einer endlosen Zeile
   - Verworfene Wege: immer im Dauerlauf lesen (Option 1) oder nur bei eingeschaltetem Filter (Option 3). Im Dauerlauf kann die App nichts anderes senden, jeder Befehl braucht einen Neuaufbau der Verbindung, und der Bereich bei Autorange ist nicht mehr abfragbar. Der Dauerlauf bleibt als Möglichkeit für später vermerkt
-- `2ND MEAS` (ab 0.18.0): schaltet in DCV die Zweitmessung ACV ein und aus (`FUNC2 "VOLT:AC"`, `FUNC2 "NONE"`), also den Wechselanteil auf der Gleichspannung. Am Gerät schaltet die Taste der Reihe nach durch die möglichen Zweitmessungen. Für DCV ist hier eine angenommen, welche das Gerät dort anbietet, ist nicht bestätigt
+- `2ND MEAS` (ab 0.18.0): schaltet in DCV die Zweitmessung ACV ein und aus (`FUNC2 "VOLT:AC"`, `FUNC2 "NONE"`), also den Wechselanteil auf der Gleichspannung. Am Gerät schaltet die Taste der Reihe nach durch die möglichen Zweitmessungen. In DCV bietet das Gerät nur ACV an (Joe, 2026-11-15, an der Frontplatte geprüft)
   - Am Gerät getestet (PuTTY, 2026-11-14): `FUNC2?` antwortet auch im ausgeschalteten Zustand, mit `"NONe"`. Nach `FUNC2 "VOLT:AC"` liefert `FUNC2?` `"VOLT:AC"`. `READ?` gibt weiterhin nur den Hauptwert, `FETC2?` danach den Wert der Zweitmessung. Kein Fehler im Fehlerspeicher
   - Die Sitzung fragt `FUNC2?` nach jedem Befehl ab (`Reading.Secondary`), weil ein Funktionswechsel die Zweitmessung abschalten kann. Bei eingeschalteter Zweitmessung holt sie nach jedem `READ?` den zweiten Wert mit `FETC2?` (`Reading.SecondaryValue`)
   - Anzeige: eigene Zeile über dem Messwert, rechtsbündig, z. B. `2ND   18.04000 µV AC`. Der Hauptwert rückt dafür etwas nach unten. Vorsatz und Stellen richten sich nach der Größe des Wertes, weil der Bereich der Zweitmessung nicht abgefragt wird (laut Users Manual immer Autorange)
@@ -581,7 +581,6 @@ Ablage:
 - CAP am Gerät prüfen: Stellenzahl der App in anderen Bereichen als 1 mF
 - FREQ/PERIOD am Gerät prüfen: Stellenzahl je Torzeit.
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
-- `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen.
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)
