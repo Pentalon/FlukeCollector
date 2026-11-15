@@ -126,10 +126,11 @@ internal sealed class MeasSetupMenu
         switch (_page)
         {
             case Page.Top:
-                // Frequency and period have no resolution on the meter: F1 is empty there.
-                labels[0] = MeterFunctions.HasAperture(Function)
-                    ? SoftkeyLabel.None
-                    : new SoftkeyLabel("RESOLUTN\n#DIG PLC", false, MeterFunctions.NplcPrefix(Function) is not null || MeterFunctions.HasDisplayResolution(Function));
+                // Frequency, period, continuity and diode test have no
+                // resolution on the meter: F1 is empty there.
+                labels[0] = MeterFunctions.NplcPrefix(Function) is not null || MeterFunctions.HasDisplayResolution(Function)
+                    ? new SoftkeyLabel("RESOLUTN\n#DIG PLC")
+                    : SoftkeyLabel.None;
                 labels[1] = new SoftkeyLabel("TRIGGER");
                 labels[2] = new SoftkeyLabel("TEMP\nUNITS");
                 labels[3] = new SoftkeyLabel("dBm REF");

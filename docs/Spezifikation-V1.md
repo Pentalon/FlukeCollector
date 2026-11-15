@@ -1,6 +1,6 @@
 # Fluke 8846A Data Collector – Spezifikation Version 1
 
-Stand: 2026-11-10
+Stand: 2026-11-15, Version 1.0.0
 
 ## 1. Ziel
 
@@ -32,7 +32,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 - Schema: Semantic Versioning von Hand, `Hauptversion.Funktion.Korrektur`
 - Die Nummer steht an genau einer Stelle: Zeile `<Version>` in `FlukeCollector.csproj`
 - Die Versionsnummer steht in der Commit-Nachricht (z. B. `v0.6.0 Plot window`). Git-Tags werden nicht verwendet
-- `0.x` während der Entwicklung, `1.0.0`, sobald Stufe 1 + 2 vollständig laufen
+- `0.x` während der Entwicklung, `1.0.0`, sobald Stufe 1 + 2 vollständig laufen. Erreicht am 2026-11-15 (Entscheidung von Joe, nachdem die Prüfpunkte am Gerät abgearbeitet waren)
 - Anzeige im Fenstertitel und im Konfigurationsfenster (`AppInfo.cs` liest die Nummer aus dem Build)
 
 | Version | Inhalt |
@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 1.0.0 | Stufe 1 und 2 vollständig. MEAS SETUP in CONT und DIODE: F1 leer, das Gerät hat dort kein RESOLUTN |
 | 0.32.0 | RESOLUTN in TEMP: LOW, MEDIUM, HIGH über die Integrationszeit, Anzeige mit 1, 2 oder 3 Nachkommastellen |
 | 0.31.0 | RESOLUTN in CAP: MEDIUM und HIGH, die Anzeige der App folgt |
 | 0.30.1 | MEAS SETUP in FREQ und PERIOD: F1 leer, das Gerät hat dort kein RESOLUTN |
@@ -377,7 +378,7 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 
 | Softkey (erste Ebene) | Untermenü | Befehl | Stand |
 |---|---|---|---|
-| F1 `RESOLUTN #DIG PLC` | `4 DIGIT .02 PLC`, `5 DIGIT .2 PLC`, `5 DIGIT 1 PLC`, `6 DIGIT 10 PLC`, `6 DIGIT 100 PLC` | `<Funktion>:NPLC <Wert>`, Abfrage `<Funktion>:NPLC?` | Für DCV, DCI, Ω 2W und Ω 4W. In ACV und ACI stehen stattdessen `LOW`, `MEDIUM`, `HIGH` auf F1, F3, F5 (ab 0.30.0), in CAP `MEDIUM` und `HIGH` auf F3 und F5 (ab 0.31.0), siehe unten. In TEMP `LOW`, `MEDIUM`, `HIGH` auf F1, F2, F3 (ab 0.32.0). In FREQ und PERIOD ist F1 leer, in CONT und DIODE gedimmt |
+| F1 `RESOLUTN #DIG PLC` | `4 DIGIT .02 PLC`, `5 DIGIT .2 PLC`, `5 DIGIT 1 PLC`, `6 DIGIT 10 PLC`, `6 DIGIT 100 PLC` | `<Funktion>:NPLC <Wert>`, Abfrage `<Funktion>:NPLC?` | Für DCV, DCI, Ω 2W und Ω 4W. In ACV und ACI stehen stattdessen `LOW`, `MEDIUM`, `HIGH` auf F1, F3, F5 (ab 0.30.0), in CAP `MEDIUM` und `HIGH` auf F3 und F5 (ab 0.31.0), siehe unten. In TEMP `LOW`, `MEDIUM`, `HIGH` auf F1, F2, F3 (ab 0.32.0). In FREQ, PERIOD, CONT und DIODE ist F1 leer |
 | F2 `TRIGGER` | `EXT TRIG`, `# SAMPLES`, –, `AUTO DELAY`, `SET DELAY` | `TRIG:DEL:AUTO ON`, `TRIG:DEL <s>`, Abfragen `TRIG:DEL:AUTO?`, `TRIG:DEL?`. Triggerquelle und Sample-Zahl führt seit 0.16.0 die App | `EXT TRIG` ist ein eigener Schalter neben der Wahl AUTO DELAY / SET DELAY (so am Gerät, Auskunft 2026-11-13). `# SAMPLES` und `SET DELAY` fragen den Wert in einem kleinen Fenster ab (`NumberForm`) |
 | F3 `TEMP UNITS` | `C`, `F`, `K` | `UNIT:TEMP C\|F\|K`, Abfrage `UNIT:TEMP?` | Befehl aus dem Programmers Manual |
 | F4 `dBm REF` | Liste der Bezugswiderstände, drei sichtbar auf F2–F4, F1 und F5 blättern | `CALC:DBM:REF <Ohm>`, Abfrage `CALC:DBM:REF?` | Befehl steht im Programmers Manual, Werteliste (2 bis 8000 Ω) vom 34401A übernommen. Am Gerät bestätigt (2026-11-13). Ohne sichtbare Wirkung in der App, solange sie keine dBm-Anzeige hat |
@@ -395,6 +396,7 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 - Stellenzahl (ab 0.11.1): Die App fragt `<Funktion>:NPLC?` nach jedem Befehl ab (`Reading.Nplc`) und zeigt so viele Stellen wie das Gerät: 0,02 PLC = 4½ Stellen (zwei Nachkommastellen weniger), 0,2 und 1 PLC = 5½ Stellen (eine weniger), 10 und 100 PLC = 6½ Stellen (`ReadingFormatter.DroppedDigits`). Im 100-mV-Bereich steht bei `4 DIGIT` z. B. `0.02 mV DC`. CSV und Plot behalten den vollen Wert des Geräts. Beantwortet das Gerät die Abfrage nicht, zeigt die App alle Stellen
 - RESOLUTN in den übrigen Funktionen, am Gerät nachgesehen (Joe, 2026-11-15):
   - FREQ: kein RESOLUTN, F1 ist unbelegt. Die App lässt F1 in FREQ und PERIOD seit 0.30.1 leer
+  - CONT und DIODE: kein RESOLUTN, F1 ist in beiden unbelegt. Die App lässt F1 dort seit 1.0.0 leer
   - CAP: `MEDIUM` (F3, zwei Nachkommastellen) und `HIGH` (F5, drei Nachkommastellen), kein LOW. Ab 0.31.0 in der App, am Gerät bestätigt (Joe, 2026-11-15, Version 0.32.0). Am Gerät ausgelesen (PuTTY, 2026-11-15, 1-nF-Bereich): `CAP:RES?` liefert `1E-12` (Bereich / 10^3, HIGH), nach `CAP:RES MAX` `1E-11` (Bereich / 10^2, MEDIUM), kein Fehler. Die App sendet `CAP:RES MAX` für MEDIUM und `CAP:RES MIN` für HIGH, die Anzeige lässt bei MEDIUM eine Stelle weg. Dieselbe Mechanik wie bei ACV (`MeterFunctions.ResolutionCommand`, `ResolutionLevel`, `Reading.DisplayResolution`)
   - TEMP: `LOW`, `MEDIUM`, `HIGH`, laut Joe auf F1, F2, F3. Am Gerät zeigt die Messung damit 1, 2 bzw. 3 Nachkommastellen (Joe, 2026-11-15, mit 100 Ω anstelle des Fühlers)
   - TEMP, Befunde aus PuTTY (2026-11-15): `TEMP:RES?`, `TEMP:RTD:RES?` und `TEMP:NPLC?` ergeben `-102 Syntax error`. `TEMP:RTD:NPLC?` wird beantwortet, mit `10`, und zwar gleich, ob am Gerät vorher LOW, MEDIUM oder HIGH gewählt war. `CONF?` liefert `"TEMP:RTD +0.000000E+00,+1.000000E-03"`, `CONF:TEMP:RTD DEF,0.1` wird mit `-115` abgelehnt. Bei 10 PLC kommt `READ?` mit drei bis vier Nachkommastellen (`-1.0761`, `-1.064`), nach `TEMP:RTD:NPLC 1` mit zwei (`-1.14`): Über die Schnittstelle bestimmt die Integrationszeit die Auflösung
@@ -597,7 +599,6 @@ Ablage:
 
 
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
-- MEAS SETUP, RESOLUTN: In CONT und DIODE ist nicht bekannt, was das Gerät zeigt. In der App ist die Taste dort gedimmt
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Erledigt (Joe, 2026-11-15, Version 0.29.1): Nach dem Beenden der App während einer Messung mit 100 PLC ist das Gerät bedienbar
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden

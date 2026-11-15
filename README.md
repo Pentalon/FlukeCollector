@@ -12,10 +12,12 @@ It runs on Windows 10 and 11, 32 and 64 bit.
 
 ## Status
 
+Version 1.0.0: core functions and configuration of the meter through the keys are complete and checked on the meter.
+
 Working: connection with automatic reconnect, live reading in the front-panel window, logging to CSV and plot with CSV loading in the Analyze window (ANALYZE).
 Function keys and RANGE switch the meter.
 ZERO works. Diagnostic SCPI trace can be switched on in the setup window.
-MEAS SETUP opens a softkey menu like on the meter (resolution, trigger, temperature unit, dBm reference).
+MEAS SETUP opens a softkey menu like on the meter (resolution, trigger, temperature unit, dBm reference, beeper, input impedance).
 Left of the display a list shows the last readings with time, value and remark.
 Debug (setup window): errors the meter reports after a command appear as lines of their own in that list.
 TRIG takes a measurement while the meter waits for an external trigger.
@@ -26,7 +28,7 @@ INSTR SETUP and MEMORY are not remote controlled: the keys show a notice, these 
 
 ## Requirements
 
-- Windows
+- Windows 10 or 11
 - Visual Studio 2026 with the ".NET desktop development" workload
 - .NET 10 SDK
 
