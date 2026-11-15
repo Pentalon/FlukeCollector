@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.29.3 | MEAS SETUP, Seite MORE: Tasten auf F3, F4, F5 wie am Gerät |
 | 0.29.2 | SET DELAY startet auch bei automatischem Delay mit dem Wert, den das Gerät meldet |
 | 0.29.1 | Hinweisfenster von INSTR SETUP und MEMORY: verweist auf das Beenden des Programms statt auf `Disconnect` |
 | 0.29.0 | INSTR SETUP und MEMORY: Hinweisfenster statt Fernsteuerung |
@@ -376,7 +377,7 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 | F2 `TRIGGER` | `EXT TRIG`, `# SAMPLES`, –, `AUTO DELAY`, `SET DELAY` | `TRIG:DEL:AUTO ON`, `TRIG:DEL <s>`, Abfragen `TRIG:DEL:AUTO?`, `TRIG:DEL?`. Triggerquelle und Sample-Zahl führt seit 0.16.0 die App | `EXT TRIG` ist ein eigener Schalter neben der Wahl AUTO DELAY / SET DELAY (so am Gerät, Auskunft 2026-11-13). `# SAMPLES` und `SET DELAY` fragen den Wert in einem kleinen Fenster ab (`NumberForm`) |
 | F3 `TEMP UNITS` | `C`, `F`, `K` | `UNIT:TEMP C\|F\|K`, Abfrage `UNIT:TEMP?` | Befehl aus dem Programmers Manual |
 | F4 `dBm REF` | Liste der Bezugswiderstände, drei sichtbar auf F2–F4, F1 und F5 blättern | `CALC:DBM:REF <Ohm>`, Abfrage `CALC:DBM:REF?` | Befehl steht im Programmers Manual, Werteliste (2 bis 8000 Ω) vom 34401A übernommen. Am Gerät bestätigt (2026-11-13). Ohne sichtbare Wirkung in der App, solange sie keine dBm-Anzeige hat |
-| F5 `MORE` (ab 0.14.0) | `BEEP ON`, `CONTIN OHMS`, `HIGH INPUT Z` (Belegung laut Joe, 2026-11-13) | `SYST:BEEP:STAT ON\|OFF`, `VOLT:IMP:AUTO ON\|OFF`, Abfragen mit `?` | Beide Schalter sind invers, solange sie eingeschaltet sind. `CONTIN OHMS` ist gedimmt: Das Programmers Manual nennt keinen Befehl für die Durchgangsschwelle (am Gerät 1, 10, 100, 1000 Ω). Ein Tooltip über der Beschriftung im Display und über der Taste F2 sagt das (ab 0.14.1, `SoftkeyLabel.Tip`) |
+| F5 `MORE` (ab 0.14.0) | –, –, `BEEP ON`, `CONTIN OHMS`, `HIGH INPUT Z` auf F3, F4, F5 (Positionen laut Joe, 2026-11-15, ab 0.29.3; bis 0.29.2 lagen sie auf F1 bis F3) | `SYST:BEEP:STAT ON\|OFF`, `VOLT:IMP:AUTO ON\|OFF`, Abfragen mit `?` | Beide Schalter sind invers, solange sie eingeschaltet sind. `CONTIN OHMS` ist gedimmt: Das Programmers Manual nennt keinen Befehl für die Durchgangsschwelle (am Gerät 1, 10, 100, 1000 Ω). Ein Tooltip über der Beschriftung im Display und über der Taste F4 sagt das (ab 0.14.1, `SoftkeyLabel.Tip`) |
 
 - Die aktive Einstellung wird nie angenommen: Beim Öffnen eines Untermenüs und nach jedem Tastendruck fragt die App das Gerät und zeigt, was es antwortet
 - Beantwortet das Gerät eine Abfrage nicht (Befehl in dieser Form unbekannt), sind die Tasten des Untermenüs gedimmt und im Display steht 3 s lang `NOT ANSWERED BY THE METER`. Die Verbindung bleibt bestehen (Neusynchronisieren wie bei der Bereichsabfrage). So zeigt der erste Lauf am Gerät, welche Befehle stimmen
@@ -580,7 +581,7 @@ Ablage:
 - FREQ/PERIOD am Gerät prüfen: Stellenzahl je Torzeit.
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
 - `2ND MEAS`: Welche Zweitmessungen bietet das Gerät in DCV an (angenommen: nur ACV)
-- MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
+- MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)
 - Erledigt (Joe, 2026-11-15, Version 0.29.1): Nach dem Beenden der App während einer Messung mit 100 PLC ist das Gerät bedienbar

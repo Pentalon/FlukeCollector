@@ -155,13 +155,14 @@ internal sealed class MeasSetupMenu
                 break;
 
             case Page.More:
-                // Each switch is shown inverse while it is on, like on the meter.
-                labels[0] = new SoftkeyLabel("BEEP\nON", _beeper == true, _beeper is not null);
+                // On F3, F4, F5 like on the meter (2026-11-15). Each switch is
+                // shown inverse while it is on.
+                labels[2] = new SoftkeyLabel("BEEP\nON", _beeper == true, _beeper is not null);
 
                 // The command set of the meter has no command for the continuity
                 // threshold. The tooltip says so.
-                labels[1] = new SoftkeyLabel("CONTIN\nOHMS", false, false, UiText.TipContinOhms);
-                labels[2] = new SoftkeyLabel("HIGH\nINPUT Z", _highInputZ == true, _highInputZ is not null);
+                labels[3] = new SoftkeyLabel("CONTIN\nOHMS", false, false, UiText.TipContinOhms);
+                labels[4] = new SoftkeyLabel("HIGH\nINPUT Z", _highInputZ == true, _highInputZ is not null);
                 break;
 
             case Page.DbmRef:
@@ -273,11 +274,11 @@ internal sealed class MeasSetupMenu
                 break;
 
             case Page.More:
-                if (index == 0)
+                if (index == 2)
                 {
                     _send(_beeper == true ? "SYST:BEEP:STAT OFF" : "SYST:BEEP:STAT ON");
                 }
-                else
+                else if (index == 4)
                 {
                     _send(_highInputZ == true ? "VOLT:IMP:AUTO OFF" : "VOLT:IMP:AUTO ON");
                 }
