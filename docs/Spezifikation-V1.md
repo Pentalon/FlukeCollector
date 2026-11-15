@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 0.30.1 | MEAS SETUP in FREQ und PERIOD: F1 leer, das Gerät hat dort kein RESOLUTN |
 | 0.30.0 | RESOLUTN in ACV und ACI: LOW, MEDIUM, HIGH, die Anzeige der App folgt |
 | 0.29.3 | MEAS SETUP, Seite MORE: Tasten auf F3, F4, F5 wie am Gerät |
 | 0.29.2 | SET DELAY startet auch bei automatischem Delay mit dem Wert, den das Gerät meldet |
@@ -390,6 +391,10 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 - Das Menü schließt sich bei MEAS SETUP, bei BACK aus der ersten Ebene, bei einem Funktionswechsel, bei Verbindungsverlust und beim Start des Loggings. Während des Loggings lässt es sich nicht öffnen
 - Am Gerät bestätigt (2026-11-13): Die Stellenzahl der App stimmt in allen fünf Auflösungen mit dem Gerät überein
 - Stellenzahl (ab 0.11.1): Die App fragt `<Funktion>:NPLC?` nach jedem Befehl ab (`Reading.Nplc`) und zeigt so viele Stellen wie das Gerät: 0,02 PLC = 4½ Stellen (zwei Nachkommastellen weniger), 0,2 und 1 PLC = 5½ Stellen (eine weniger), 10 und 100 PLC = 6½ Stellen (`ReadingFormatter.DroppedDigits`). Im 100-mV-Bereich steht bei `4 DIGIT` z. B. `0.02 mV DC`. CSV und Plot behalten den vollen Wert des Geräts. Beantwortet das Gerät die Abfrage nicht, zeigt die App alle Stellen
+- RESOLUTN in den übrigen Funktionen, am Gerät nachgesehen (Joe, 2026-11-15):
+  - FREQ: kein RESOLUTN, F1 ist unbelegt. Die App lässt F1 in FREQ und PERIOD seit 0.30.1 leer
+  - CAP: `MEDIUM` (F3, zwei Nachkommastellen) und `HIGH` (F5, drei Nachkommastellen), kein LOW. In der App noch gedimmt, der Befehl ist nicht bekannt
+  - TEMP: `LOW`, `MEDIUM`, `HIGH`, laut Joe auf F1, F2, F3 (Positionen noch zu bestätigen). In der App noch gedimmt, der Befehl ist nicht bekannt
 - RESOLUTN in ACV und ACI (ab 0.30.0). Am Gerät bestätigt (Joe, 2026-11-15, Version 0.30.0): funktioniert wie am Gerät:
   - Am Gerät zeigt RESOLUTN in ACV die Tasten `LOW` (F1), `MEDIUM` (F3), `HIGH` (F5), HIGH ist die Vorgabe (Joe, 2026-11-15)
   - Laut Programmers Manual misst das Gerät Wechselgrößen immer mit 6½ Stellen, die Auflösung wirkt nur auf die Anzeige. Messzeit, CSV und Plot ändern sich nicht
@@ -588,7 +593,7 @@ Ablage:
 
 
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
-- MEAS SETUP, RESOLUTN: Was das Gerät in FREQ, CAP, TEMP unter RESOLUTN zeigt, ist nicht bekannt. In der App ist die Taste dort gedimmt
+- MEAS SETUP, RESOLUTN in CAP und TEMP: Befehle am Gerät ermitteln (PuTTY), Positionen der Tasten in TEMP bestätigen. In CONT und DIODE ist nicht bekannt, was das Gerät zeigt
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Erledigt (Joe, 2026-11-15, Version 0.29.1): Nach dem Beenden der App während einer Messung mit 100 PLC ist das Gerät bedienbar
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
