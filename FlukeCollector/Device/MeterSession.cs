@@ -572,7 +572,7 @@ internal sealed class MeterSession
         string math = string.Empty;
         double acFilter = double.NaN;
         double aperture = double.NaN;
-        int? acResolution = null;
+        int? displayResolution = null;
         bool? rtd385 = null;
         double rtdR0 = double.NaN;
         double rtdAlpha = double.NaN;
@@ -665,14 +665,14 @@ internal sealed class MeterSession
                 (range, autoRange) = await QueryRangeAsync(client, function, ct).ConfigureAwait(false);
 
                 // Asked together with the range: the level follows from both.
-                acResolution = await QueryAcResolutionAsync(client, function, range, ct).ConfigureAwait(false);
+                displayResolution = await QueryDisplayResolutionAsync(client, function, range, ct).ConfigureAwait(false);
                 rangeCheckedAt = started;
                 refresh = false;
             }
 
             if (statusDue)
             {
-                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary, double.NaN, math, acFilter, diodeVolts, diodeAmps, aperture, rtd385, rtdR0, rtdAlpha, acResolution));
+                StatusReceived?.Invoke(new Reading(DateTime.Now, double.NaN, function, range, autoRange, zero, tempUnit, nplc, external, false, analogFilter, secondary, double.NaN, math, acFilter, diodeVolts, diodeAmps, aperture, rtd385, rtdR0, rtdAlpha, displayResolution));
             }
 
             // What starts this measurement? With external trigger and no trigger
@@ -709,7 +709,7 @@ internal sealed class MeterSession
                 ? double.NaN
                 : await QuerySecondaryValueAsync(client, ct).ConfigureAwait(false);
 
-            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue, math, acFilter, diodeVolts, diodeAmps, aperture, rtd385, rtdR0, rtdAlpha, acResolution);
+            var reading = new Reading(DateTime.Now, value, function, range, autoRange, zero, tempUnit, nplc, external, first, analogFilter, secondary, secondaryValue, math, acFilter, diodeVolts, diodeAmps, aperture, rtd385, rtdR0, rtdAlpha, displayResolution);
             ReadingReceived?.Invoke(reading);
 
             if (!external)
@@ -988,10 +988,10 @@ internal sealed class MeterSession
     }
 
     /// <summary>
-    /// Digits an ac function displays: 0 = LOW, 1 = MEDIUM, 2 = HIGH. Null
+    /// Digits an ac function or capacitance displays: 0 = LOW, 1 = MEDIUM, 2 = HIGH. Null
     /// for other functions and when the meter does not answer.
     /// </summary>
-    private async Task<int?> QueryAcResolutionAsync(ScpiClient client, string function, double range, CancellationToken ct)
+    private async Task<int?> QueryDisplayResolutionAsync(ScpiClient client, string function, double range, CancellationToken ct)
     {
         if (!MeterFunctions.HasDisplayResolution(function))
         {
@@ -999,7 +999,7 @@ internal sealed class MeterSession
         }
 
         double resolution = await QueryNumberAsync(client, MeterFunctions.ResolutionQuery(function), ct).ConfigureAwait(false);
-        return MeterFunctions.ResolutionLevel(resolution, range);
+        return MeterFunctions.ResolutionLevel(function, resolution, range);
     }
 
     /// <summary>Gate time of frequency or period in seconds. NaN for other functions and when the meter does not answer.</summary>

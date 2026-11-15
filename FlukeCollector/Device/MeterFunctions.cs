@@ -305,36 +305,58 @@ internal static class MeterFunctions
     public static bool HasAcFilter(string function) => function is "VOLT:AC" or "CURR:AC";
 
     /// <summary>
-    /// AC volts and AC current always measure with 6 1/2 digits. RESOLUTN
-    /// there (LOW, MEDIUM, HIGH) only sets how many digits are displayed.
+    /// AC volts, AC current and capacitance have no integration time to
+    /// choose. RESOLUTN there (LOW, MEDIUM, HIGH) only sets how many digits
+    /// are displayed; capacitance has MEDIUM and HIGH only.
     /// </summary>
-    public static bool HasDisplayResolution(string function) => function is "VOLT:AC" or "CURR:AC";
+    public static bool HasDisplayResolution(string function) => function is "VOLT:AC" or "CURR:AC" or "CAP";
+
+    /// <summary>Coarsest level a function offers: 0 = LOW, for capacitance 1 = MEDIUM. The finest is always 2 = HIGH.</summary>
+    public static int LowestResolutionLevel(string function) => function == "CAP" ? 1 : 0;
+
+    // Digits of the finest resolution, as the power of ten between range and
+    // resolution: ac 6 (100 mV range: 1E-7), capacitance 3 (1 nF range: 1E-12).
+    private static int FinestResolutionDigits(string function) => function == "CAP" ? 3 : 6;
 
     public static string ResolutionQuery(string function) => $"{function}:RES?";
 
     /// <summary>
-    /// Sets the displayed digits of an ac function: level 0 = LOW, 1 = MEDIUM,
-    /// 2 = HIGH. The meter takes the resolution in the unit of the function:
-    /// MAX is the coarsest (range / 10^4), MIN the finest (range / 10^6).
-    /// MEDIUM lies between them and needs the range.
+    /// Sets the displayed digits: level 0 = LOW, 1 = MEDIUM, 2 = HIGH. The
+    /// meter takes the resolution in the unit of the function: MIN is the
+    /// finest, MAX the coarsest the function offers. MEDIUM of the ac
+    /// functions lies between them and needs the range.
     /// </summary>
-    public static string ResolutionCommand(string function, int level, double range) => level switch
+    public static string ResolutionCommand(string function, int level, double range)
     {
-        0 => $"{function}:RES MAX",
-        2 => $"{function}:RES MIN",
-        _ => $"{function}:RES {(range * 1e-5).ToString("0.###E+0", CultureInfo.InvariantCulture)}",
-    };
+        if (level >= 2)
+        {
+            return $"{function}:RES MIN";
+        }
+
+        if (level <= LowestResolutionLevel(function))
+        {
+            return $"{function}:RES MAX";
+        }
+
+        double resolution = range * Math.Pow(10, -(FinestResolutionDigits(function) - 1));
+        return $"{function}:RES {resolution.ToString("0.###E+0", CultureInfo.InvariantCulture)}";
+    }
+
+    /// <summary>True when the command for this level needs the range (MEDIUM of the ac functions).</summary>
+    public static bool ResolutionNeedsRange(string function, int level) =>
+        level < 2 && level > LowestResolutionLevel(function);
 
     /// <summary>Level 0..2 from the resolution and the range the meter reports. Null when one of them is unknown.</summary>
-    public static int? ResolutionLevel(double resolution, double range)
+    public static int? ResolutionLevel(string function, double resolution, double range)
     {
         if (!(resolution > 0) || !(range > 0))
         {
             return null;
         }
 
-        double digits = -Math.Log10(resolution / range);
-        return digits < 4.5 ? 0 : digits < 5.5 ? 1 : 2;
+        double below = FinestResolutionDigits(function) + Math.Log10(resolution / range); // 0 = finest, 1 = one digit less
+        int level = below < 0.5 ? 2 : below < 1.5 ? 1 : 0;
+        return Math.Max(level, LowestResolutionLevel(function));
     }
 
     public const string AcFilterQuery = "DET:BAND?";

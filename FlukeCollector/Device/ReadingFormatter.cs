@@ -45,10 +45,15 @@ internal static class ReadingFormatter
 
         // Like the meter: a short integration time shows fewer digits, and
         // capacitance has four digits in every range (0.229 mF in the 1 mF range).
-        // The ac functions show the digits chosen with LOW, MEDIUM, HIGH.
+        // The ac functions and capacitance show the digits chosen with LOW,
+        // MEDIUM, HIGH: one digit less per level below HIGH.
         int dropped = reading.Function == "CAP" ? CapacitanceDropped
-            : reading.AcResolution is { } level ? 2 - Math.Clamp(level, 0, 2)
-            : DroppedDigits(reading.Nplc);
+            : reading.DisplayResolution is null ? DroppedDigits(reading.Nplc)
+            : 0;
+        if (reading.DisplayResolution is { } level)
+        {
+            dropped += 2 - Math.Clamp(level, 0, 2);
+        }
 
         if (!scalable)
         {

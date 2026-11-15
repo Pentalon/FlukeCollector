@@ -21,9 +21,9 @@ namespace FlukeCollector.Device;
 /// <param name="Rtd385">Temperature: true while the meter uses the standard RTD type PT100 385, false for a custom type. Null in other functions or when the meter did not report it.</param>
 /// <param name="RtdR0">Temperature: resistance of the RTD at 0 °C in Ohm. NaN in other functions or when unknown.</param>
 /// <param name="RtdAlpha">Temperature: alpha of the RTD, e.g. 0.00385055. NaN like <paramref name="RtdR0"/>.</param>
-/// <param name="AcResolution">AC volts and AC current: digits the meter displays, 0 = LOW (4 1/2), 1 = MEDIUM (5 1/2), 2 = HIGH (6 1/2). Null in other functions or when unknown.</param>
+/// <param name="DisplayResolution">AC volts, AC current and capacitance: digits the meter displays, 0 = LOW, 1 = MEDIUM, 2 = HIGH (capacitance has MEDIUM and HIGH only). Null in other functions or when unknown.</param>
 /// <param name="AnalogFilter">State of the analog filter of the function. Null when the function has none or the meter did not report it.</param>
-internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C', double Nplc = double.NaN, bool ExternalTrigger = false, bool Triggered = false, bool? AnalogFilter = null, string? Secondary = null, double SecondaryValue = double.NaN, string MathFunction = "", double AcFilter = double.NaN, double DiodeVolts = double.NaN, double DiodeAmps = double.NaN, double Aperture = double.NaN, bool? Rtd385 = null, double RtdR0 = double.NaN, double RtdAlpha = double.NaN, int? AcResolution = null)
+internal readonly record struct Reading(DateTime Timestamp, double Value, string Function, double Range = double.NaN, bool AutoRange = true, bool Zero = false, char TempUnit = 'C', double Nplc = double.NaN, bool ExternalTrigger = false, bool Triggered = false, bool? AnalogFilter = null, string? Secondary = null, double SecondaryValue = double.NaN, string MathFunction = "", double AcFilter = double.NaN, double DiodeVolts = double.NaN, double DiodeAmps = double.NaN, double Aperture = double.NaN, bool? Rtd385 = null, double RtdR0 = double.NaN, double RtdAlpha = double.NaN, int? DisplayResolution = null)
 {
     /// <summary>The meter reports 9.9E+37 for an overload.</summary>
     public bool IsOverload => Math.Abs(Value) >= 9.0e37;

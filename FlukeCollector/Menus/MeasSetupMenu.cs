@@ -42,8 +42,9 @@ internal sealed class MeasSetupMenu
         "4 DIGIT\n.02 PLC", "5 DIGIT\n.2 PLC", "5 DIGIT\n1 PLC", "6 DIGIT\n10 PLC", "6 DIGIT\n100 PLC",
     };
 
-    // Resolution of the ac functions: the keys F1, F3, F5 and their level 0..2.
-    private static readonly string[] AcResolutionLabels = { "LOW", "MEDIUM", "HIGH" };
+    // Resolution of the ac functions and capacitance: the keys F1, F3, F5 and
+    // their level 0..2. Capacitance has no LOW, F1 is empty there.
+    private static readonly string[] ResolutionLabels = { "LOW", "MEDIUM", "HIGH" };
 
     private const string TempUnits = "CFK";
 
@@ -138,10 +139,10 @@ internal sealed class MeasSetupMenu
             case Page.Resolution:
                 if (MeterFunctions.HasDisplayResolution(Function))
                 {
-                    // AC functions: LOW, MEDIUM, HIGH on F1, F3, F5 like on the meter.
-                    for (int level = 0; level < AcResolutionLabels.Length; level++)
+                    // LOW, MEDIUM, HIGH on F1, F3, F5 like on the meter.
+                    for (int level = MeterFunctions.LowestResolutionLevel(Function); level < ResolutionLabels.Length; level++)
                     {
-                        labels[level * 2] = new SoftkeyLabel(AcResolutionLabels[level], level * 2 == _selected, _answered);
+                        labels[level * 2] = new SoftkeyLabel(ResolutionLabels[level], level * 2 == _selected, _answered);
                     }
 
                     break;
@@ -254,7 +255,8 @@ internal sealed class MeasSetupMenu
                 {
                     // MEDIUM is a value relative to the range, so the range is asked right now.
                     double acRange = double.NaN;
-                    if (index == 2 && !TryNumber(await _query($"{Function}:RANG?").ConfigureAwait(true), out acRange))
+                    if (MeterFunctions.ResolutionNeedsRange(Function, index / 2)
+                        && !TryNumber(await _query($"{Function}:RANG?").ConfigureAwait(true), out acRange))
                     {
                         NotAnswered?.Invoke();
                         return;
@@ -363,7 +365,7 @@ internal sealed class MeasSetupMenu
                     await Task.WhenAll(resolution, acRange).ConfigureAwait(true);
                     if (TryNumber(resolution.Result, out double volts)
                         && TryNumber(acRange.Result, out double full)
-                        && MeterFunctions.ResolutionLevel(volts, full) is { } level)
+                        && MeterFunctions.ResolutionLevel(Function, volts, full) is { } level)
                     {
                         selected = level * 2;
                         known = true;
