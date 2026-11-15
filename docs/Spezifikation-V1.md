@@ -390,7 +390,7 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 - Das Menü schließt sich bei MEAS SETUP, bei BACK aus der ersten Ebene, bei einem Funktionswechsel, bei Verbindungsverlust und beim Start des Loggings. Während des Loggings lässt es sich nicht öffnen
 - Am Gerät bestätigt (2026-11-13): Die Stellenzahl der App stimmt in allen fünf Auflösungen mit dem Gerät überein
 - Stellenzahl (ab 0.11.1): Die App fragt `<Funktion>:NPLC?` nach jedem Befehl ab (`Reading.Nplc`) und zeigt so viele Stellen wie das Gerät: 0,02 PLC = 4½ Stellen (zwei Nachkommastellen weniger), 0,2 und 1 PLC = 5½ Stellen (eine weniger), 10 und 100 PLC = 6½ Stellen (`ReadingFormatter.DroppedDigits`). Im 100-mV-Bereich steht bei `4 DIGIT` z. B. `0.02 mV DC`. CSV und Plot behalten den vollen Wert des Geräts. Beantwortet das Gerät die Abfrage nicht, zeigt die App alle Stellen
-- RESOLUTN in ACV und ACI (ab 0.30.0), mit simuliertem Gerät getestet:
+- RESOLUTN in ACV und ACI (ab 0.30.0). Am Gerät bestätigt (Joe, 2026-11-15, Version 0.30.0): funktioniert wie am Gerät:
   - Am Gerät zeigt RESOLUTN in ACV die Tasten `LOW` (F1), `MEDIUM` (F3), `HIGH` (F5), HIGH ist die Vorgabe (Joe, 2026-11-15)
   - Laut Programmers Manual misst das Gerät Wechselgrößen immer mit 6½ Stellen, die Auflösung wirkt nur auf die Anzeige. Messzeit, CSV und Plot ändern sich nicht
   - Befehl `<Funktion>:RES`, Auflösung in der Einheit der Funktion. Am Gerät ausgelesen (PuTTY, 2026-11-15, ACV im 100-mV-Bereich): `VOLT:AC:RES?` liefert `1E-07` (Bereich / 10^6, HIGH), nach `VOLT:AC:RES MAX` `1E-05` (Bereich / 10^4, LOW), kein Fehler
@@ -588,7 +588,7 @@ Ablage:
 
 
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
-- MEAS SETUP, RESOLUTN am Gerät prüfen: LOW/MEDIUM/HIGH aus der App in ACV und ACI, Verhalten bei Autorange. Was das Gerät in FREQ, CAP, TEMP unter RESOLUTN zeigt, ist nicht bekannt
+- MEAS SETUP, RESOLUTN: Was das Gerät in FREQ, CAP, TEMP unter RESOLUTN zeigt, ist nicht bekannt. In der App ist die Taste dort gedimmt
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Erledigt (Joe, 2026-11-15, Version 0.29.1): Nach dem Beenden der App während einer Messung mit 100 PLC ist das Gerät bedienbar
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
