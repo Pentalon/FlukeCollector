@@ -460,7 +460,7 @@ Verhalten der App:
 - CSV: Zeilen ohne Wert mit Vermerk `no reading`, der erste Wert danach mit `resumed`
 - Der in 0.10.4 eingebaute Versuch, das Gerät auf derselben Verbindung zu befragen, ist wieder entfernt, weil es dort nicht antwortet
 
-Noch nicht geprüft: ob das Gerät bei festem Bereich und offenem Eingang sofort Überlast meldet, statt zu hängen.
+Fester Bereich (Joe, 2026-11-15, Version 0.29.3): Bei festem Bereich und offenem Eingang hängt `READ?` nicht. DCV liefert laufend kleine Messwerte, Ω meldet in jedem festen Bereich sofort `OVERLOAD`, auch über längere Zeit kein „No reading“. Das Ausbleiben der Antwort betrifft damit nur Autorange.
 
 ### Verbindungsabbruch
 
@@ -575,7 +575,6 @@ Ablage:
 
 ## 13. Offene Punkte
 
-- Am Gerät prüfen: Meldet es bei festem Bereich und offenem Eingang sofort Überlast, oder hängt `READ?` auch dann
 
 
 - CAP am Gerät prüfen: Stellenzahl der App in anderen Bereichen als 1 mF
