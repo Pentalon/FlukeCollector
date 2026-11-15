@@ -390,6 +390,7 @@ Softkey-Menü in `Menus\MeasSetupMenu.cs`, Aufbau nach Fotos des Geräts vom 202
 - Stellenzahl (ab 0.11.1): Die App fragt `<Funktion>:NPLC?` nach jedem Befehl ab (`Reading.Nplc`) und zeigt so viele Stellen wie das Gerät: 0,02 PLC = 4½ Stellen (zwei Nachkommastellen weniger), 0,2 und 1 PLC = 5½ Stellen (eine weniger), 10 und 100 PLC = 6½ Stellen (`ReadingFormatter.DroppedDigits`). Im 100-mV-Bereich steht bei `4 DIGIT` z. B. `0.02 mV DC`. CSV und Plot behalten den vollen Wert des Geräts. Beantwortet das Gerät die Abfrage nicht, zeigt die App alle Stellen
 - Am Gerät bestätigt (Joe, 2026-11-15, Version 0.29.1): RESOLUTN in DCI und Ω, alle fünf Stufen. Die gewählte Stufe wird invers, die Stellenzahl folgt, die Messzeit nimmt entsprechend zu und ab, auch bei 100 PLC kommen Messwerte
 - Am Gerät bestätigt (2026-11-13, DCV): `VOLT:DC:NPLC 0.02` stellt das Gerät auf 4½ Stellen, die Abfrage `VOLT:DC:NPLC?` wird beantwortet (Auswahl im Menü erscheint invers)
+- Am Gerät bestätigt (Joe, 2026-11-15, Version 0.29.2): TEMP UNITS schaltet `C`, `F` und `K`, die Anzeige zeigt die Einheit, die Messwertliste vermerkt `unit F` bzw. `unit K`
 - Temperatureinheit: Die App fragt `UNIT:TEMP?` nach jedem Befehl ab, solange eine Temperaturfunktion aktiv ist (`Reading.TempUnit`). Anzeige und Plot zeigen `°C`, `°F` oder `K`. Die CSV hat keine Spalte für die Einheit, deshalb steht bei °F und K in jeder Zeile der Vermerk `unit F` bzw. `unit K`. Beim Laden einer Datei bestimmt dieser Vermerk die Einheit (`ReadingFormatter.UnitForRow`)
 - `BEEP ON` betrifft laut Users Manual den Ton beim Grenzwerttest und beim Diodentest. Der Fehlerton im Fernbetrieb (z. B. bei einem unbekannten Befehl) und der Ton beim Durchgangstest bleiben
 - `HIGH INPUT Z`: aus = 10 MΩ in allen DCV-Bereichen, ein = über 10 GΩ in den Bereichen bis 10 V. Bei offenem Eingang wandert die Anzeige dann stärker
@@ -582,7 +583,6 @@ Ablage:
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)
-- MEAS SETUP am Gerät prüfen: `UNIT:TEMP`
 - Erledigt (Joe, 2026-11-15, Version 0.29.1): Nach dem Beenden der App während einer Messung mit 100 PLC ist das Gerät bedienbar
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
 - Erledigt (Test 2026-11-10): Mit der geordneten Freigabe sind die Tasten am Gerät nach dem Beenden der App wieder bedienbar
