@@ -579,6 +579,7 @@ Ablage:
 - MEAS SETUP: Menü RESOLUTN in ACV und den übrigen Funktionen. Auf der Seite `MORE` die Positionen der Softkeys (angenommen F1 bis F3) und die Befehle `SYST:BEEP:STAT`, `VOLT:IMP:AUTO` am Gerät prüfen
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Am Gerät prüfen: Impuls an der Triggerbuchse bei eingeschaltetem EXT TRIG (Auslösen per TRIG-Taste der App ist bestätigt)
-- MEAS SETUP am Gerät prüfen: `TRIG:DEL`, `UNIT:TEMP`. Beenden der App während einer Messung mit 100 PLC (Freigabe der Tasten)
+- MEAS SETUP am Gerät prüfen: `TRIG:DEL`, `UNIT:TEMP`
+- Erledigt (Joe, 2026-11-15, Version 0.29.1): Nach dem Beenden der App während einer Messung mit 100 PLC ist das Gerät bedienbar
 - Erledigt (Test 2026-11-10): Nach gezogenem und wieder gestecktem LAN-Kabel verbindet die App von selbst wieder, das Gerät nimmt die neue Verbindung an. Erkennung und Wiederverbindung dauern jeweils mehrere Sekunden
 - Erledigt (Test 2026-11-10): Mit der geordneten Freigabe sind die Tasten am Gerät nach dem Beenden der App wieder bedienbar
