@@ -372,7 +372,7 @@ Offset (ab 1.2.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 - Verworfen: die Kurve mit der Maus im Diagramm ziehen. Das kollidiert mit dem Verschieben und Zoomen von ScottPlot
 - Geprüft: Datenmodell, Legendentext und Zuordnung Schieber zu Offset im Testprogramm, das Fenster typgeprüft wie unten beschrieben
 
-Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm ungeprüft: Farbtasten, Farbschema, Legende, Achsenbeschriftung.
+Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm bestätigt von Joe am 2026-11-16 (Versionen 1.1.0 bis 1.3.0).
 
 Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert des sichtbaren Ausschnitts, Grenzwertlinien.
 
