@@ -139,7 +139,7 @@
     <value>Save PNG...</value>
   </data>
   <data name="PlotNoData" xml:space="preserve">
-    <value>No logged data - press Start to begin logging</value>
+    <value>No data - press Start to log, or choose a channel and open a CSV file</value>
   </data>
   <data name="PlotReadoutHint" xml:space="preserve">
     <value>Move the mouse over the plot to read values. Mouse functions: button ?</value>
@@ -151,7 +151,7 @@
     <value>Open CSV...</value>
   </data>
   <data name="PlotLive" xml:space="preserve">
-    <value>Live</value>
+    <value>live</value>
   </data>
   <data name="PlotAxisLabel" xml:space="preserve">
     <value>Y axis:</value>
@@ -168,12 +168,6 @@
   <data name="TipPlotRelative" xml:space="preserve">
     <value>Y axis shows only the range of the data: smallest changes become visible</value>
   </data>
-  <data name="PlotModeFile" xml:space="preserve">
-    <value>loaded file</value>
-  </data>
-  <data name="PlotModeLive" xml:space="preserve">
-    <value>live</value>
-  </data>
   <data name="ErrorOpenCsv" xml:space="preserve">
     <value>The file could not be read.</value>
   </data>
@@ -189,11 +183,12 @@
   <data name="LogRows" xml:space="preserve">
     <value>rows</value>
   </data>
-  <data name="PlotShowDate" xml:space="preserve">
-    <value>Date on time axis</value>
-  </data>
   <data name="PlotHelp" xml:space="preserve">
-    <value>Mouse wheel: zoom both axes
+    <value>Channels CH1 to CH4: four curves in one plot, each starting at time 0.
+CH1 is the channel of the logging. Click a channel, then Open CSV loads a file into it.
+All channels have to hold the same quantity. The cursor reads the chosen channel.
+
+Mouse wheel: zoom both axes
 Mouse wheel over the Y axis, or Shift + wheel: zoom Y only
 Mouse wheel over the time axis, or Ctrl + wheel: zoom time only
 Drag with the left button: move
@@ -294,5 +289,37 @@ Their names on the meter have to be read out first.</value>
     <value>{0} is not remote controlled by this program. Use the {0} key on the meter itself.
 
 While the program is running, the keys of the meter are locked. To change something there, exit the program first. Start it again afterwards.</value>
+  </data>
+  <data name="PlotDark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="TipPlotDark" xml:space="preserve">
+    <value>Dark grey plot with light curves, or white plot</value>
+  </data>
+  <data name="PlotTimeAxis" xml:space="preserve">
+    <value>Time since start</value>
+  </data>
+  <data name="PlotFirstIsLogging" xml:space="preserve">
+    <value>CH1 belongs to the running logging. Choose CH2, CH3 or CH4 for a file.</value>
+  </data>
+  <data name="ErrorCsvOtherQuantity" xml:space="preserve">
+    <value>The file holds {0}, but {2} holds {1}.
+
+Only readings of the same quantity can be laid on top of each other.</value>
+  </data>
+  <data name="PlotMismatch" xml:space="preserve">
+    <value>CH1 measures {0}, the loaded channels hold {1}</value>
+  </data>
+  <data name="PlotLoaded" xml:space="preserve">
+    <value>{0}: {1} loaded</value>
+  </data>
+  <data name="PlotChannelEmpty" xml:space="preserve">
+    <value>empty</value>
+  </data>
+  <data name="TipChannel" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="TipChannelLogging" xml:space="preserve">
+    <value>channel of the logging</value>
   </data>
 </root>

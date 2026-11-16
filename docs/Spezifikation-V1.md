@@ -1,6 +1,6 @@
 # Fluke 8846A Data Collector – Spezifikation Version 1
 
-Stand: 2026-11-15, Version 1.0.0
+Stand: 2026-11-16, Version 1.1.0
 
 ## 1. Ziel
 
@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 1.1.0 | Analyze-Fenster mit vier Kanälen `CH1` bis `CH4` in einem Diagramm, Zeitachse „Zeit seit Start“, dunkles Farbschema, Legende |
 | 1.0.0 | Stufe 1 und 2 vollständig. MEAS SETUP in CONT und DIODE: F1 leer, das Gerät hat dort kein RESOLUTN |
 | 0.32.0 | RESOLUTN in TEMP: LOW, MEDIUM, HIGH über die Integrationszeit, Anzeige mit 1, 2 oder 3 Nachkommastellen |
 | 0.31.0 | RESOLUTN in CAP: MEDIUM und HIGH, die Anzeige der App folgt |
@@ -301,22 +302,54 @@ Umsetzung (`PlotForm.cs`, ScottPlot.WinForms 5.1.59 als NuGet-Paket):
 - Obere Leiste für das Logging, darunter die Leiste für die Darstellung
 - `Start` zeigt immer das neue Logging, auch wenn gerade eine geladene Datei zu sehen war
 - Datenquelle sind die Zeilen der aktuellen CSV, die der Logger zusätzlich im Speicher hält. Das Fenster holt alle 0,5 s die neuen Zeilen ab. Ein neuer Logging-Start leert den Plot
-- Zeitachse mit Datum/Uhrzeit, Y-Achse beschriftet mit Funktion und Grundeinheit, z. B. `DCV [V]`
+- Y-Achse beschriftet mit Funktion und Grundeinheit, z. B. `DCV [V]`. Zeitachse bis 1.0.0 mit Datum/Uhrzeit, ab 1.1.0 „Zeit seit Start“ (siehe 6a)
 - Zeilen ohne Messwert unterbrechen die Linie
 - `Follow new data`: passt die Ansicht laufend an alle Daten an. Schieben oder Zoomen von Hand schaltet es aus, `Fit all` wieder ein
-- Cursor: Fadenkreuz rastet auf den zeitlich nächsten Messpunkt ein, darunter stehen Zeit, Wert, Funktion und Vermerk
+- Cursor: Fadenkreuz rastet auf den zeitlich nächsten Messpunkt ein, darunter stehen Zeit, Wert, Funktion und Vermerk (ab 1.1.0 für den gewählten Kanal, siehe 6a)
 - `Save PNG...` speichert die aktuelle Ansicht, Vorgabe ist der Datenordner mit dem Namen der CSV
 - Mausbedienung von ScottPlot: Ziehen links = Schieben, Mausrad = Zoom, Ziehen rechts = Zoom
 - Achsen getrennt zoomen (in ScottPlot eingebaut): Mausrad über einer Achse zoomt nur diese Achse, Shift + Mausrad nur Y, Ctrl + Mausrad nur die Zeitachse. Der Hinweis steht in der Fußzeile des Fensters
-- Zeitachse zeigt nur die Uhrzeit, bei kurzem Ausschnitt mit Sekundenbruchteilen. `Date on time axis` schaltet das Datum zu (`PlotShowDate`, wird gespeichert)
-- `Open CSV...` ist während des Loggings gesperrt
+- Bis 1.0.0: Zeitachse mit Uhrzeit, `Date on time axis` schaltete das Datum zu, `Open CSV...` war während des Loggings gesperrt. Seit 1.1.0 ersetzt durch 6a
 - Keine Exponentialschreibweise: Die Y-Achse wird mit dem passenden Vorsatz beschriftet (z. B. `DCV [µV]` mit Werten 2,5 / 3 / 3,5), der Vorsatz richtet sich nach dem sichtbaren Bereich und wechselt beim Zoomen mit. Die Messwertanzeige unter dem Plot zeigt z. B. `3,02 µV`. In der CSV bleiben die Werte in der Grundeinheit
 - Tooltip über der Y-Achse bzw. Zeitachse weist auf das Zoomen nur dieser Achse hin. Knopf `?` erklärt alle Mausfunktionen
 
-- `Open CSV...` lädt eine gespeicherte CSV zur Auswertung (`Logging\CsvReader.cs`). Das laufende Logging ist davon nicht betroffen, `Live` schaltet zurück. Der Titel zeigt Dateiname und Modus (`live` oder `loaded file`). Nicht lesbare Zeilen werden übersprungen und im Titel gezählt. Auch die Dateien des Python-Prototyps (drei Spalten) werden gelesen
+- `Open CSV...` lädt eine gespeicherte CSV zur Auswertung (`Logging\CsvReader.cs`). Das laufende Logging ist davon nicht betroffen. Bis 1.0.0 ersetzte die Datei die Ansicht, `Live` schaltete zurück, und der Titel zeigte Dateiname und Modus. Seit 1.1.0 lädt `Open CSV...` in den gewählten Kanal (siehe 6a). Nicht lesbare Zeilen werden übersprungen und gezählt. Auch die Dateien des Python-Prototyps (drei Spalten) werden gelesen
 - Y-Achse umschaltbar zwischen `Absolute` und `Relative`. Absolute: Die Achse beginnt bei 0, die Messwerte stehen im Verhältnis zu Null. Über den Daten bleiben 10 % Abstand, damit die Linie nicht auf dem Rahmen liegt, an der Null-Seite 5 %. Relative: Die Achse zeigt nur den Wertebereich der Daten, kleinste Änderungen werden sichtbar. Die Wahl wird gespeichert (`PlotYFromZero`). Nicht zu verwechseln mit der Relativmessung des Geräts (Taste ZERO), die einen Bezugswert vom Messwert abzieht
 
 Der Plot-Code ist gegen den Quelltext von ScottPlot geprüft, aber nicht kompiliert worden.
+
+### 6a. Kanäle (ab 1.1.0)
+
+Konzept, mit Joe am 2026-11-16 Punkt für Punkt vereinbart. Ziel: bis zu vier Verläufe derselben Messgröße übereinanderlegen, das laufende Logging gegen frühere Aufzeichnungen.
+
+| Bereich | Vereinbart | Stand |
+|---|---|---|
+| Kanäle | vier Kanäle `CH1` bis `CH4` als Kurven in einem Diagramm mit gemeinsamer Y-Achse. Farbtasten in der Leiste wählen den Kanal | 1.1.0 |
+| `CH1` | Kanal des Loggings. Eine CSV ist dort nur ladbar, solange nicht geloggt wird, START schaltet zurück auf das Logging. Der Knopf `Live` entfällt | 1.1.0 |
+| `CH2` bis `CH4` | `Open CSV...` lädt in den gewählten Kanal, auch während des Loggings | 1.1.0 |
+| Andere Messgröße | Das Laden wird mit Meldung abgelehnt, wenn Funktion oder Einheit nicht zu den übrigen Kanälen passen | 1.1.0 |
+| Zeitachse | nur „Zeit seit Start“: Jede Kurve beginnt bei 0. Die Uhrzeit-Achse und `Date on time axis` entfallen | 1.1.0 |
+| Offset | für `CH2` bis `CH4`: ein Schieber plus Zahlenfeld in Sekunden für den gewählten Kanal, Bereich ± Dauer der längsten Aufzeichnung, Knopf `0` zum Zurücksetzen. Bei `CH1` gesperrt | offen, 1.2.0 |
+| Cursor | rastet auf den gewählten Kanal, zeigt Kanal, Zeit auf der Achse, echte Uhrzeit des Messpunkts, Wert, Funktion und Vermerk | 1.1.0 |
+| Leeren, Ausblenden | Rechtsklick auf die Farbtaste: `Clear`, `Hide/Show` | offen, 1.3.0 |
+| Legende | Farbe, Kanal und Dateiname, bei laufendem Logging `(live)`, später auch der Offset. Sie steht auch im PNG | 1.1.0, ohne Offset |
+| Farbschema | Diagramm dunkelgrau, mit Schalter `Dark` umschaltbar, Vorgabe dunkel, Wahl gespeichert (`PlotDark`). Die Leisten bleiben in Windows-Darstellung | 1.1.0 |
+| Farben | hell: Schwarz, Rot, dunkles Grün, Blau. Dunkel: Weiß, Hellrot, Hellgrün, Hellblau | 1.1.0 |
+| PNG | wie angezeigt | 1.1.0 |
+
+Umsetzung in 1.1.0:
+
+- Daten je Kanal in `Plotting\PlotChannel.cs` (ohne Bezug zur Zeichenbibliothek): Abschnitte zwischen Lücken, Zeit in Sekunden seit der ersten Zeile der Datei, Wertebereich, Funktion und Einheit, Suche des nächsten Punkts. Die Zeichnung macht `PlotForm`
+- Zeitachse (`Plotting\PlotTime.cs`): Es bleibt die Datumsachse von ScottPlot, weil sie sinnvolle Schritte wählt (Sekunden, Minuten, Stunden). Nullpunkt ist ein fester Tag (2000-01-01, Mitternacht), die Beschriftung wird als verstrichene Zeit geschrieben: `0:00:05`, `1:23:45`, ab einem Tag `1d 02:00:00`, bei kurzem Ausschnitt mit Hundertstelsekunden. Achsentitel `Time since start`
+- Der Nullpunkt eines Kanals ist die erste Zeile der Datei, auch wenn sie keinen Messwert trägt
+- Farbtasten: `CH1` bis `CH4` in der Farbe ihrer Kurve, die gewählte mit dickem Rahmen und fetter Schrift. Tooltip: was der Kanal enthält
+- Y-Achse: Funktion und Einheit vom ersten Kanal mit Daten, `Absolute/Relative` und Vorsatz gelten für alle Kurven gemeinsam
+- Titel des Diagramms: leer. Ohne Daten steht dort der Hinweis `No data - press Start to log, or choose a channel and open a CSV file`. Misst das Logging eine andere Größe als die geladenen Kanäle, steht dort eine Warnung, z. B. `CH1 measures ACV [V], the loaded channels hold DCV [V]`. Dieser Fall ist nicht gesperrt, weil das Logging Vorrang hat
+- Nach dem Laden steht in der Zeile unter dem Diagramm z. B. `CH2: 20261114-120000.csv loaded`, mit der Zahl übersprungener Zeilen
+- Geladene Kanäle bleiben, solange das Analyze-Fenster offen ist. Sie werden nicht gespeichert
+- Einstellung `PlotShowDate` entfällt, neu ist `PlotDark` (Vorgabe ein)
+
+Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm ungeprüft: Farbtasten, Farbschema, Legende, Achsenbeschriftung.
 
 Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert des sichtbaren Ausschnitts, Grenzwertlinien.
 

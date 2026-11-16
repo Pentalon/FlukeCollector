@@ -31,8 +31,8 @@ internal sealed class AppSettings
     /// <summary>Plot: true = absolute Y axis (from 0), false = relative (only the range of the data).</summary>
     public bool PlotYFromZero { get; set; }
 
-    /// <summary>Plot: true = time axis labelled with date and time, false = time only.</summary>
-    public bool PlotShowDate { get; set; }
+    /// <summary>Plot: true = dark grey plot with light curves, false = white plot.</summary>
+    public bool PlotDark { get; set; } = true;
 
     /// <summary>Writes all commands and answers of the meter to scpi-trace.log in the data folder.</summary>
     public bool DiagnosticLog { get; set; }

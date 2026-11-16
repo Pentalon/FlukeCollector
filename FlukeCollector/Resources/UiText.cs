@@ -91,7 +91,16 @@ internal static class UiText
     public static string PlotReadoutHint => Get(nameof(PlotReadoutHint));
     public static string ErrorSavePng => Get(nameof(ErrorSavePng));
 
-    public static string PlotShowDate => Get(nameof(PlotShowDate));
+    public static string PlotDark => Get(nameof(PlotDark));
+    public static string TipPlotDark => Get(nameof(TipPlotDark));
+    public static string PlotTimeAxis => Get(nameof(PlotTimeAxis));
+    public static string PlotFirstIsLogging => Get(nameof(PlotFirstIsLogging));
+    public static string ErrorCsvOtherQuantity => Get(nameof(ErrorCsvOtherQuantity));
+    public static string PlotMismatch => Get(nameof(PlotMismatch));
+    public static string PlotLoaded => Get(nameof(PlotLoaded));
+    public static string PlotChannelEmpty => Get(nameof(PlotChannelEmpty));
+    public static string TipChannel => Get(nameof(TipChannel));
+    public static string TipChannelLogging => Get(nameof(TipChannelLogging));
     public static string PlotHelp => Get(nameof(PlotHelp));
     public static string TipPlotHelp => Get(nameof(TipPlotHelp));
     public static string TipZoomY => Get(nameof(TipZoomY));
@@ -103,8 +112,6 @@ internal static class UiText
     public static string PlotRelative => Get(nameof(PlotRelative));
     public static string TipPlotAbsolute => Get(nameof(TipPlotAbsolute));
     public static string TipPlotRelative => Get(nameof(TipPlotRelative));
-    public static string PlotModeFile => Get(nameof(PlotModeFile));
-    public static string PlotModeLive => Get(nameof(PlotModeLive));
     public static string ErrorOpenCsv => Get(nameof(ErrorOpenCsv));
     public static string ErrorCsvEmpty => Get(nameof(ErrorCsvEmpty));
     public static string PlotSkippedLines => Get(nameof(PlotSkippedLines));

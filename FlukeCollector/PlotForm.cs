@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using FlukeCollector.Device;
 using FlukeCollector.Logging;
+using FlukeCollector.Plotting;
 using FlukeCollector.Resources;
 using FlukeCollector.Settings;
 
@@ -9,29 +10,35 @@ namespace FlukeCollector;
 
 /// <summary>
 /// Analyze window, opened with ANALYZE: logging (interval, start, stop) and
-/// plot in one place. Zoom: the mouse wheel over the plot zooms both axes,
-/// over an axis only that axis; Shift + wheel zooms only Y, Ctrl + wheel only
-/// the time axis (ScottPlot defaults). The logging itself belongs to the main window and keeps
-/// running when this window is closed. Live mode shows the rows of the current
-/// CSV file and follows the running logging. A saved CSV file can be loaded
-/// for analysis instead; Live returns to the running logging. Mouse: drag = pan, wheel = zoom,
-/// right-drag = zoom, as built into ScottPlot.
+/// plot in one place. The plot has four channels, CH1 to CH4, as curves in
+/// one diagram with a common Y axis. CH1 is the channel of the logging and
+/// follows it. A saved CSV file can be loaded into the channel chosen with
+/// the colour keys, to compare recordings. The time axis shows the time
+/// since the start, so every curve begins at 0.
+/// The logging itself belongs to the main window and keeps running when this
+/// window is closed.
+/// Zoom: the mouse wheel over the plot zooms both axes, over an axis only
+/// that axis; Shift + wheel zooms only Y, Ctrl + wheel only the time axis
+/// (ScottPlot defaults). Mouse: drag = pan, wheel = zoom, right-drag = zoom,
+/// as built into ScottPlot.
 /// ScottPlot types are written with their full name on purpose: a
 /// "using ScottPlot" would collide with Color, Label and others of WinForms.
 /// </summary>
 [DesignerCategory("Code")]
 internal sealed class PlotForm : Form
 {
-    /// <summary>A run of consecutive readings. Rows without a value start a new one, which shows as a gap.</summary>
-    private sealed class Segment
+    // Colours of CH1..CH4 on a white and on a dark plot. Pure red and pure
+    // blue are hard to read on dark grey, so the dark set is lighter.
+    private static readonly Color[] LightColors =
     {
-        public readonly List<double> Xs = new();
-        public readonly List<double> Ys = new();
-        public ScottPlot.Plottables.Scatter? Line;
-        public bool Dirty;
-    }
+        Color.Black, Color.FromArgb(214, 39, 40), Color.FromArgb(0, 140, 60), Color.FromArgb(31, 91, 221),
+    };
 
-    private static readonly ScottPlot.Color LineColor = ScottPlot.Color.FromHex("#1F77B4");
+    private static readonly Color[] DarkColors =
+    {
+        Color.White, Color.FromArgb(255, 107, 107), Color.FromArgb(102, 221, 119), Color.FromArgb(110, 170, 255),
+    };
+
     private static readonly ScottPlot.Color CursorColor = ScottPlot.Color.FromHex("#808080");
 
     /// <summary>Above this number of points in a run the markers are left out.</summary>
@@ -70,37 +77,37 @@ internal sealed class PlotForm : Form
 
     // Seconds per unit, in the order of the entries in the unit list.
     private static readonly double[] UnitSeconds = { 1, 60, 3600 };
-    private readonly Button _live;
     private readonly Button _open;
-    private readonly CheckBox _showDate;
+    private readonly CheckBox _dark;
     private readonly ScottPlot.TickGenerators.DateTimeAutomatic? _timeTicks;
 
-    // Null in live mode, otherwise the loaded file.
-    private string? _loadedFile;
+    private readonly PlotChannel[] _channels = new PlotChannel[PlotChannel.Count];
+    private readonly RadioButton[] _channelButtons = new RadioButton[PlotChannel.Count];
+
+    // Font of the chosen channel key, made on first use.
+    private Font? _boldFont;
+
+    // Channel chosen with the colour keys: Open CSV loads into it, the cursor reads it.
+    private int _active;
+
+    // CH1 shows a loaded file instead of the logging. Ends with the next start.
+    private bool _fileInFirst;
+
+    // What legend and title showed last: they are rebuilt only when something changed.
+    private string _legendKey = string.Empty;
+    private string _title = string.Empty;
     private readonly Label _readout;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 500 };
 
-    private readonly List<Segment> _segments = new();
-
-    // Rows that have a value, in time order, for the cursor readout.
-    private readonly List<double> _pointTimes = new();
-    private readonly List<LogRow> _pointRows = new();
-
-    // Range of all values in the plot, for the absolute Y axis.
-    private double _minY = double.PositiveInfinity;
-    private double _maxY = double.NegativeInfinity;
-
-    // Function and base unit of the plotted values, and the Y label currently shown.
-    private string _axisFunction = string.Empty;
-    private string _axisUnit = string.Empty;
+    // Y label currently shown.
     private string _yLabel = string.Empty;
 
     // Tooltip currently shown for an axis.
     private string _axisTip = string.Empty;
 
+    // Logging session shown in CH1, and how many of its rows were taken over.
     private int _session = -1;
     private int _rowCount;
-    private bool _gap = true;
 
     public PlotForm(CsvLogger logger, AppSettings settings)
     {
@@ -121,8 +128,44 @@ internal sealed class PlotForm : Form
         var fit = new Button { Text = UiText.PlotFit, AutoSize = true, MinimumSize = new Size(86, 0) };
         var save = new Button { Text = UiText.PlotSavePng, AutoSize = true, MinimumSize = new Size(86, 0) };
         _open = new Button { Text = UiText.PlotOpenCsv, AutoSize = true, MinimumSize = new Size(86, 0) };
-        _showDate = new CheckBox { Text = UiText.PlotShowDate, Checked = settings.PlotShowDate, AutoSize = true, Margin = new Padding(0, 8, 12, 4) };
-        _live = new Button { Text = UiText.PlotLive, AutoSize = true, MinimumSize = new Size(86, 0), Enabled = false };
+        _dark = new CheckBox { Text = UiText.PlotDark, Checked = settings.PlotDark, AutoSize = true, Margin = new Padding(0, 8, 12, 4) };
+        _toolTip.SetToolTip(_dark, UiText.TipPlotDark);
+
+        // Channel keys CH1..CH4 in the colour of their curve. A panel of
+        // their own: radio buttons of one panel switch each other off, and
+        // the toolbar holds another pair of them.
+        var channelPanel = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            Margin = new Padding(4, 2, 8, 0),
+        };
+        for (int i = 0; i < PlotChannel.Count; i++)
+        {
+            int index = i;
+            _channels[i] = new PlotChannel(i);
+            var key = new RadioButton
+            {
+                Appearance = Appearance.Button,
+                FlatStyle = FlatStyle.Flat,
+                Text = _channels[i].Name,
+                TextAlign = ContentAlignment.MiddleCenter,
+                AutoSize = false,
+                Size = new Size(54, 27),
+                Margin = new Padding(2, 2, 2, 2),
+                Checked = i == 0,
+            };
+            key.CheckedChanged += (_, _) =>
+            {
+                if (key.Checked)
+                {
+                    OnChannelChosen(index);
+                }
+            };
+            _channelButtons[i] = key;
+            channelPanel.Controls.Add(key);
+        }
         // Y axis: absolute = from 0, relative = only the range of the data.
         // Two radio buttons in the same panel switch each other off.
         var axisLabel = new Label { Text = UiText.PlotAxisLabel, AutoSize = true, Margin = new Padding(12, 10, 0, 4) };
@@ -136,8 +179,7 @@ internal sealed class PlotForm : Form
         help.Click += (_, _) => MessageBox.Show(this, UiText.PlotHelp, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         _toolTip.SetToolTip(help, UiText.TipPlotHelp);
         _open.Click += (_, _) => OpenCsv();
-        _showDate.CheckedChanged += (_, _) => OnShowDateChanged();
-        _live.Click += (_, _) => ShowLive();
+        _dark.CheckedChanged += (_, _) => OnThemeChanged();
         _absolute.CheckedChanged += (_, _) => OnAxisModeChanged();
         _follow.CheckedChanged += (_, _) =>
         {
@@ -154,14 +196,14 @@ internal sealed class PlotForm : Form
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(4),
         };
+        toolbar.Controls.Add(channelPanel);
+        toolbar.Controls.Add(_open);
         toolbar.Controls.Add(_follow);
         toolbar.Controls.Add(fit);
         toolbar.Controls.Add(axisLabel);
         toolbar.Controls.Add(_absolute);
         toolbar.Controls.Add(_relative);
-        toolbar.Controls.Add(_showDate);
-        toolbar.Controls.Add(_open);
-        toolbar.Controls.Add(_live);
+        toolbar.Controls.Add(_dark);
         toolbar.Controls.Add(save);
         toolbar.Controls.Add(help);
 
@@ -202,9 +244,15 @@ internal sealed class PlotForm : Form
         Controls.Add(logBar);
         Controls.Add(_readout);
 
-        // Plot
+        // Plot. The time axis is the date axis of the library with a fixed
+        // zero, labelled as time since the start (see PlotTime).
         _timeTicks = _plot.Plot.Axes.DateTimeTicksBottom().TickGenerator as ScottPlot.TickGenerators.DateTimeAutomatic;
-        ApplyTimeAxisFormat();
+        if (_timeTicks is not null)
+        {
+            _timeTicks.LabelFormatter = FormatElapsed;
+        }
+
+        _plot.Plot.XLabel(UiText.PlotTimeAxis);
 
         // Y axis without exponents: the labels are scaled to the unit prefix
         // shown in the axis title, e.g. 3.5 with the title DCV [\u00B5V].
@@ -212,6 +260,7 @@ internal sealed class PlotForm : Form
         _crosshair = _plot.Plot.Add.Crosshair(0, 0);
         _crosshair.IsVisible = false;
         _crosshair.LineColor = CursorColor;
+        ApplyTheme();
 
         _plot.MouseMove += OnPlotMouseMove;
         _plot.MouseLeave += (_, _) => HideCursor();
@@ -225,8 +274,9 @@ internal sealed class PlotForm : Form
             UpdateLoggingBar();
             UpdateFromLogger();
 
-            // Zooming by hand can change the prefix of the Y axis.
-            if (UpdateYAxisLabel())
+            // Zooming by hand can change the prefix of the Y axis, and the
+            // end of the logging the legend. Both are checked, hence "|".
+            if (UpdateYAxisLabel() | UpdateLegend())
             {
                 _plot.Refresh();
             }
@@ -265,7 +315,6 @@ internal sealed class PlotForm : Form
         _logButton.Text = running ? UiText.ButtonStop : UiText.ButtonStart;
         _interval.Enabled = !running;
         _unit.Enabled = !running;
-        _open.Enabled = !running; // no loading of other files while logging runs
 
         string state = running ? UiText.LogStateRunning : UiText.LogStateStopped;
         if (_logger.FilePath is not null)
@@ -312,17 +361,11 @@ internal sealed class PlotForm : Form
             return;
         }
 
-        // Show the new logging, also when a loaded file was on screen.
-        if (_loadedFile is not null)
-        {
-            ShowLive();
-        }
-        else
-        {
-            _follow.Checked = true;
-            UpdateFromLogger();
-        }
-
+        // CH1 shows the new logging, also when a loaded file was in it.
+        _fileInFirst = false;
+        _session = -1;
+        _follow.Checked = true;
+        UpdateFromLogger();
         UpdateLoggingBar();
     }
 
@@ -342,80 +385,85 @@ internal sealed class PlotForm : Form
     // Plot
     // ---------------------------------------------------------------------
 
-    /// <summary>Takes over the rows written since the last call.</summary>
+    /// <summary>Takes over the rows the logger wrote since the last call into CH1.</summary>
     private void UpdateFromLogger()
     {
-        if (_loadedFile is not null)
+        if (_fileInFirst)
         {
-            return; // a loaded file is shown, the live data waits
+            return; // CH1 shows a loaded file, the logged rows wait
         }
 
+        PlotChannel channel = _channels[0];
+        bool changed = false;
         if (_logger.SessionId != _session)
         {
-            string title = _logger.FilePath is null
-                ? UiText.PlotNoData
-                : $"{Path.GetFileName(_logger.FilePath)}  -  {UiText.PlotModeLive}";
-            ResetData(title);
+            ClearChannel(channel);
+            channel.Source = _logger.FilePath is null ? string.Empty : Path.GetFileName(_logger.FilePath);
             _session = _logger.SessionId;
+            _rowCount = 0;
+            changed = true;
         }
 
         IReadOnlyList<LogRow> rows = _logger.GetRowsFrom(_rowCount);
-        if (rows.Count == 0)
+        if (rows.Count > 0)
         {
-            return;
+            _rowCount += rows.Count;
+            channel.Add(rows);
+            changed = true;
         }
 
-        _rowCount += rows.Count;
-        AddRows(rows);
+        if (changed)
+        {
+            Redraw();
+        }
     }
 
-    /// <summary>Appends rows to the plot and redraws.</summary>
-    private void AddRows(IReadOnlyList<LogRow> rows)
+    /// <summary>Takes the curve of a channel out of the plot and empties the channel.</summary>
+    private void ClearChannel(PlotChannel channel)
     {
-        foreach (LogRow row in rows)
+        foreach (PlotChannel.Run run in channel.Runs)
         {
-            if (row.Value is not { } value)
+            if (run.Line is ScottPlot.IPlottable line)
             {
-                _gap = true; // connection lost or overload: break the line here
-                continue;
+                _plot.Plot.Remove(line);
             }
-
-            if (_gap || _segments.Count == 0)
-            {
-                _segments.Add(new Segment());
-                _gap = false;
-            }
-
-            double time = row.Timestamp.ToOADate();
-            Segment segment = _segments[^1];
-            segment.Xs.Add(time);
-            segment.Ys.Add(value);
-            _minY = Math.Min(_minY, value);
-            _maxY = Math.Max(_maxY, value);
-            segment.Dirty = true;
-            _pointTimes.Add(time);
-            _pointRows.Add(row);
-            _axisFunction = row.Function;
-            _axisUnit = row.Unit;
         }
 
-        // Only the runs that received points are rebuilt.
-        foreach (Segment segment in _segments)
+        channel.Clear();
+    }
+
+    /// <summary>
+    /// Draws the runs that received points and brings axis title, legend,
+    /// title and view up to date.
+    /// </summary>
+    private void Redraw()
+    {
+        foreach (PlotChannel channel in _channels)
         {
-            if (!segment.Dirty)
+            foreach (PlotChannel.Run run in channel.Runs)
             {
-                continue;
-            }
+                if (!run.Dirty)
+                {
+                    continue;
+                }
 
-            if (segment.Line is not null)
-            {
-                _plot.Plot.Remove(segment.Line);
-            }
+                if (run.Line is ScottPlot.IPlottable old)
+                {
+                    _plot.Plot.Remove(old);
+                }
 
-            segment.Line = _plot.Plot.Add.Scatter(segment.Xs.ToArray(), segment.Ys.ToArray(), LineColor);
-            segment.Line.LineWidth = 1.5f;
-            segment.Line.MarkerSize = segment.Xs.Count > MarkerLimit ? 0 : 4;
-            segment.Dirty = false;
+                var xs = new double[run.Seconds.Count];
+                for (int i = 0; i < xs.Length; i++)
+                {
+                    xs[i] = PlotTime.ToAxis(run.Seconds[i] + channel.Offset);
+                }
+
+                ScottPlot.Plottables.Scatter line = _plot.Plot.Add.Scatter(xs, run.Values.ToArray(), LineColorOf(channel));
+                line.LineWidth = 1.5f;
+                line.MarkerSize = xs.Length > MarkerLimit ? 0 : 4;
+                run.Line = line;
+                run.Dirty = false;
+            }
         }
 
         if (_follow.Checked)
@@ -424,13 +472,193 @@ internal sealed class PlotForm : Form
         }
 
         UpdateYAxisLabel();
+        UpdateLegend();
+        UpdateTitle();
+        UpdateChannelTips();
         _plot.Refresh();
+    }
+
+    // ---------------------------------------------------------------------
+    // Channels, colours, legend
+    // ---------------------------------------------------------------------
+
+    private Color[] ChannelColors => _dark.Checked ? DarkColors : LightColors;
+
+    private ScottPlot.Color LineColorOf(PlotChannel channel) => ScottPlot.Color.FromColor(ChannelColors[channel.Index]);
+
+    /// <summary>The first channel that holds readings: it gives the Y axis its function and unit. Null when all are empty.</summary>
+    private PlotChannel? AxisChannel() => Array.Find(_channels, channel => channel.HasData);
+
+    private void OnChannelChosen(int index)
+    {
+        _active = index;
+        StyleChannelButtons();
+        HideCursor();
+        _readout.Text = UiText.PlotReadoutHint;
+    }
+
+    /// <summary>The keys carry the colour of their curve; the chosen one has a thick frame and bold text.</summary>
+    private void StyleChannelButtons()
+    {
+        Color[] colors = ChannelColors;
+        for (int i = 0; i < _channelButtons.Length; i++)
+        {
+            RadioButton key = _channelButtons[i];
+            Color color = colors[i];
+            bool chosen = i == _active;
+            key.BackColor = color;
+            key.ForeColor = color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 140 ? Color.Black : Color.White;
+            key.FlatAppearance.CheckedBackColor = color;
+            key.FlatAppearance.MouseOverBackColor = color;
+            key.FlatAppearance.MouseDownBackColor = color;
+            key.FlatAppearance.BorderColor = chosen ? SystemColors.Highlight : SystemColors.ControlDark;
+            key.FlatAppearance.BorderSize = chosen ? 3 : 1;
+            key.Font = chosen ? _boldFont ??= new Font(Font, FontStyle.Bold) : Font;
+        }
+    }
+
+    /// <summary>Tooltip of each key: what the channel holds.</summary>
+    private void UpdateChannelTips()
+    {
+        foreach (PlotChannel channel in _channels)
+        {
+            string content = channel.HasData ? channel.Source : UiText.PlotChannelEmpty;
+            if (channel.Index == 0)
+            {
+                content += $" ({UiText.TipChannelLogging})";
+            }
+
+            string tip = string.Format(UiText.TipChannel, channel.Name, content);
+            RadioButton key = _channelButtons[channel.Index];
+            if (!Equals(key.Tag, tip))
+            {
+                key.Tag = tip;
+                _toolTip.SetToolTip(key, tip);
+            }
+        }
+    }
+
+    /// <summary>Colours of the plot: dark grey with light curves, or white.</summary>
+    private void ApplyTheme()
+    {
+        bool dark = _dark.Checked;
+        ScottPlot.Color figure = ScottPlot.Color.FromHex(dark ? "#2B2B2B" : "#FFFFFF");
+        ScottPlot.Color data = ScottPlot.Color.FromHex(dark ? "#1E1E1E" : "#FFFFFF");
+        ScottPlot.Color text = ScottPlot.Color.FromHex(dark ? "#D0D0D0" : "#000000");
+        ScottPlot.Color grid = dark ? new ScottPlot.Color(255, 255, 255, 34) : new ScottPlot.Color(0, 0, 0, 26);
+
+        ScottPlot.Plot plot = _plot.Plot;
+        plot.FigureBackground.Color = figure;
+        plot.DataBackground.Color = data;
+        plot.Axes.Color(text); // labels, ticks and frame of all axes, and the title
+        plot.Grid.MajorLineColor = grid;
+        plot.Legend.BackgroundColor = figure;
+        plot.Legend.FontColor = text;
+        plot.Legend.OutlineColor = text;
+        plot.Legend.ShadowColor = ScottPlot.Colors.Transparent;
+
+        foreach (PlotChannel channel in _channels)
+        {
+            foreach (PlotChannel.Run run in channel.Runs)
+            {
+                if (run.Line is ScottPlot.Plottables.Scatter line)
+                {
+                    line.Color = LineColorOf(channel);
+                }
+            }
+        }
+
+        StyleChannelButtons();
+        _legendKey = string.Empty; // the colours of its entries changed
+        UpdateLegend();
+        _plot.Refresh();
+    }
+
+    private void OnThemeChanged()
+    {
+        ApplyTheme();
+        _settings.PlotDark = _dark.Checked;
+        SaveSettingsQuietly();
+    }
+
+    /// <summary>
+    /// Legend: one entry per channel that holds readings, with its colour
+    /// and the name of its file. Returns true when it changed.
+    /// </summary>
+    private bool UpdateLegend()
+    {
+        var items = new List<ScottPlot.LegendItem>();
+        string key = _dark.Checked ? "dark" : "light";
+        foreach (PlotChannel channel in _channels)
+        {
+            if (!channel.HasData)
+            {
+                continue;
+            }
+
+            string text = $"{channel.Name}  {channel.Source}";
+            if (channel.Index == 0 && !_fileInFirst && _logger.IsRunning)
+            {
+                text += $"  ({UiText.PlotLive})";
+            }
+
+            key += "|" + text;
+            items.Add(new ScottPlot.LegendItem
+            {
+                LabelText = text,
+                LineColor = LineColorOf(channel),
+                LineWidth = 2,
+                MarkerShape = ScottPlot.MarkerShape.None,
+            });
+        }
+
+        if (key == _legendKey)
+        {
+            return false;
+        }
+
+        _legendKey = key;
+        if (items.Count == 0)
+        {
+            _plot.Plot.HideLegend();
+        }
+        else
+        {
+            _plot.Plot.ShowLegend(items, ScottPlot.Alignment.UpperLeft);
+            _plot.Plot.Legend.DisplayPlottableLegendItems = false; // only the entries made here
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Title of the plot: a hint while it is empty, and a warning when the
+    /// logging measures another quantity than the loaded channels hold.
+    /// </summary>
+    private void UpdateTitle()
+    {
+        string title = string.Empty;
+        PlotChannel first = _channels[0];
+        if (AxisChannel() is null)
+        {
+            title = UiText.PlotNoData;
+        }
+        else if (first.HasData && PlotChannel.FirstOther(_channels, first, first.Function, first.Unit) is { } other)
+        {
+            title = string.Format(UiText.PlotMismatch, first.Quantity, other.Quantity);
+        }
+
+        if (title != _title)
+        {
+            _title = title;
+            _plot.Plot.Title(title);
+        }
     }
 
     /// <summary>Factor and prefix for the Y axis, from the range that is visible right now.</summary>
     private (double Factor, string Prefix) CurrentYScale()
     {
-        if (!ReadingFormatter.TakesPrefix(_axisUnit))
+        if (!ReadingFormatter.TakesPrefix(AxisChannel()?.Unit ?? string.Empty))
         {
             return (1d, string.Empty);
         }
@@ -449,9 +677,11 @@ internal sealed class PlotForm : Form
     /// <summary>Sets the Y axis title, e.g. DCV [mV]. Returns true when it changed.</summary>
     private bool UpdateYAxisLabel()
     {
-        string label = _axisUnit.Length > 0
-            ? $"{_axisFunction} [{CurrentYScale().Prefix}{_axisUnit}]"
-            : _axisFunction;
+        string function = AxisChannel()?.Function ?? string.Empty;
+        string unit = AxisChannel()?.Unit ?? string.Empty;
+        string label = unit.Length > 0
+            ? $"{function} [{CurrentYScale().Prefix}{unit}]"
+            : function;
         if (label == _yLabel)
         {
             return false;
@@ -473,13 +703,25 @@ internal sealed class PlotForm : Form
     private void AutoScale()
     {
         _plot.Plot.Axes.AutoScale();
-        if (!_absolute.Checked || _pointTimes.Count == 0)
+        if (!_absolute.Checked || AxisChannel() is null)
         {
             return;
         }
 
-        double bottom = Math.Min(0, _minY);
-        double top = Math.Max(0, _maxY);
+        // Range of the readings of all channels.
+        double minY = double.PositiveInfinity;
+        double maxY = double.NegativeInfinity;
+        foreach (PlotChannel channel in _channels)
+        {
+            if (channel.HasData)
+            {
+                minY = Math.Min(minY, channel.MinY);
+                maxY = Math.Max(maxY, channel.MaxY);
+            }
+        }
+
+        double bottom = Math.Min(0, minY);
+        double top = Math.Max(0, maxY);
         double span = top - bottom;
         if (span <= 0)
         {
@@ -487,39 +729,23 @@ internal sealed class PlotForm : Form
         }
 
         // 10 % room on a side that holds data, 5 % on a side that ends at 0.
-        top += span * (_maxY > 0 ? AbsoluteDataMargin : AbsoluteZeroMargin);
-        bottom -= span * (_minY < 0 ? AbsoluteDataMargin : AbsoluteZeroMargin);
+        top += span * (maxY > 0 ? AbsoluteDataMargin : AbsoluteZeroMargin);
+        bottom -= span * (minY < 0 ? AbsoluteDataMargin : AbsoluteZeroMargin);
         _plot.Plot.Axes.SetLimitsY(bottom, top);
     }
 
     private const double AbsoluteDataMargin = 0.10;
     private const double AbsoluteZeroMargin = 0.05;
 
-    /// <summary>Time axis: time only, or date and time as ScottPlot labels it by default.</summary>
-    private void ApplyTimeAxisFormat()
-    {
-        if (_timeTicks is not null)
-        {
-            Func<DateTime, string>? formatter = FormatTimeOnly;
-            _timeTicks.LabelFormatter = _showDate.Checked ? null : formatter;
-        }
-    }
-
-    /// <summary>Time of day. Fractions of a second appear when the visible span is short.</summary>
-    private string FormatTimeOnly(DateTime time)
+    /// <summary>
+    /// Label of the time axis: time since the start. Fractions of a second
+    /// appear when the visible span is short.
+    /// </summary>
+    private string FormatElapsed(DateTime axisTime)
     {
         ScottPlot.AxisLimits limits = _plot.Plot.Axes.GetLimits();
         double visibleSeconds = (limits.Right - limits.Left) * 86400;
-        string format = visibleSeconds < 10 ? "HH:mm:ss.ff" : "HH:mm:ss";
-        return time.ToString(format, CultureInfo.InvariantCulture);
-    }
-
-    private void OnShowDateChanged()
-    {
-        ApplyTimeAxisFormat();
-        _plot.Refresh();
-        _settings.PlotShowDate = _showDate.Checked;
-        SaveSettingsQuietly();
+        return PlotTime.Format(PlotTime.Seconds(axisTime), visibleSeconds < 10);
     }
 
     private void OnAxisModeChanged()
@@ -529,9 +755,19 @@ internal sealed class PlotForm : Form
         SaveSettingsQuietly();
     }
 
-    /// <summary>Loads a CSV file for analysis. The live data is not affected.</summary>
+    /// <summary>
+    /// Loads a CSV file into the chosen channel. CH1 belongs to the logging
+    /// while it runs; the other channels can be loaded at any time.
+    /// </summary>
     private void OpenCsv()
     {
+        PlotChannel channel = _channels[_active];
+        if (channel.Index == 0 && _logger.IsRunning)
+        {
+            MessageBox.Show(this, UiText.PlotFirstIsLogging, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
         using var dialog = new OpenFileDialog
         {
             Filter = "CSV (*.csv)|*.csv|*.*|*.*",
@@ -564,55 +800,34 @@ internal sealed class PlotForm : Form
             return;
         }
 
-        _loadedFile = dialog.FileName;
-        _live.Enabled = true;
-        string title = $"{Path.GetFileName(_loadedFile)}  -  {UiText.PlotModeFile}";
-        if (result.Skipped > 0)
+        // Only readings of the same quantity share the Y axis.
+        LogRow reading = result.Rows.Find(row => row.Value is not null);
+        if (PlotChannel.FirstOther(_channels, channel, reading.Function, reading.Unit) is { } other)
         {
-            title += $"  ({result.Skipped} {UiText.PlotSkippedLines})";
+            string message = string.Format(
+                UiText.ErrorCsvOtherQuantity,
+                PlotChannel.QuantityOf(reading.Function, reading.Unit),
+                other.Quantity,
+                other.Name);
+            MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
         }
 
-        ResetData(title);
-        _follow.Checked = true;
-        AddRows(result.Rows);
-    }
-
-    /// <summary>Back to the running (or last) logging.</summary>
-    private void ShowLive()
-    {
-        _loadedFile = null;
-        _live.Enabled = false;
-        _session = -1; // forces a fresh read of the live rows
-        _follow.Checked = true;
-        UpdateFromLogger();
-    }
-
-    /// <summary>Empties the plot for a new data set.</summary>
-    private void ResetData(string title)
-    {
-        foreach (Segment segment in _segments)
+        ClearChannel(channel);
+        channel.Source = Path.GetFileName(dialog.FileName);
+        channel.Skipped = result.Skipped;
+        channel.Add(result.Rows);
+        if (channel.Index == 0)
         {
-            if (segment.Line is not null)
-            {
-                _plot.Plot.Remove(segment.Line);
-            }
+            _fileInFirst = true; // until the next start of the logging
         }
 
-        _segments.Clear();
-        _pointTimes.Clear();
-        _pointRows.Clear();
-        _axisFunction = string.Empty;
-        _axisUnit = string.Empty;
-        _yLabel = string.Empty;
-        _plot.Plot.YLabel(string.Empty);
-        _minY = double.PositiveInfinity;
-        _maxY = double.NegativeInfinity;
-        _rowCount = 0;
-        _gap = true;
         _crosshair.IsVisible = false;
-        _readout.Text = UiText.PlotReadoutHint;
-        _plot.Plot.Title(title);
-        _plot.Refresh();
+        _follow.Checked = true;
+        Redraw();
+
+        string loaded = string.Format(UiText.PlotLoaded, channel.Name, channel.Source);
+        _readout.Text = result.Skipped > 0 ? $"{loaded}  ({result.Skipped} {UiText.PlotSkippedLines})" : loaded;
     }
 
     private void FitAll()
@@ -622,39 +837,30 @@ internal sealed class PlotForm : Form
         _plot.Refresh();
     }
 
-    /// <summary>Cursor: snaps to the logged point nearest in time to the mouse.</summary>
+    /// <summary>Cursor: snaps to the point of the chosen channel nearest in time to the mouse.</summary>
     private void OnPlotMouseMove(object? sender, MouseEventArgs e)
     {
         UpdateAxisTip(e);
-        if (_pointTimes.Count == 0)
-        {
-            return;
-        }
-
+        PlotChannel channel = _channels[_active];
         ScottPlot.Coordinates mouse = _plot.Plot.GetCoordinates(new ScottPlot.Pixel(e.X, e.Y));
-        int index = _pointTimes.BinarySearch(mouse.X);
-        if (index < 0)
+        int point = channel.Nearest(PlotTime.FromAxis(mouse.X));
+        if (point < 0)
         {
-            index = ~index; // first point later than the mouse
-            if (index >= _pointTimes.Count)
-            {
-                index = _pointTimes.Count - 1;
-            }
-            else if (index > 0 && mouse.X - _pointTimes[index - 1] < _pointTimes[index] - mouse.X)
-            {
-                index--;
-            }
+            return; // the chosen channel is empty
         }
 
-        LogRow row = _pointRows[index];
+        LogRow row = channel.RowAt(point);
         double value = row.Value ?? double.NaN;
-        _crosshair.Position = new ScottPlot.Coordinates(_pointTimes[index], value);
+        double seconds = channel.SecondsAt(point) + channel.Offset;
+        _crosshair.Position = new ScottPlot.Coordinates(PlotTime.ToAxis(seconds), value);
         _crosshair.IsVisible = true;
 
+        // Time on the axis, and the real time of the reading as in the file.
+        string elapsed = PlotTime.Format(seconds, true);
         string time = row.Timestamp.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
         string number = ReadingFormatter.FormatScaled(value, row.Unit, CultureInfo.CurrentCulture);
         string remark = row.Remark.Length > 0 ? $"   ({row.Remark})" : string.Empty;
-        _readout.Text = $"{time}     {number}     {row.Function}{remark}";
+        _readout.Text = $"{channel.Name}     {elapsed}     {time}     {number}     {row.Function}{remark}";
         _plot.Refresh();
     }
 
@@ -713,7 +919,7 @@ internal sealed class PlotForm : Form
         {
             Filter = "PNG (*.png)|*.png",
             DefaultExt = "png",
-            FileName = Path.ChangeExtension(Path.GetFileName(_loadedFile ?? _logger.FilePath) ?? "plot", ".png"),
+            FileName = Path.ChangeExtension(AxisChannel()?.Source ?? "plot", ".png"),
         };
 
         if (Directory.Exists(_settings.DataFolder))
@@ -742,6 +948,7 @@ internal sealed class PlotForm : Form
         {
             _timer.Dispose();
             _toolTip.Dispose();
+            _boldFont?.Dispose();
         }
 
         base.Dispose(disposing);
