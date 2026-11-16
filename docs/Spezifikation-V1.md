@@ -358,7 +358,7 @@ Umsetzung in 1.1.0:
 
 Am Bildschirm bestätigt (Joe, 2026-11-16, Version 1.1.0): Farbtasten, Logging in `CH1`, Laden in `CH2`, Ablehnung bei anderer Messgröße, Farbschema und Cursor funktionieren.
 
-Legende verschieben und minimieren (ab 1.5.0):
+Legende verschieben und minimieren (ab 1.5.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 
 - Die Legende am Bildschirm ist nicht mehr die von ScottPlot gezeichnete, sondern ein eigenes Feld (`Controls\PlotLegend.cs`) über dem Diagramm: Titelzeile `Legend` mit Dreieck, darunter je Kanal ein Farbstrich und der Text wie bisher. Die Legende von ScottPlot lässt sich nur an neun feste Plätze setzen, und Ziehen mit der Maus im Diagramm gehört dort dem Verschieben und Zoomen
 - Das Feld ist ein Kind des Plot-Steuerelements und liegt vor dessen Zeichenfläche. Es passt seine Größe selbst an Titel und Zeilen an
@@ -370,7 +370,7 @@ Legende verschieben und minimieren (ab 1.5.0):
 - PNG (`Save PNG...`): Das Feld ist nicht Teil der Zeichnung. Für das Bild wird die Legende von ScottPlot mit denselben Zeilen eingeschaltet und danach wieder ausgeschaltet. Sie steht im Bild immer vollständig, auch wenn das Feld minimiert ist, und zwar an dem der neun Plätze (Ecke, Kante, Mitte), in dessen Drittel der Diagrammfläche die Mitte des Felds liegt
 - Einschränkung: Ein Bild aus dem Rechtsklick-Menü von ScottPlot (copy, save) enthält keine Legende mehr. Der Hilfetext weist darauf hin
 - Hilfetext: Abschnitt Legend erweitert
-- Geprüft: Texte und Umrechnung Lage zu Anteil im Testprogramm. `PlotForm` und `PlotLegend` typgeprüft wie unten beschrieben; die Deklarationen von WinForms für das Zeichnen und die Maus sind dabei aus dem Gedächtnis nachgebildet. Am Bildschirm ungeprüft, insbesondere: Feld liegt sauber über der Zeichenfläche, Ziehen, Klick, Bild
+- Geprüft: Texte und Umrechnung Lage zu Anteil im Testprogramm. `PlotForm` und `PlotLegend` typgeprüft wie unten beschrieben; die Deklarationen von WinForms für das Zeichnen und die Maus sind dabei aus dem Gedächtnis nachgebildet.
 
 Unterschiedliche Messintervalle, Punktmarken und Hilfe (ab 1.4.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 
@@ -404,7 +404,7 @@ Offset (ab 1.2.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 - Verworfen: die Kurve mit der Maus im Diagramm ziehen. Das kollidiert mit dem Verschieben und Zoomen von ScottPlot
 - Geprüft: Datenmodell, Legendentext und Zuordnung Schieber zu Offset im Testprogramm, das Fenster typgeprüft wie unten beschrieben
 
-Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` (ab 1.4.0 auch `PlotHelpForm`, ab 1.5.0 auch `PlotLegend`) ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm bestätigt von Joe am 2026-11-16 (Versionen 1.1.0 bis 1.4.0), 1.5.0 ungeprüft.
+Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` (ab 1.4.0 auch `PlotHelpForm`, ab 1.5.0 auch `PlotLegend`) ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm bestätigt von Joe am 2026-11-16 (Versionen 1.1.0 bis 1.5.0).
 
 Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert des sichtbaren Ausschnitts, Grenzwertlinien.
 
