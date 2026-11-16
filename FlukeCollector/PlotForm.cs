@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using FlukeCollector.Controls;
 using FlukeCollector.Device;
 using FlukeCollector.Logging;
 using FlukeCollector.Plotting;
@@ -127,6 +128,21 @@ internal sealed class PlotForm : Form
 
     // CH1 shows a loaded file instead of the logging. Ends with the next start.
     private bool _fileInFirst;
+
+    // Legend: a field of its own on top of the plot, so that it can be
+    // moved and folded. The legend of the plot library is drawn only into a
+    // saved picture, from the same lines.
+    private readonly PlotLegend _legend = new() { Visible = false };
+    private readonly List<ScottPlot.LegendItem> _legendItems = new();
+
+    // Places the plot library has for its legend, by row and column of the
+    // third of the diagram the legend field lies in.
+    private static readonly ScottPlot.Alignment[,] LegendPlaces =
+    {
+        { ScottPlot.Alignment.UpperLeft, ScottPlot.Alignment.UpperCenter, ScottPlot.Alignment.UpperRight },
+        { ScottPlot.Alignment.MiddleLeft, ScottPlot.Alignment.MiddleCenter, ScottPlot.Alignment.MiddleRight },
+        { ScottPlot.Alignment.LowerLeft, ScottPlot.Alignment.LowerCenter, ScottPlot.Alignment.LowerRight },
+    };
 
     // What legend and title showed last: they are rebuilt only when something changed.
     private string _legendKey = string.Empty;
@@ -303,6 +319,16 @@ internal sealed class PlotForm : Form
         // the offset bar next to the plot.
         Controls.Add(_plot);
         Controls.Add(offsetBar);
+
+        // The legend is a child of the plot control and lies in front of
+        // its drawing surface.
+        _legend.Collapsed = settings.PlotLegendCollapsed;
+        _toolTip.SetToolTip(_legend, UiText.TipPlotLegend);
+        _legend.Dragged += (_, _) => OnLegendDragged();
+        _legend.CollapsedChanged += (_, _) => OnLegendCollapsedChanged();
+        _plot.Controls.Add(_legend);
+        _legend.BringToFront();
+        _plot.SizeChanged += (_, _) => PlaceLegend();
         Controls.Add(toolbar);
         Controls.Add(logBar);
         Controls.Add(_readout);
@@ -339,8 +365,12 @@ internal sealed class PlotForm : Form
             UpdateFromLogger();
 
             // Zooming by hand can change the prefix of the Y axis, and the
-            // end of the logging the legend. Both are checked, hence "|".
-            if (UpdateYAxisLabel() | UpdateLegend())
+            // end of the logging the legend. A legend that was never moved
+            // follows the corner of the diagram, which moves with the width
+            // of the axis labels.
+            UpdateLegend();
+            PlaceLegend();
+            if (UpdateYAxisLabel())
             {
                 _plot.Refresh();
             }
@@ -779,6 +809,9 @@ internal sealed class PlotForm : Form
         plot.Legend.FontColor = text;
         plot.Legend.OutlineColor = text;
         plot.Legend.ShadowColor = ScottPlot.Colors.Transparent;
+        _legend.BackColor = dark ? Color.FromArgb(0x2B, 0x2B, 0x2B) : Color.White;
+        _legend.ForeColor = dark ? Color.FromArgb(0xD0, 0xD0, 0xD0) : Color.Black;
+        _legend.BorderColor = Color.FromArgb(128, 128, 128);
 
         foreach (PlotChannel channel in _channels)
         {
@@ -845,12 +878,12 @@ internal sealed class PlotForm : Form
 
     /// <summary>
     /// Legend: one entry per channel that holds readings, with its colour,
-    /// the name of its file and the interval of its readings. Returns true
-    /// when it changed.
+    /// the name of its file and the interval of its readings.
     /// </summary>
-    private bool UpdateLegend()
+    private void UpdateLegend()
     {
         var items = new List<ScottPlot.LegendItem>();
+        var entries = new List<PlotLegend.Entry>();
         string key = _dark.Checked ? "dark" : "light";
         foreach (PlotChannel channel in _channels)
         {
@@ -878,6 +911,7 @@ internal sealed class PlotForm : Form
             }
 
             key += "|" + text;
+            entries.Add(new PlotLegend.Entry(text, ChannelColors[channel.Index]));
             items.Add(new ScottPlot.LegendItem
             {
                 LabelText = text,
@@ -889,22 +923,107 @@ internal sealed class PlotForm : Form
 
         if (key == _legendKey)
         {
-            return false;
+            return;
         }
 
         _legendKey = key;
-        if (items.Count == 0)
+        _legendItems.Clear();
+        _legendItems.AddRange(items);
+        _legend.SetEntries(entries);
+        _legend.Visible = entries.Count > 0;
+        PlaceLegend(); // its width changed
+    }
+
+    /// <summary>
+    /// Puts the legend field where it belongs: at the place the user gave
+    /// it, kept as a part of the room in the plot so that it survives a
+    /// change of the window size, or in the upper left corner of the diagram.
+    /// </summary>
+    private void PlaceLegend()
+    {
+        if (!_legend.Visible || _legend.IsDragging)
         {
-            _plot.Plot.HideLegend();
+            return;
+        }
+
+        Point place;
+        if (_settings.PlotLegendX >= 0 && _settings.PlotLegendY >= 0)
+        {
+            place = new Point(
+                (int)Math.Round(Math.Min(_settings.PlotLegendX, 1) * Math.Max(0, _plot.Width - _legend.Width)),
+                (int)Math.Round(Math.Min(_settings.PlotLegendY, 1) * Math.Max(0, _plot.Height - _legend.Height)));
         }
         else
         {
-            _plot.Plot.ShowLegend(items, ScottPlot.Alignment.UpperLeft);
-            _plot.Plot.Legend.DisplayPlottableLegendItems = false; // only the entries made here
+            // Before the first drawing the diagram has no size yet.
+            ScottPlot.PixelRect data = _plot.Plot.LastRender.DataRect;
+            int gap = (int)Math.Round(8 * DeviceDpi / 96d);
+            place = data.Right > data.Left
+                ? new Point((int)data.Left + gap, (int)data.Top + gap)
+                : new Point(10 * gap, 5 * gap);
         }
 
-        return true;
+        place = _legend.Clamp(place);
+        if (_legend.Location != place)
+        {
+            _legend.Location = place;
+        }
     }
+
+    /// <summary>Part of the room that lies before a position, 0 to 1.</summary>
+    private static double PartOf(int position, int room) =>
+        room > 0 ? Math.Clamp(position / (double)room, 0, 1) : 0;
+
+    private void RememberLegendPlace()
+    {
+        _settings.PlotLegendX = PartOf(_legend.Left, _plot.Width - _legend.Width);
+        _settings.PlotLegendY = PartOf(_legend.Top, _plot.Height - _legend.Height);
+    }
+
+    private void OnLegendDragged()
+    {
+        RememberLegendPlace();
+        SaveSettingsQuietly();
+    }
+
+    private void OnLegendCollapsedChanged()
+    {
+        // The field keeps its upper left corner as far as it fits. A legend
+        // that was never moved stays in the corner of the diagram anyway.
+        Point place = _legend.Clamp(_legend.Location);
+        if (_legend.Location != place)
+        {
+            _legend.Location = place;
+        }
+
+        if (_settings.PlotLegendX >= 0 && _settings.PlotLegendY >= 0)
+        {
+            RememberLegendPlace();
+        }
+
+        _settings.PlotLegendCollapsed = _legend.Collapsed;
+        SaveSettingsQuietly();
+    }
+
+    /// <summary>
+    /// Place of the legend in a saved picture: the corner, edge or middle
+    /// of the diagram that is nearest to the legend field.
+    /// </summary>
+    private ScottPlot.Alignment LegendPlaceInPicture()
+    {
+        ScottPlot.PixelRect data = _plot.Plot.LastRender.DataRect;
+        if (data.Right <= data.Left || data.Bottom <= data.Top)
+        {
+            return ScottPlot.Alignment.UpperLeft;
+        }
+
+        double x = (_legend.Left + _legend.Width / 2d - data.Left) / (data.Right - data.Left);
+        double y = (_legend.Top + _legend.Height / 2d - data.Top) / (data.Bottom - data.Top);
+        return LegendPlaces[Third(y), Third(x)];
+    }
+
+    /// <summary>The third a position lies in: 0, 1 or 2. Positions outside count to the nearest third.</summary>
+    private static int Third(double part) => part < 1 / 3d ? 0 : part < 2 / 3d ? 1 : 2;
 
     /// <summary>
     /// Title of the plot: a hint while it is empty, and a warning when the
@@ -1210,7 +1329,23 @@ internal sealed class PlotForm : Form
 
         try
         {
-            _plot.Plot.SavePng(dialog.FileName, Math.Max(_plot.Width, 100), Math.Max(_plot.Height, 100));
+            // The legend field is not part of the drawing. For the picture
+            // the legend of the plot library is switched on, always with
+            // all lines, also when the field is folded.
+            try
+            {
+                if (_legendItems.Count > 0)
+                {
+                    _plot.Plot.ShowLegend(_legendItems, LegendPlaceInPicture());
+                    _plot.Plot.Legend.DisplayPlottableLegendItems = false; // only the entries made here
+                }
+
+                _plot.Plot.SavePng(dialog.FileName, Math.Max(_plot.Width, 100), Math.Max(_plot.Height, 100));
+            }
+            finally
+            {
+                _plot.Plot.HideLegend();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {

@@ -96,6 +96,8 @@ internal static class UiText
     public static string PlotPoints => Get(nameof(PlotPoints));
     public static string TipPlotPoints => Get(nameof(TipPlotPoints));
     public static string PlotEvery => Get(nameof(PlotEvery));
+    public static string PlotLegendTitle => Get(nameof(PlotLegendTitle));
+    public static string TipPlotLegend => Get(nameof(TipPlotLegend));
     public static string PlotHelpTitle => Get(nameof(PlotHelpTitle));
     public static string ButtonClose => Get(nameof(ButtonClose));
     public static string PlotTimeAxis => Get(nameof(PlotTimeAxis));

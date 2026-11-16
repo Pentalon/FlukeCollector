@@ -37,6 +37,18 @@ internal sealed class AppSettings
     /// <summary>Plot: true = every reading is marked with a point, on all curves.</summary>
     public bool PlotPoints { get; set; }
 
+    /// <summary>
+    /// Plot: where the legend lies, as a part (0 to 1) of the room it has in
+    /// the plot, from the left and from the top. Negative: it was never
+    /// moved and sits in the upper left corner of the diagram.
+    /// </summary>
+    public double PlotLegendX { get; set; } = -1;
+
+    public double PlotLegendY { get; set; } = -1;
+
+    /// <summary>Plot: true = the legend is folded to its title.</summary>
+    public bool PlotLegendCollapsed { get; set; }
+
     /// <summary>Writes all commands and answers of the meter to scpi-trace.log in the data folder.</summary>
     public bool DiagnosticLog { get; set; }
 

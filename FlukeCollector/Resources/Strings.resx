@@ -227,7 +227,11 @@ A right click on a channel key opens a menu for that channel, whichever channel 
 - Loading a file makes a hidden channel visible again.
 
 LEGEND
-The legend at the top left has one line for each visible channel: colour, channel, file, interval, "live" for the running logging, and the offset if there is one.
+The legend has one line for each visible channel: colour, channel, file, interval, "live" for the running logging, and the offset if there is one.
+- Move: drag the legend with the left mouse button to any place in the plot. Until it is moved for the first time it sits in the upper left corner of the diagram.
+- Minimise: a click on its title folds the legend to the title alone, another click opens it again.
+- Place and state are remembered. When the size of the window changes, the legend keeps its place in relation to the plot.
+- A picture saved with Save PNG always holds the complete legend, also when it is minimised in the window. In the picture it stands at the corner, the edge or the middle of the diagram that is nearest to its place in the window.
 
 CURSOR
 Move the mouse over the plot: the cursor snaps to the reading of the chosen channel that is nearest in time. The line at the bottom of the window shows the channel, the time on the axis, date and time of the reading, the value, the function, and the remark of the row if it has one.
@@ -251,7 +255,7 @@ MOUSE
 - Drag with the right button: zoom
 - Drag with the middle button: zoom into a rectangle
 - Click with the middle button: show everything
-- Click with the right button: menu of the plot (copy, save, ...)</value>
+- Click with the right button: menu of the plot (copy, save, ...). A picture from this menu has no legend; Save PNG makes one with the legend.</value>
   </data>
   <data name="TipPlotHelp" xml:space="preserve">
     <value>Help for this window</value>
@@ -410,5 +414,11 @@ Only readings of the same quantity can be laid on top of each other.</value>
   </data>
   <data name="ButtonClose" xml:space="preserve">
     <value>Close</value>
+  </data>
+  <data name="PlotLegendTitle" xml:space="preserve">
+    <value>Legend</value>
+  </data>
+  <data name="TipPlotLegend" xml:space="preserve">
+    <value>Drag to move. Click the title to minimise or restore.</value>
   </data>
 </root>

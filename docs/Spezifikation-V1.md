@@ -1,6 +1,6 @@
 # Fluke 8846A Data Collector – Spezifikation Version 1
 
-Stand: 2026-11-16, Version 1.4.0
+Stand: 2026-11-16, Version 1.5.0
 
 ## 1. Ziel
 
@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 1.5.0 | Analyze-Fenster: Legende als eigenes Feld, mit der Maus verschiebbar und auf den Titel minimierbar |
 | 1.4.0 | Analyze-Fenster: Messintervall je Kanal in der Legende, Schalter `Points` für Punktmarken, Hilfe als eigenes Fenster mit ausführlichem Text |
 | 1.3.0 | Analyze-Fenster: Kanal leeren und Kurve aus- und einblenden per Rechtsklick auf die Farbtaste |
 | 1.2.0 | Analyze-Fenster: Zeit-Offset für `CH2` bis `CH4` mit Schieber, Zahlenfeld und Knopf `0`, Offset in der Legende |
@@ -335,9 +336,9 @@ Konzept, mit Joe am 2026-11-16 Punkt für Punkt vereinbart. Ziel: bis zu vier Ve
 | Offset | für `CH2` bis `CH4`: ein Schieber plus Zahlenfeld in Sekunden für den gewählten Kanal, Bereich ± Dauer der längsten Aufzeichnung, Knopf `0` zum Zurücksetzen. Bei `CH1` gesperrt | 1.2.0 |
 | Cursor | rastet auf den gewählten Kanal, zeigt Kanal, Zeit auf der Achse, echte Uhrzeit des Messpunkts, Wert, Funktion und Vermerk | 1.1.0 |
 | Leeren, Ausblenden | Rechtsklick auf die Farbtaste: `Clear`, `Hide/Show` | 1.3.0 |
-| Legende | Farbe, Kanal und Dateiname, bei laufendem Logging `(live)`, später auch der Offset. Sie steht auch im PNG | 1.1.0, Offset ab 1.2.0 |
+| Legende | Farbe, Kanal und Dateiname, bei laufendem Logging `(live)`, später auch der Offset. Sie steht auch im PNG. Bis 1.4.0 fest links oben, von ScottPlot gezeichnet | 1.1.0, Offset ab 1.2.0 |
 | Unterschiedliche Messintervalle | Kein Umrechnen und kein Sperren, die Kurven liegen über die Zeitstempel zeitrichtig. Das Intervall jedes Kanals steht in der Legende, Punktmarken sind für alle Kurven schaltbar (Joe, 2026-11-16) | 1.4.0 |
-| Legende verschieben | Die Legende soll im Fenster verschiebbar und minimierbar sein (Joe, 2026-11-16) | offen, 1.5.0 |
+| Legende verschieben | Die Legende soll im Fenster verschiebbar und minimierbar sein (Joe, 2026-11-16) | 1.5.0 |
 | Hilfe | Der erweiterte Funktionsumfang und der Umgang mit unterschiedlichen Messintervallen stehen ausführlich im Hilfetext (Joe, 2026-11-16) | 1.4.0 |
 | Farbschema | Diagramm dunkelgrau, mit Schalter `Dark` umschaltbar, Vorgabe dunkel, Wahl gespeichert (`PlotDark`). Die Leisten bleiben in Windows-Darstellung | 1.1.0 |
 | Farben | hell: Schwarz, Rot, dunkles Grün, Blau. Dunkel: Weiß, Hellrot, Hellgrün, Hellblau | 1.1.0 |
@@ -357,7 +358,21 @@ Umsetzung in 1.1.0:
 
 Am Bildschirm bestätigt (Joe, 2026-11-16, Version 1.1.0): Farbtasten, Logging in `CH1`, Laden in `CH2`, Ablehnung bei anderer Messgröße, Farbschema und Cursor funktionieren.
 
-Unterschiedliche Messintervalle, Punktmarken und Hilfe (ab 1.4.0):
+Legende verschieben und minimieren (ab 1.5.0):
+
+- Die Legende am Bildschirm ist nicht mehr die von ScottPlot gezeichnete, sondern ein eigenes Feld (`Controls\PlotLegend.cs`) über dem Diagramm: Titelzeile `Legend` mit Dreieck, darunter je Kanal ein Farbstrich und der Text wie bisher. Die Legende von ScottPlot lässt sich nur an neun feste Plätze setzen, und Ziehen mit der Maus im Diagramm gehört dort dem Verschieben und Zoomen
+- Das Feld ist ein Kind des Plot-Steuerelements und liegt vor dessen Zeichenfläche. Es passt seine Größe selbst an Titel und Zeilen an
+- Verschieben: Ziehen mit der linken Maustaste, überall auf dem Feld. Es bleibt ganz innerhalb des Plot-Bereichs
+- Minimieren: Klick auf den Titel klappt das Feld auf die Titelzeile zusammen (Dreieck zeigt nach rechts), ein weiterer Klick öffnet es. Eine Mausbewegung unterhalb der Ziehschwelle von Windows zählt als Klick. Die linke obere Ecke bleibt dabei stehen, soweit das Feld hineinpasst
+- Lage und Zustand werden gespeichert: `PlotLegendX`, `PlotLegendY` als Anteil (0 bis 1) des freien Raums im Plot von links und von oben, `PlotLegendCollapsed`. Durch den Anteil behält die Legende ihre Lage relativ zum Plot, wenn sich die Fenstergröße ändert; eine Legende am rechten Rand bleibt am rechten Rand, auch wenn ihr Text länger wird
+- Vorgabe (`PlotLegendX` negativ): Solange die Legende nie verschoben wurde, sitzt sie in der linken oberen Ecke der Diagrammfläche und folgt ihr, wenn die Achsenbeschriftung breiter wird
+- Ohne Daten ist die Legende unsichtbar. Farben folgen `Dark`
+- PNG (`Save PNG...`): Das Feld ist nicht Teil der Zeichnung. Für das Bild wird die Legende von ScottPlot mit denselben Zeilen eingeschaltet und danach wieder ausgeschaltet. Sie steht im Bild immer vollständig, auch wenn das Feld minimiert ist, und zwar an dem der neun Plätze (Ecke, Kante, Mitte), in dessen Drittel der Diagrammfläche die Mitte des Felds liegt
+- Einschränkung: Ein Bild aus dem Rechtsklick-Menü von ScottPlot (copy, save) enthält keine Legende mehr. Der Hilfetext weist darauf hin
+- Hilfetext: Abschnitt Legend erweitert
+- Geprüft: Texte und Umrechnung Lage zu Anteil im Testprogramm. `PlotForm` und `PlotLegend` typgeprüft wie unten beschrieben; die Deklarationen von WinForms für das Zeichnen und die Maus sind dabei aus dem Gedächtnis nachgebildet. Am Bildschirm ungeprüft, insbesondere: Feld liegt sauber über der Zeichenfläche, Ziehen, Klick, Bild
+
+Unterschiedliche Messintervalle, Punktmarken und Hilfe (ab 1.4.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 
 - Ausgangslage: Jeder Messpunkt wird an seinem Zeitstempel gezeichnet (Sekunden seit der ersten Zeile des Kanals), nicht an seiner laufenden Nummer. Aufzeichnungen mit 1 s und mit 10 s Intervall decken daher dieselbe Strecke der Zeitachse ab, die zweite hat nur weniger Punkte. Die Werte werden nicht umgerechnet oder interpoliert
 - Was dabei nicht vergleichbar ist: die Zeitauflösung (ein kurzes Ereignis fehlt bei grobem Intervall oder ist ein einzelner Punkt), und die Gerade zwischen zwei Punkten zeigt Werte, die nicht gemessen wurden. Bereich, Auflösung und Filter des Geräts stehen nicht in der CSV und sind beim Laden nicht prüfbar
@@ -368,7 +383,7 @@ Unterschiedliche Messintervalle, Punktmarken und Hilfe (ab 1.4.0):
 - Schalter `Points` in der Leiste: markiert jeden Messwert mit einem Punkt, auf allen Kurven. Aus: nur Linien. Die Wahl wird gespeichert (`PlotPoints`, Vorgabe aus). Ein Messwert, der allein zwischen zwei Lücken steht, wird immer markiert, weil er sonst nicht zu sehen wäre. Bis 1.3.0 gab es die Punkte automatisch bei Abschnitten bis 500 Messwerten
 - Verworfen: Hinweis im Titel bei abweichenden Intervallen, Umrechnen auf ein gemeinsames Raster, Ablehnen beim Laden. Zeitlich stimmen die Kurven
 - Hilfe: Der Knopf `?` öffnet ein eigenes Fenster (`PlotHelpForm.cs`) statt eines Meldungsfensters, weil der Text dafür zu lang ist. Text zum Scrollen und Kopieren, nicht modal, bleibt also neben dem Diagramm offen; Esc oder `Close` schließt es. Abschnitte: Channels, Time axis, Offset, Recordings with different intervals, Points, Clear/Hide/Show, Legend, Cursor, Logging, View, Mouse
-- Geprüft: Intervall (mit Lücke, mit Streuung der Zeitstempel, bei laufendem Zuwachs, nach dem Leeren), Schreibweise und Texte im Testprogramm. `PlotForm` und `PlotHelpForm` typgeprüft wie unten beschrieben. Am Bildschirm ungeprüft
+- Geprüft: Intervall (mit Lücke, mit Streuung der Zeitstempel, bei laufendem Zuwachs, nach dem Leeren), Schreibweise und Texte im Testprogramm. `PlotForm` und `PlotHelpForm` typgeprüft wie unten beschrieben
 
 Leeren und Ausblenden (ab 1.3.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 
@@ -389,7 +404,7 @@ Offset (ab 1.2.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 - Verworfen: die Kurve mit der Maus im Diagramm ziehen. Das kollidiert mit dem Verschieben und Zoomen von ScottPlot
 - Geprüft: Datenmodell, Legendentext und Zuordnung Schieber zu Offset im Testprogramm, das Fenster typgeprüft wie unten beschrieben
 
-Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` (ab 1.4.0 auch `PlotHelpForm`) ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm bestätigt von Joe am 2026-11-16 (Versionen 1.1.0 bis 1.3.0), 1.4.0 ungeprüft.
+Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` (ab 1.4.0 auch `PlotHelpForm`, ab 1.5.0 auch `PlotLegend`) ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm bestätigt von Joe am 2026-11-16 (Versionen 1.1.0 bis 1.4.0), 1.5.0 ungeprüft.
 
 Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert des sichtbaren Ausschnitts, Grenzwertlinien.
 
