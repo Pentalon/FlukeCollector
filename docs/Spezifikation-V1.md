@@ -353,13 +353,13 @@ Umsetzung in 1.1.0:
 
 Am Bildschirm bestätigt (Joe, 2026-11-16, Version 1.1.0): Farbtasten, Logging in `CH1`, Laden in `CH2`, Ablehnung bei anderer Messgröße, Farbschema und Cursor funktionieren.
 
-Leeren und Ausblenden (ab 1.3.0):
+Leeren und Ausblenden (ab 1.3.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 
 - Rechtsklick auf eine Farbtaste öffnet ein Menü mit `Clear` und `Hide` bzw. `Show`. Es wirkt auf den Kanal dieser Taste, auch wenn ein anderer gewählt ist
 - `Clear` leert den Kanal und nimmt die Kurve aus dem Diagramm, Offset zurück auf 0. Bei `CH1` ist `Clear` gesperrt, solange das Logging läuft. Nach dem Leeren bleibt `CH1` leer bis zum nächsten START oder bis eine CSV geladen wird
 - `Hide` blendet die Kurve aus, die Daten bleiben. Eine ausgeblendete Kurve zählt nicht für die Skalierung, steht nicht in der Legende und nicht im PNG, und der Cursor liest sie nicht. Ihre Taste ist grau mit der Schrift in der Kanalfarbe, der Tooltip nennt `hidden`
 - Eine neu geladene Datei macht den Kanal wieder sichtbar
-- Geprüft: typgeprüft wie unten beschrieben, am Bildschirm ungeprüft
+- Geprüft: Datenmodell im Testprogramm, das Fenster typgeprüft wie unten beschrieben
 
 Offset (ab 1.2.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 
