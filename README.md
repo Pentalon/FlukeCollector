@@ -7,7 +7,7 @@ Windows tool for the Fluke 8846A bench multimeter: reads measurements over LAN (
 `PORTABLE/FlukeCollector.zip` holds the program as one file, `FlukeCollector.exe`, for Windows.
 No installation and no .NET runtime needed: unpack and start.
 It is published by hand with the profile `FolderProfile.pubxml` (Release, win-x86, self-contained, single file
-including the native libraries) and is not rebuilt with every commit. Version in the zip: 0.29.1.
+including the native libraries) and is not rebuilt with every commit. Version in the zip: 1.0.0.
 It runs on Windows 10 and 11, 32 and 64 bit.
 
 ## Status

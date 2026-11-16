@@ -100,14 +100,14 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 
 Seit 2026-11-14 liegt im Repo eine fertig gebaute Version: `PORTABLE\FlukeCollector.zip` im Repo-Stamm, von Joe mit Visual Studio veröffentlicht und gezippt.
 
-- Inhalt: eine Datei `FlukeCollector.exe`. Stand der Datei vom 2026-11-14, 14:09: Version 0.29.1, gebaut aus Commit `a87f8c1` (aus der exe ausgelesen), 32 Bit, 151,1 MB, gezippt 56,2 MB. Die nativen Bibliotheken des Plots sind enthalten. Von Joe getestet: Die exe allein in einem leeren Ordner öffnet das Analyze-Fenster
+- Inhalt: eine Datei `FlukeCollector.exe`. Stand der Datei vom 2026-11-15, 12:25: Version 1.0.0, gebaut aus Commit `6783646` (aus der exe ausgelesen), 32 Bit, 151,1 MB, gezippt 56,2 MB. Die nativen Bibliotheken des Plots sind enthalten. Von Joe getestet: Die exe allein in einem leeren Ordner öffnet das Analyze-Fenster
 - Veröffentlichungsprofil `FlukeCollector\Properties\PublishProfiles\FolderProfile.pubxml`: Release, `win-x86` (32 Bit, läuft auch auf 64-Bit-Windows), self-contained, single file, ReadyToRun, Zielordner `C:\FlukeCollector`
 - `win-x86` ist Absicht (Joe, 2026-11-14): Die exe soll auch auf alten Werkstatt-PCs mit 32-Bit-Windows laufen. Grenze: .NET 10 wird nur unter Windows 10 und 11 unterstützt (x86, x64, Arm64). Windows 7 und 8.1 sind seit .NET 7 nicht mehr unterstützt, ob die exe dort startet, ist nicht geprüft
 - Am Ziel-PC ist kein .NET und keine Installation nötig: zip entpacken, exe starten. Einstellungen und Daten liegen wie sonst unter `%AppData%\Flukecollector` und `Dokumente\Flukecollector`
 - Befund an der ersten exe (2026-11-14, 13:23, 139,9 MB): Die nativen Bibliotheken des Plots (`libSkiaSharp.dll`, `libHarfBuzzSharp.dll`) stehen nicht im Verzeichnis der gebündelten Dateien, nativer Skia-Code ist in der exe nicht zu finden. Visual Studio legt sie bei single file ohne Zusatz neben die exe. Mit der exe allein läuft das Hauptfenster, ANALYZE scheitert. Bestätigt von Joe (2026-11-14, exe aus der zip in leerem Ordner): Fehlerfenster `The type initializer for 'ScottPlot.Fonts' threw an exception`
 - Abhilfe: Das Profil enthält seit 2026-11-14 `IncludeNativeLibrariesForSelfExtract`. Damit kommen die nativen Bibliotheken in die exe und werden beim ersten Start in einen temporären Ordner entpackt. Entscheidung von Joe (Option B statt die DLLs mit in die zip zu legen): eine einzige Datei. Die zip ist am 2026-11-14 damit neu erzeugt worden
 - Aktualisieren: in Visual Studio veröffentlichen, `C:\FlukeCollector\FlukeCollector.exe` zippen, `PORTABLE\FlukeCollector.zip` ersetzen, committen. Die enthaltene Version hier und im README nachtragen
-- Jede neue zip bleibt dauerhaft in der Git-Historie (rund 55 MB je Version). Stand 2026-11-14: drei Fassungen in der Historie, zusammen rund 160 MB. Laut Joe soll im Ordner immer nur eine Version liegen. GitHub warnt bei Dateien über 50 MB und lehnt Dateien über 100 MB ab
+- Jede neue zip bleibt dauerhaft in der Git-Historie (rund 55 MB je Version). Stand 2026-11-15: vier Fassungen in der Historie, zusammen rund 215 MB. Laut Joe soll im Ordner immer nur eine Version liegen. GitHub warnt bei Dateien über 50 MB und lehnt Dateien über 100 MB ab
 
 ## 3. Funktionsumfang Version 1
 
