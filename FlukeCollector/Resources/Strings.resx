@@ -187,6 +187,7 @@
     <value>Channels CH1 to CH4: four curves in one plot, each starting at time 0.
 CH1 is the channel of the logging. Click a channel, then Open CSV loads a file into it.
 All channels have to hold the same quantity. The cursor reads the chosen channel.
+Offset: shifts the chosen channel (CH2 to CH4) in time, with the slider or exactly with the number field.
 
 Mouse wheel: zoom both axes
 Mouse wheel over the Y axis, or Shift + wheel: zoom Y only
@@ -321,5 +322,14 @@ Only readings of the same quantity can be laid on top of each other.</value>
   </data>
   <data name="TipChannelLogging" xml:space="preserve">
     <value>channel of the logging</value>
+  </data>
+  <data name="LabelOffset" xml:space="preserve">
+    <value>Offset {0}:</value>
+  </data>
+  <data name="TipOffset" xml:space="preserve">
+    <value>Shifts the curve of the chosen channel along the time axis, to lay events of two recordings on top of each other. CH1 is the reference and has no offset.</value>
+  </data>
+  <data name="TipOffsetZero" xml:space="preserve">
+    <value>Offset back to 0</value>
   </data>
 </root>

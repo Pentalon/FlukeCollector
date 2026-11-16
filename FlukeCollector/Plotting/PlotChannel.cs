@@ -74,6 +74,15 @@ internal sealed class PlotChannel
 
     public bool HasData => _times.Count > 0;
 
+    /// <summary>Seconds from the first row to the last reading. 0 while the channel is empty.</summary>
+    public double Duration => _times.Count == 0 ? 0 : _times[^1];
+
+    /// <summary>
+    /// Seconds between two readings, taken from the first two: the step for
+    /// setting the offset exactly. 1 when the channel has fewer than two.
+    /// </summary>
+    public double Step => _times.Count >= 2 && _times[1] - _times[0] >= 0.01 ? _times[1] - _times[0] : 1;
+
     /// <summary>What the channel measures, for messages: DCV [V].</summary>
     public string Quantity => QuantityOf(Function, Unit);
 
@@ -86,12 +95,24 @@ internal sealed class PlotChannel
     public LogRow RowAt(int point) => _rows[point];
 
     /// <summary>
+    /// Marks all runs for drawing again, after the offset changed.
+    /// </summary>
+    public void Touch()
+    {
+        foreach (Run run in _runs)
+        {
+            run.Dirty = true;
+        }
+    }
+
+    /// <summary>
     /// Empties the channel. The lines of its runs have to be taken out of the
-    /// plot before, see <see cref="Runs"/>. The offset is kept: it belongs to
-    /// the channel, not to the file.
+    /// plot before, see <see cref="Runs"/>. The offset goes back to 0: it was
+    /// set for the recording that is leaving.
     /// </summary>
     public void Clear()
     {
+        Offset = 0;
         _runs.Clear();
         _times.Clear();
         _rows.Clear();

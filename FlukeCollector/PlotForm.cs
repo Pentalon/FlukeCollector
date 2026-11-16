@@ -87,6 +87,37 @@ internal sealed class PlotForm : Form
     // Font of the chosen channel key, made on first use.
     private Font? _boldFont;
 
+    // Offset of the chosen channel: slider for coarse, number field for exact
+    // setting. The slider has a fixed number of steps that is spread over
+    // the range of the field.
+    private const int SliderSteps = 1000;
+    private readonly Label _offsetLabel = new() { AutoSize = true, Margin = new Padding(6, 9, 0, 4) };
+    private readonly TrackBar _offsetSlider = new()
+    {
+        Minimum = -SliderSteps,
+        Maximum = SliderSteps,
+        TickStyle = TickStyle.None,
+        SmallChange = 1,
+        LargeChange = 10,
+        AutoSize = false,
+        Size = new Size(320, 26),
+        Margin = new Padding(6, 4, 0, 0),
+    };
+
+    private readonly NumericUpDown _offsetField = new()
+    {
+        DecimalPlaces = 2,
+        Width = 96,
+        TextAlign = HorizontalAlignment.Right,
+        Margin = new Padding(6, 5, 0, 4),
+    };
+
+    private readonly Button _offsetZero = new() { Text = "0", AutoSize = true, MinimumSize = new Size(32, 0), Margin = new Padding(8, 3, 3, 3) };
+
+    // Set while the program itself writes the number field, so that this is
+    // not taken for an entry of the user.
+    private bool _settingOffset;
+
     // Channel chosen with the colour keys: Open CSV loads into it, the cursor reads it.
     private int _active;
 
@@ -237,9 +268,32 @@ internal sealed class PlotForm : Form
             Text = UiText.PlotReadoutHint,
         };
 
+        // Offset bar: label, slider, number field in seconds, back to 0
+        _toolTip.SetToolTip(_offsetSlider, UiText.TipOffset);
+        _toolTip.SetToolTip(_offsetField, UiText.TipOffset);
+        _toolTip.SetToolTip(_offsetZero, UiText.TipOffsetZero);
+        _offsetSlider.Scroll += (_, _) => OnOffsetSlider();
+        _offsetField.ValueChanged += (_, _) => OnOffsetField();
+        _offsetZero.Click += (_, _) => SetOffset(0);
+
+        var offsetBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(4, 0, 4, 2),
+        };
+        offsetBar.Controls.Add(_offsetLabel);
+        offsetBar.Controls.Add(_offsetSlider);
+        offsetBar.Controls.Add(_offsetField);
+        offsetBar.Controls.Add(new Label { Text = UiText.UnitSeconds, AutoSize = true, Margin = new Padding(3, 9, 0, 4) });
+        offsetBar.Controls.Add(_offsetZero);
+
         // The fill control first, then the edges. Of two controls docked to
-        // the top, the one added later lies further out: logging bar on top.
+        // the top, the one added later lies further out: logging bar on top,
+        // the offset bar next to the plot.
         Controls.Add(_plot);
+        Controls.Add(offsetBar);
         Controls.Add(toolbar);
         Controls.Add(logBar);
         Controls.Add(_readout);
@@ -261,6 +315,7 @@ internal sealed class PlotForm : Form
         _crosshair.IsVisible = false;
         _crosshair.LineColor = CursorColor;
         ApplyTheme();
+        ShowOffset();
 
         _plot.MouseMove += OnPlotMouseMove;
         _plot.MouseLeave += (_, _) => HideCursor();
@@ -475,6 +530,7 @@ internal sealed class PlotForm : Form
         UpdateLegend();
         UpdateTitle();
         UpdateChannelTips();
+        ShowOffset(); // its range follows the longest recording
         _plot.Refresh();
     }
 
@@ -493,8 +549,90 @@ internal sealed class PlotForm : Form
     {
         _active = index;
         StyleChannelButtons();
+        ShowOffset();
         HideCursor();
         _readout.Text = UiText.PlotReadoutHint;
+    }
+
+    // ---------------------------------------------------------------------
+    // Offset of the chosen channel
+    // ---------------------------------------------------------------------
+
+    /// <summary>
+    /// Largest offset that can be set: the duration of the longest recording
+    /// in the plot, at least one second, and never less than the offset the
+    /// chosen channel already has.
+    /// </summary>
+    private double OffsetRange()
+    {
+        double range = 1;
+        foreach (PlotChannel channel in _channels)
+        {
+            range = Math.Max(range, channel.Duration);
+        }
+
+        return Math.Ceiling(Math.Max(range, Math.Abs(_channels[_active].Offset)));
+    }
+
+    /// <summary>
+    /// Brings label, slider and number field in line with the chosen channel.
+    /// CH1 is the reference of the others and has no offset.
+    /// </summary>
+    private void ShowOffset()
+    {
+        PlotChannel channel = _channels[_active];
+        bool enabled = channel.Index > 0;
+        double range = OffsetRange();
+
+        _settingOffset = true;
+        try
+        {
+            _offsetLabel.Text = string.Format(UiText.LabelOffset, channel.Name);
+            _offsetSlider.Enabled = enabled;
+            _offsetField.Enabled = enabled;
+            _offsetZero.Enabled = enabled;
+
+            // First the widest limits, then the value, then the limits: the
+            // field would otherwise cut a value that lies outside the old ones.
+            _offsetField.Minimum = decimal.MinValue;
+            _offsetField.Maximum = decimal.MaxValue;
+            _offsetField.Value = (decimal)Math.Round(channel.Offset, 2);
+            _offsetField.Minimum = (decimal)-range;
+            _offsetField.Maximum = (decimal)range;
+            _offsetField.Increment = (decimal)Math.Round(channel.Step, 2);
+            _offsetSlider.Value = Math.Clamp((int)Math.Round(channel.Offset / range * SliderSteps), -SliderSteps, SliderSteps);
+        }
+        finally
+        {
+            _settingOffset = false;
+        }
+    }
+
+    private void OnOffsetSlider() =>
+        SetOffset(Math.Round(_offsetSlider.Value / (double)SliderSteps * OffsetRange(), 2));
+
+    private void OnOffsetField()
+    {
+        if (!_settingOffset)
+        {
+            SetOffset((double)_offsetField.Value);
+        }
+    }
+
+    /// <summary>Shifts the curve of the chosen channel to this offset in seconds.</summary>
+    private void SetOffset(double seconds)
+    {
+        PlotChannel channel = _channels[_active];
+        if (channel.Index == 0 || seconds == channel.Offset)
+        {
+            ShowOffset();
+            return;
+        }
+
+        channel.Offset = seconds;
+        channel.Touch();
+        _crosshair.IsVisible = false;
+        Redraw(); // draws the shifted curve, and shows the offset in field, slider and legend
     }
 
     /// <summary>The keys carry the colour of their curve; the chosen one has a thick frame and bold text.</summary>
@@ -600,6 +738,12 @@ internal sealed class PlotForm : Form
             if (channel.Index == 0 && !_fileInFirst && _logger.IsRunning)
             {
                 text += $"  ({UiText.PlotLive})";
+            }
+
+            if (channel.Offset != 0)
+            {
+                // A shifted curve says so, also in a saved picture.
+                text += string.Create(CultureInfo.InvariantCulture, $"  ({channel.Offset:+0.##;-0.##} {UiText.UnitSeconds})");
             }
 
             key += "|" + text;

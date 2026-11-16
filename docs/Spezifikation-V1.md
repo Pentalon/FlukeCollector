@@ -1,6 +1,6 @@
 # Fluke 8846A Data Collector – Spezifikation Version 1
 
-Stand: 2026-11-16, Version 1.1.0
+Stand: 2026-11-16, Version 1.2.0
 
 ## 1. Ziel
 
@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 1.2.0 | Analyze-Fenster: Zeit-Offset für `CH2` bis `CH4` mit Schieber, Zahlenfeld und Knopf `0`, Offset in der Legende |
 | 1.1.0 | Analyze-Fenster mit vier Kanälen `CH1` bis `CH4` in einem Diagramm, Zeitachse „Zeit seit Start“, dunkles Farbschema, Legende |
 | 1.0.0 | Stufe 1 und 2 vollständig. MEAS SETUP in CONT und DIODE: F1 leer, das Gerät hat dort kein RESOLUTN |
 | 0.32.0 | RESOLUTN in TEMP: LOW, MEDIUM, HIGH über die Integrationszeit, Anzeige mit 1, 2 oder 3 Nachkommastellen |
@@ -329,10 +330,10 @@ Konzept, mit Joe am 2026-11-16 Punkt für Punkt vereinbart. Ziel: bis zu vier Ve
 | `CH2` bis `CH4` | `Open CSV...` lädt in den gewählten Kanal, auch während des Loggings | 1.1.0 |
 | Andere Messgröße | Das Laden wird mit Meldung abgelehnt, wenn Funktion oder Einheit nicht zu den übrigen Kanälen passen | 1.1.0 |
 | Zeitachse | nur „Zeit seit Start“: Jede Kurve beginnt bei 0. Die Uhrzeit-Achse und `Date on time axis` entfallen | 1.1.0 |
-| Offset | für `CH2` bis `CH4`: ein Schieber plus Zahlenfeld in Sekunden für den gewählten Kanal, Bereich ± Dauer der längsten Aufzeichnung, Knopf `0` zum Zurücksetzen. Bei `CH1` gesperrt | offen, 1.2.0 |
+| Offset | für `CH2` bis `CH4`: ein Schieber plus Zahlenfeld in Sekunden für den gewählten Kanal, Bereich ± Dauer der längsten Aufzeichnung, Knopf `0` zum Zurücksetzen. Bei `CH1` gesperrt | 1.2.0 |
 | Cursor | rastet auf den gewählten Kanal, zeigt Kanal, Zeit auf der Achse, echte Uhrzeit des Messpunkts, Wert, Funktion und Vermerk | 1.1.0 |
 | Leeren, Ausblenden | Rechtsklick auf die Farbtaste: `Clear`, `Hide/Show` | offen, 1.3.0 |
-| Legende | Farbe, Kanal und Dateiname, bei laufendem Logging `(live)`, später auch der Offset. Sie steht auch im PNG | 1.1.0, ohne Offset |
+| Legende | Farbe, Kanal und Dateiname, bei laufendem Logging `(live)`, später auch der Offset. Sie steht auch im PNG | 1.1.0, Offset ab 1.2.0 |
 | Farbschema | Diagramm dunkelgrau, mit Schalter `Dark` umschaltbar, Vorgabe dunkel, Wahl gespeichert (`PlotDark`). Die Leisten bleiben in Windows-Darstellung | 1.1.0 |
 | Farben | hell: Schwarz, Rot, dunkles Grün, Blau. Dunkel: Weiß, Hellrot, Hellgrün, Hellblau | 1.1.0 |
 | PNG | wie angezeigt | 1.1.0 |
@@ -348,6 +349,19 @@ Umsetzung in 1.1.0:
 - Nach dem Laden steht in der Zeile unter dem Diagramm z. B. `CH2: 20261114-120000.csv loaded`, mit der Zahl übersprungener Zeilen
 - Geladene Kanäle bleiben, solange das Analyze-Fenster offen ist. Sie werden nicht gespeichert
 - Einstellung `PlotShowDate` entfällt, neu ist `PlotDark` (Vorgabe ein)
+
+Am Bildschirm bestätigt (Joe, 2026-11-16, Version 1.1.0): Farbtasten, Logging in `CH1`, Laden in `CH2`, Ablehnung bei anderer Messgröße, Farbschema und Cursor funktionieren.
+
+Offset (ab 1.2.0):
+
+- Eigene Leiste zwischen Werkzeugleiste und Diagramm: `Offset CHn:`, Schieber, Zahlenfeld in Sekunden, Knopf `0`. Sie gilt für den gewählten Kanal, bei `CH1` ist sie gesperrt
+- Positiver Offset schiebt die Kurve nach rechts. Mit negativem Offset beginnt sie links von 0, die Achse zeigt dann negative Zeiten (`-0:00:10`)
+- Der Schieber hat 1000 Stufen je Richtung, verteilt auf den Bereich. Der Bereich ist die Dauer der längsten Aufzeichnung im Diagramm, auf ganze Sekunden aufgerundet, mindestens 1 s und nie kleiner als der Offset, den der Kanal schon hat. Bei langen Aufzeichnungen ist eine Stufe entsprechend grob (2 h: 7,2 s)
+- Das Zahlenfeld stellt genau ein, mit zwei Nachkommastellen. Die Pfeiltasten gehen in der Schrittweite der Aufzeichnung: Abstand der ersten beiden Messwerte des Kanals (`PlotChannel.Step`)
+- Die Legende nennt den Offset, z. B. `CH2  ref.csv  (+12.5 s)`. Der Cursor zeigt die Zeit auf der Achse mit Offset und daneben die echte Uhrzeit des Messpunkts
+- Ein neu geladener Kanal beginnt mit Offset 0 (`PlotChannel.Clear`). Offsets werden nicht gespeichert
+- Verworfen: die Kurve mit der Maus im Diagramm ziehen. Das kollidiert mit dem Verschieben und Zoomen von ScottPlot
+- Geprüft: Datenmodell, Legendentext und Zuordnung Schieber zu Offset im Testprogramm, das Fenster typgeprüft wie unten beschrieben. Am Bildschirm ungeprüft
 
 Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm ungeprüft: Farbtasten, Farbschema, Legende, Achsenbeschriftung.
 

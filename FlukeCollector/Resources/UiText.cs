@@ -101,6 +101,9 @@ internal static class UiText
     public static string PlotChannelEmpty => Get(nameof(PlotChannelEmpty));
     public static string TipChannel => Get(nameof(TipChannel));
     public static string TipChannelLogging => Get(nameof(TipChannelLogging));
+    public static string LabelOffset => Get(nameof(LabelOffset));
+    public static string TipOffset => Get(nameof(TipOffset));
+    public static string TipOffsetZero => Get(nameof(TipOffsetZero));
     public static string PlotHelp => Get(nameof(PlotHelp));
     public static string TipPlotHelp => Get(nameof(TipPlotHelp));
     public static string TipZoomY => Get(nameof(TipZoomY));
