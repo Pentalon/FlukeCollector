@@ -1,6 +1,6 @@
 # Fluke 8846A Data Collector – Spezifikation Version 1
 
-Stand: 2026-11-16, Version 1.2.0
+Stand: 2026-11-16, Version 1.3.0
 
 ## 1. Ziel
 
@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 1.3.0 | Analyze-Fenster: Kanal leeren und Kurve aus- und einblenden per Rechtsklick auf die Farbtaste |
 | 1.2.0 | Analyze-Fenster: Zeit-Offset für `CH2` bis `CH4` mit Schieber, Zahlenfeld und Knopf `0`, Offset in der Legende |
 | 1.1.0 | Analyze-Fenster mit vier Kanälen `CH1` bis `CH4` in einem Diagramm, Zeitachse „Zeit seit Start“, dunkles Farbschema, Legende |
 | 1.0.0 | Stufe 1 und 2 vollständig. MEAS SETUP in CONT und DIODE: F1 leer, das Gerät hat dort kein RESOLUTN |
@@ -332,7 +333,7 @@ Konzept, mit Joe am 2026-11-16 Punkt für Punkt vereinbart. Ziel: bis zu vier Ve
 | Zeitachse | nur „Zeit seit Start“: Jede Kurve beginnt bei 0. Die Uhrzeit-Achse und `Date on time axis` entfallen | 1.1.0 |
 | Offset | für `CH2` bis `CH4`: ein Schieber plus Zahlenfeld in Sekunden für den gewählten Kanal, Bereich ± Dauer der längsten Aufzeichnung, Knopf `0` zum Zurücksetzen. Bei `CH1` gesperrt | 1.2.0 |
 | Cursor | rastet auf den gewählten Kanal, zeigt Kanal, Zeit auf der Achse, echte Uhrzeit des Messpunkts, Wert, Funktion und Vermerk | 1.1.0 |
-| Leeren, Ausblenden | Rechtsklick auf die Farbtaste: `Clear`, `Hide/Show` | offen, 1.3.0 |
+| Leeren, Ausblenden | Rechtsklick auf die Farbtaste: `Clear`, `Hide/Show` | 1.3.0 |
 | Legende | Farbe, Kanal und Dateiname, bei laufendem Logging `(live)`, später auch der Offset. Sie steht auch im PNG | 1.1.0, Offset ab 1.2.0 |
 | Farbschema | Diagramm dunkelgrau, mit Schalter `Dark` umschaltbar, Vorgabe dunkel, Wahl gespeichert (`PlotDark`). Die Leisten bleiben in Windows-Darstellung | 1.1.0 |
 | Farben | hell: Schwarz, Rot, dunkles Grün, Blau. Dunkel: Weiß, Hellrot, Hellgrün, Hellblau | 1.1.0 |
@@ -352,7 +353,15 @@ Umsetzung in 1.1.0:
 
 Am Bildschirm bestätigt (Joe, 2026-11-16, Version 1.1.0): Farbtasten, Logging in `CH1`, Laden in `CH2`, Ablehnung bei anderer Messgröße, Farbschema und Cursor funktionieren.
 
-Offset (ab 1.2.0):
+Leeren und Ausblenden (ab 1.3.0):
+
+- Rechtsklick auf eine Farbtaste öffnet ein Menü mit `Clear` und `Hide` bzw. `Show`. Es wirkt auf den Kanal dieser Taste, auch wenn ein anderer gewählt ist
+- `Clear` leert den Kanal und nimmt die Kurve aus dem Diagramm, Offset zurück auf 0. Bei `CH1` ist `Clear` gesperrt, solange das Logging läuft. Nach dem Leeren bleibt `CH1` leer bis zum nächsten START oder bis eine CSV geladen wird
+- `Hide` blendet die Kurve aus, die Daten bleiben. Eine ausgeblendete Kurve zählt nicht für die Skalierung, steht nicht in der Legende und nicht im PNG, und der Cursor liest sie nicht. Ihre Taste ist grau mit der Schrift in der Kanalfarbe, der Tooltip nennt `hidden`
+- Eine neu geladene Datei macht den Kanal wieder sichtbar
+- Geprüft: typgeprüft wie unten beschrieben, am Bildschirm ungeprüft
+
+Offset (ab 1.2.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 
 - Eigene Leiste zwischen Werkzeugleiste und Diagramm: `Offset CHn:`, Schieber, Zahlenfeld in Sekunden, Knopf `0`. Sie gilt für den gewählten Kanal, bei `CH1` ist sie gesperrt
 - Positiver Offset schiebt die Kurve nach rechts. Mit negativem Offset beginnt sie links von 0, die Achse zeigt dann negative Zeiten (`-0:00:10`)
@@ -361,7 +370,7 @@ Offset (ab 1.2.0):
 - Die Legende nennt den Offset, z. B. `CH2  ref.csv  (+12.5 s)`. Der Cursor zeigt die Zeit auf der Achse mit Offset und daneben die echte Uhrzeit des Messpunkts
 - Ein neu geladener Kanal beginnt mit Offset 0 (`PlotChannel.Clear`). Offsets werden nicht gespeichert
 - Verworfen: die Kurve mit der Maus im Diagramm ziehen. Das kollidiert mit dem Verschieben und Zoomen von ScottPlot
-- Geprüft: Datenmodell, Legendentext und Zuordnung Schieber zu Offset im Testprogramm, das Fenster typgeprüft wie unten beschrieben. Am Bildschirm ungeprüft
+- Geprüft: Datenmodell, Legendentext und Zuordnung Schieber zu Offset im Testprogramm, das Fenster typgeprüft wie unten beschrieben
 
 Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm ungeprüft: Farbtasten, Farbschema, Legende, Achsenbeschriftung.
 

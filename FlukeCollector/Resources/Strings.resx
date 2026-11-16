@@ -188,6 +188,7 @@
 CH1 is the channel of the logging. Click a channel, then Open CSV loads a file into it.
 All channels have to hold the same quantity. The cursor reads the chosen channel.
 Offset: shifts the chosen channel (CH2 to CH4) in time, with the slider or exactly with the number field.
+Right click on a channel key: clear the channel, or hide and show its curve.
 
 Mouse wheel: zoom both axes
 Mouse wheel over the Y axis, or Shift + wheel: zoom Y only
@@ -331,5 +332,17 @@ Only readings of the same quantity can be laid on top of each other.</value>
   </data>
   <data name="TipOffsetZero" xml:space="preserve">
     <value>Offset back to 0</value>
+  </data>
+  <data name="PlotChannelClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="PlotChannelHide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="PlotChannelShow" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="PlotChannelHidden" xml:space="preserve">
+    <value>hidden</value>
   </data>
 </root>

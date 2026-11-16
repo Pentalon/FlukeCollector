@@ -54,6 +54,9 @@ internal sealed class PlotChannel
     /// </summary>
     public double Offset { get; set; }
 
+    /// <summary>False while the curve is hidden. The channel keeps its data.</summary>
+    public bool Visible { get; set; } = true;
+
     /// <summary>Time of the first row: the zero of the time axis for this channel.</summary>
     public DateTime? Start { get; private set; }
 
@@ -107,12 +110,13 @@ internal sealed class PlotChannel
 
     /// <summary>
     /// Empties the channel. The lines of its runs have to be taken out of the
-    /// plot before, see <see cref="Runs"/>. The offset goes back to 0: it was
-    /// set for the recording that is leaving.
+    /// plot before, see <see cref="Runs"/>. The offset goes back to 0 and the
+    /// channel is visible again: both were set for the recording that is leaving.
     /// </summary>
     public void Clear()
     {
         Offset = 0;
+        Visible = true;
         _runs.Clear();
         _times.Clear();
         _rows.Clear();

@@ -194,6 +194,7 @@ internal sealed class PlotForm : Form
                     OnChannelChosen(index);
                 }
             };
+            key.ContextMenuStrip = BuildChannelMenu(index);
             _channelButtons[i] = key;
             channelPanel.Controls.Add(key);
         }
@@ -516,6 +517,7 @@ internal sealed class PlotForm : Form
                 ScottPlot.Plottables.Scatter line = _plot.Plot.Add.Scatter(xs, run.Values.ToArray(), LineColorOf(channel));
                 line.LineWidth = 1.5f;
                 line.MarkerSize = xs.Length > MarkerLimit ? 0 : 4;
+                line.IsVisible = channel.Visible;
                 run.Line = line;
                 run.Dirty = false;
             }
@@ -635,17 +637,87 @@ internal sealed class PlotForm : Form
         Redraw(); // draws the shifted curve, and shows the offset in field, slider and legend
     }
 
-    /// <summary>The keys carry the colour of their curve; the chosen one has a thick frame and bold text.</summary>
+    /// <summary>
+    /// Menu of a channel key (right click): empty the channel, or hide and
+    /// show its curve.
+    /// </summary>
+    private ContextMenuStrip BuildChannelMenu(int index)
+    {
+        var clear = new ToolStripMenuItem(UiText.PlotChannelClear, null, (_, _) => ClearChosen(index));
+        var hide = new ToolStripMenuItem(UiText.PlotChannelHide, null, (_, _) => ToggleVisible(index));
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(clear);
+        menu.Items.Add(hide);
+        menu.Opening += (_, _) =>
+        {
+            PlotChannel channel = _channels[index];
+
+            // The curve of a running logging stays: CH1 belongs to it.
+            bool logging = index == 0 && !_fileInFirst && _logger.IsRunning;
+            clear.Enabled = channel.HasData && !logging;
+            hide.Enabled = channel.HasData;
+            hide.Text = channel.Visible ? UiText.PlotChannelHide : UiText.PlotChannelShow;
+        };
+        return menu;
+    }
+
+    /// <summary>Empties a channel and takes its curve out of the plot.</summary>
+    private void ClearChosen(int index)
+    {
+        ClearChannel(_channels[index]);
+        if (index == 0)
+        {
+            // CH1 is free for the next logging. The rows of the last one do
+            // not come back: they were taken over already.
+            _fileInFirst = false;
+        }
+
+        _crosshair.IsVisible = false;
+        StyleChannelButtons();
+        Redraw();
+        _readout.Text = UiText.PlotReadoutHint;
+    }
+
+    /// <summary>Hides the curve of a channel, or shows it again. The data stays.</summary>
+    private void ToggleVisible(int index)
+    {
+        PlotChannel channel = _channels[index];
+        channel.Visible = !channel.Visible;
+        foreach (PlotChannel.Run run in channel.Runs)
+        {
+            if (run.Line is ScottPlot.IPlottable line)
+            {
+                line.IsVisible = channel.Visible;
+            }
+        }
+
+        if (index == _active)
+        {
+            _crosshair.IsVisible = false;
+        }
+
+        StyleChannelButtons();
+        Redraw(); // legend and view follow
+    }
+
+    /// <summary>
+    /// The keys carry the colour of their curve; the chosen one has a thick
+    /// frame and bold text. The key of a hidden curve is grey with the text
+    /// in the colour of the curve.
+    /// </summary>
     private void StyleChannelButtons()
     {
         Color[] colors = ChannelColors;
+        Color grey = _dark.Checked ? Color.FromArgb(64, 64, 64) : SystemColors.Control;
         for (int i = 0; i < _channelButtons.Length; i++)
         {
             RadioButton key = _channelButtons[i];
-            Color color = colors[i];
+            bool hidden = !_channels[i].Visible;
+            Color color = hidden ? grey : colors[i];
             bool chosen = i == _active;
             key.BackColor = color;
-            key.ForeColor = color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 140 ? Color.Black : Color.White;
+            key.ForeColor = hidden ? colors[i]
+                : color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 140 ? Color.Black : Color.White;
             key.FlatAppearance.CheckedBackColor = color;
             key.FlatAppearance.MouseOverBackColor = color;
             key.FlatAppearance.MouseDownBackColor = color;
@@ -664,6 +736,11 @@ internal sealed class PlotForm : Form
             if (channel.Index == 0)
             {
                 content += $" ({UiText.TipChannelLogging})";
+            }
+
+            if (!channel.Visible)
+            {
+                content += $" ({UiText.PlotChannelHidden})";
             }
 
             string tip = string.Format(UiText.TipChannel, channel.Name, content);
@@ -729,9 +806,9 @@ internal sealed class PlotForm : Form
         string key = _dark.Checked ? "dark" : "light";
         foreach (PlotChannel channel in _channels)
         {
-            if (!channel.HasData)
+            if (!channel.HasData || !channel.Visible)
             {
-                continue;
+                continue; // a hidden curve is not named either, the picture shows what is drawn
             }
 
             string text = $"{channel.Name}  {channel.Source}";
@@ -857,7 +934,7 @@ internal sealed class PlotForm : Form
         double maxY = double.NegativeInfinity;
         foreach (PlotChannel channel in _channels)
         {
-            if (channel.HasData)
+            if (channel.HasData && channel.Visible)
             {
                 minY = Math.Min(minY, channel.MinY);
                 maxY = Math.Max(maxY, channel.MaxY);
@@ -968,6 +1045,7 @@ internal sealed class PlotForm : Form
 
         _crosshair.IsVisible = false;
         _follow.Checked = true;
+        StyleChannelButtons(); // a hidden channel is visible again with its new file
         Redraw();
 
         string loaded = string.Format(UiText.PlotLoaded, channel.Name, channel.Source);
@@ -987,10 +1065,10 @@ internal sealed class PlotForm : Form
         UpdateAxisTip(e);
         PlotChannel channel = _channels[_active];
         ScottPlot.Coordinates mouse = _plot.Plot.GetCoordinates(new ScottPlot.Pixel(e.X, e.Y));
-        int point = channel.Nearest(PlotTime.FromAxis(mouse.X));
+        int point = channel.Visible ? channel.Nearest(PlotTime.FromAxis(mouse.X)) : -1;
         if (point < 0)
         {
-            return; // the chosen channel is empty
+            return; // the chosen channel is empty or hidden
         }
 
         LogRow row = channel.RowAt(point);
