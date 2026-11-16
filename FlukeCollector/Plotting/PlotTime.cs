@@ -28,6 +28,22 @@ internal static class PlotTime
     public static double Seconds(DateTime axisTime) => (axisTime - Epoch).TotalSeconds;
 
     /// <summary>
+    /// Time between two readings as text: 0.25 s, 2 s, 90 s, 5 min, 1 h.
+    /// Minutes and hours only when they come out whole.
+    /// </summary>
+    public static string FormatInterval(double seconds)
+    {
+        double rounded = Math.Round(seconds, 2, MidpointRounding.AwayFromZero);
+        (double value, string unit) = rounded switch
+        {
+            >= 3600 when rounded % 3600 == 0 => (rounded / 3600, "h"),
+            >= 60 when rounded % 60 == 0 => (rounded / 60, "min"),
+            _ => (rounded, "s"),
+        };
+        return string.Create(CultureInfo.InvariantCulture, $"{value:0.##} {unit}");
+    }
+
+    /// <summary>
     /// Elapsed time as text: 0:00:05, 1:23:45, 2d 03:00:00, with a minus sign
     /// before the start. With fractions: 0:00:05.25.
     /// </summary>

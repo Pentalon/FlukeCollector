@@ -1,6 +1,6 @@
 # Fluke 8846A Data Collector – Spezifikation Version 1
 
-Stand: 2026-11-16, Version 1.3.0
+Stand: 2026-11-16, Version 1.4.0
 
 ## 1. Ziel
 
@@ -65,6 +65,7 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.14.0 | MEAS SETUP: Seite MORE mit BEEP ON und HIGH INPUT Z |
 | 0.14.1 | Tooltip an CONTIN OHMS erklärt, warum die Taste nicht bedienbar ist |
 | 0.15.0 | TRIG löst bei eingeschaltetem EXT TRIG eine Messung aus |
+| 1.4.0 | Analyze-Fenster: Messintervall je Kanal in der Legende, Schalter `Points` für Punktmarken, Hilfe als eigenes Fenster mit ausführlichem Text |
 | 1.3.0 | Analyze-Fenster: Kanal leeren und Kurve aus- und einblenden per Rechtsklick auf die Farbtaste |
 | 1.2.0 | Analyze-Fenster: Zeit-Offset für `CH2` bis `CH4` mit Schieber, Zahlenfeld und Knopf `0`, Offset in der Legende |
 | 1.1.0 | Analyze-Fenster mit vier Kanälen `CH1` bis `CH4` in einem Diagramm, Zeitachse „Zeit seit Start“, dunkles Farbschema, Legende |
@@ -313,7 +314,7 @@ Umsetzung (`PlotForm.cs`, ScottPlot.WinForms 5.1.59 als NuGet-Paket):
 - Achsen getrennt zoomen (in ScottPlot eingebaut): Mausrad über einer Achse zoomt nur diese Achse, Shift + Mausrad nur Y, Ctrl + Mausrad nur die Zeitachse. Der Hinweis steht in der Fußzeile des Fensters
 - Bis 1.0.0: Zeitachse mit Uhrzeit, `Date on time axis` schaltete das Datum zu, `Open CSV...` war während des Loggings gesperrt. Seit 1.1.0 ersetzt durch 6a
 - Keine Exponentialschreibweise: Die Y-Achse wird mit dem passenden Vorsatz beschriftet (z. B. `DCV [µV]` mit Werten 2,5 / 3 / 3,5), der Vorsatz richtet sich nach dem sichtbaren Bereich und wechselt beim Zoomen mit. Die Messwertanzeige unter dem Plot zeigt z. B. `3,02 µV`. In der CSV bleiben die Werte in der Grundeinheit
-- Tooltip über der Y-Achse bzw. Zeitachse weist auf das Zoomen nur dieser Achse hin. Knopf `?` erklärt alle Mausfunktionen
+- Tooltip über der Y-Achse bzw. Zeitachse weist auf das Zoomen nur dieser Achse hin. Knopf `?` erklärt alle Mausfunktionen (ab 1.4.0 eigenes Hilfefenster, siehe 6a)
 
 - `Open CSV...` lädt eine gespeicherte CSV zur Auswertung (`Logging\CsvReader.cs`). Das laufende Logging ist davon nicht betroffen. Bis 1.0.0 ersetzte die Datei die Ansicht, `Live` schaltete zurück, und der Titel zeigte Dateiname und Modus. Seit 1.1.0 lädt `Open CSV...` in den gewählten Kanal (siehe 6a). Nicht lesbare Zeilen werden übersprungen und gezählt. Auch die Dateien des Python-Prototyps (drei Spalten) werden gelesen
 - Y-Achse umschaltbar zwischen `Absolute` und `Relative`. Absolute: Die Achse beginnt bei 0, die Messwerte stehen im Verhältnis zu Null. Über den Daten bleiben 10 % Abstand, damit die Linie nicht auf dem Rahmen liegt, an der Null-Seite 5 %. Relative: Die Achse zeigt nur den Wertebereich der Daten, kleinste Änderungen werden sichtbar. Die Wahl wird gespeichert (`PlotYFromZero`). Nicht zu verwechseln mit der Relativmessung des Geräts (Taste ZERO), die einen Bezugswert vom Messwert abzieht
@@ -335,6 +336,9 @@ Konzept, mit Joe am 2026-11-16 Punkt für Punkt vereinbart. Ziel: bis zu vier Ve
 | Cursor | rastet auf den gewählten Kanal, zeigt Kanal, Zeit auf der Achse, echte Uhrzeit des Messpunkts, Wert, Funktion und Vermerk | 1.1.0 |
 | Leeren, Ausblenden | Rechtsklick auf die Farbtaste: `Clear`, `Hide/Show` | 1.3.0 |
 | Legende | Farbe, Kanal und Dateiname, bei laufendem Logging `(live)`, später auch der Offset. Sie steht auch im PNG | 1.1.0, Offset ab 1.2.0 |
+| Unterschiedliche Messintervalle | Kein Umrechnen und kein Sperren, die Kurven liegen über die Zeitstempel zeitrichtig. Das Intervall jedes Kanals steht in der Legende, Punktmarken sind für alle Kurven schaltbar (Joe, 2026-11-16) | 1.4.0 |
+| Legende verschieben | Die Legende soll im Fenster verschiebbar und minimierbar sein (Joe, 2026-11-16) | offen, 1.5.0 |
+| Hilfe | Der erweiterte Funktionsumfang und der Umgang mit unterschiedlichen Messintervallen stehen ausführlich im Hilfetext (Joe, 2026-11-16) | 1.4.0 |
 | Farbschema | Diagramm dunkelgrau, mit Schalter `Dark` umschaltbar, Vorgabe dunkel, Wahl gespeichert (`PlotDark`). Die Leisten bleiben in Windows-Darstellung | 1.1.0 |
 | Farben | hell: Schwarz, Rot, dunkles Grün, Blau. Dunkel: Weiß, Hellrot, Hellgrün, Hellblau | 1.1.0 |
 | PNG | wie angezeigt | 1.1.0 |
@@ -353,6 +357,19 @@ Umsetzung in 1.1.0:
 
 Am Bildschirm bestätigt (Joe, 2026-11-16, Version 1.1.0): Farbtasten, Logging in `CH1`, Laden in `CH2`, Ablehnung bei anderer Messgröße, Farbschema und Cursor funktionieren.
 
+Unterschiedliche Messintervalle, Punktmarken und Hilfe (ab 1.4.0):
+
+- Ausgangslage: Jeder Messpunkt wird an seinem Zeitstempel gezeichnet (Sekunden seit der ersten Zeile des Kanals), nicht an seiner laufenden Nummer. Aufzeichnungen mit 1 s und mit 10 s Intervall decken daher dieselbe Strecke der Zeitachse ab, die zweite hat nur weniger Punkte. Die Werte werden nicht umgerechnet oder interpoliert
+- Was dabei nicht vergleichbar ist: die Zeitauflösung (ein kurzes Ereignis fehlt bei grobem Intervall oder ist ein einzelner Punkt), und die Gerade zwischen zwei Punkten zeigt Werte, die nicht gemessen wurden. Bereich, Auflösung und Filter des Geräts stehen nicht in der CSV und sind beim Laden nicht prüfbar
+- Legende: Hinter dem Dateinamen steht das Intervall des Kanals, z. B. `CH2  ref.csv  every 2 s  (+12.5 s)`. Reihenfolge: Kanal, Datei, Intervall, `(live)`, Offset
+- Das Intervall ist der Median der Abstände aufeinanderfolgender Messwerte (`PlotChannel.Interval`), damit einzelne Lücken oder verspätete Werte es nicht verändern. Unter zwei Messwerten gibt es keines, der Eintrag entfällt. Beim laufenden Logging wird es nicht bei jedem Wert neu berechnet, sondern ab 200 Werten erst wieder, wenn ein Zwanzigstel dazugekommen ist
+- Schreibweise (`PlotTime.FormatInterval`): auf Hundertstelsekunden gerundet, `0.25 s`, `2 s`, `90 s`. Minuten und Stunden nur, wenn sie ganzzahlig aufgehen: `5 min`, `1 h`
+- Die Schrittweite der Pfeiltasten im Offset-Feld (`PlotChannel.Step`) ist jetzt dieses Intervall, vorher der Abstand der ersten beiden Messwerte
+- Schalter `Points` in der Leiste: markiert jeden Messwert mit einem Punkt, auf allen Kurven. Aus: nur Linien. Die Wahl wird gespeichert (`PlotPoints`, Vorgabe aus). Ein Messwert, der allein zwischen zwei Lücken steht, wird immer markiert, weil er sonst nicht zu sehen wäre. Bis 1.3.0 gab es die Punkte automatisch bei Abschnitten bis 500 Messwerten
+- Verworfen: Hinweis im Titel bei abweichenden Intervallen, Umrechnen auf ein gemeinsames Raster, Ablehnen beim Laden. Zeitlich stimmen die Kurven
+- Hilfe: Der Knopf `?` öffnet ein eigenes Fenster (`PlotHelpForm.cs`) statt eines Meldungsfensters, weil der Text dafür zu lang ist. Text zum Scrollen und Kopieren, nicht modal, bleibt also neben dem Diagramm offen; Esc oder `Close` schließt es. Abschnitte: Channels, Time axis, Offset, Recordings with different intervals, Points, Clear/Hide/Show, Legend, Cursor, Logging, View, Mouse
+- Geprüft: Intervall (mit Lücke, mit Streuung der Zeitstempel, bei laufendem Zuwachs, nach dem Leeren), Schreibweise und Texte im Testprogramm. `PlotForm` und `PlotHelpForm` typgeprüft wie unten beschrieben. Am Bildschirm ungeprüft
+
 Leeren und Ausblenden (ab 1.3.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 
 - Rechtsklick auf eine Farbtaste öffnet ein Menü mit `Clear` und `Hide` bzw. `Show`. Es wirkt auf den Kanal dieser Taste, auch wenn ein anderer gewählt ist
@@ -366,13 +383,13 @@ Offset (ab 1.2.0, am Bildschirm bestätigt von Joe am 2026-11-16):
 - Eigene Leiste zwischen Werkzeugleiste und Diagramm: `Offset CHn:`, Schieber, Zahlenfeld in Sekunden, Knopf `0`. Sie gilt für den gewählten Kanal, bei `CH1` ist sie gesperrt
 - Positiver Offset schiebt die Kurve nach rechts. Mit negativem Offset beginnt sie links von 0, die Achse zeigt dann negative Zeiten (`-0:00:10`)
 - Der Schieber hat 1000 Stufen je Richtung, verteilt auf den Bereich. Der Bereich ist die Dauer der längsten Aufzeichnung im Diagramm, auf ganze Sekunden aufgerundet, mindestens 1 s und nie kleiner als der Offset, den der Kanal schon hat. Bei langen Aufzeichnungen ist eine Stufe entsprechend grob (2 h: 7,2 s)
-- Das Zahlenfeld stellt genau ein, mit zwei Nachkommastellen. Die Pfeiltasten gehen in der Schrittweite der Aufzeichnung: Abstand der ersten beiden Messwerte des Kanals (`PlotChannel.Step`)
+- Das Zahlenfeld stellt genau ein, mit zwei Nachkommastellen. Die Pfeiltasten gehen in der Schrittweite der Aufzeichnung (`PlotChannel.Step`): bis 1.3.0 der Abstand der ersten beiden Messwerte des Kanals, ab 1.4.0 sein Intervall
 - Die Legende nennt den Offset, z. B. `CH2  ref.csv  (+12.5 s)`. Der Cursor zeigt die Zeit auf der Achse mit Offset und daneben die echte Uhrzeit des Messpunkts
 - Ein neu geladener Kanal beginnt mit Offset 0 (`PlotChannel.Clear`). Offsets werden nicht gespeichert
 - Verworfen: die Kurve mit der Maus im Diagramm ziehen. Das kollidiert mit dem Verschieben und Zoomen von ScottPlot
 - Geprüft: Datenmodell, Legendentext und Zuordnung Schieber zu Offset im Testprogramm, das Fenster typgeprüft wie unten beschrieben
 
-Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm bestätigt von Joe am 2026-11-16 (Versionen 1.1.0 bis 1.3.0).
+Geprüft: Datenmodell, Zeitformat, Laden von CSV-Dateien und Ablehnung bei anderer Messgröße laufen in einem Testprogramm. `PlotForm` (ab 1.4.0 auch `PlotHelpForm`) ist gegen nachgebildete Deklarationen von WinForms und ScottPlot 5.1.59 typgeprüft (Signaturen aus dem Quelltext), aber nicht gegen die echten Bibliotheken kompiliert und nicht ausgeführt. Am Bildschirm bestätigt von Joe am 2026-11-16 (Versionen 1.1.0 bis 1.3.0), 1.4.0 ungeprüft.
 
 Für Stufe 3 vorgesehen: zwei Marker für Differenzmessung, Min/Max/Mittelwert des sichtbaren Ausschnitts, Grenzwertlinien.
 

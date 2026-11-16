@@ -41,8 +41,8 @@ internal sealed class PlotForm : Form
 
     private static readonly ScottPlot.Color CursorColor = ScottPlot.Color.FromHex("#808080");
 
-    /// <summary>Above this number of points in a run the markers are left out.</summary>
-    private const int MarkerLimit = 500;
+    /// <summary>Size of the point that marks a reading.</summary>
+    private const float MarkerSize = 4;
 
     private readonly CsvLogger _logger;
     private readonly AppSettings _settings;
@@ -79,6 +79,10 @@ internal sealed class PlotForm : Form
     private static readonly double[] UnitSeconds = { 1, 60, 3600 };
     private readonly Button _open;
     private readonly CheckBox _dark;
+    private readonly CheckBox _points;
+
+    // Help window, made on first use. Not modal: it can stay open beside the plot.
+    private PlotHelpForm? _help;
     private readonly ScottPlot.TickGenerators.DateTimeAutomatic? _timeTicks;
 
     private readonly PlotChannel[] _channels = new PlotChannel[PlotChannel.Count];
@@ -161,6 +165,8 @@ internal sealed class PlotForm : Form
         _open = new Button { Text = UiText.PlotOpenCsv, AutoSize = true, MinimumSize = new Size(86, 0) };
         _dark = new CheckBox { Text = UiText.PlotDark, Checked = settings.PlotDark, AutoSize = true, Margin = new Padding(0, 8, 12, 4) };
         _toolTip.SetToolTip(_dark, UiText.TipPlotDark);
+        _points = new CheckBox { Text = UiText.PlotPoints, Checked = settings.PlotPoints, AutoSize = true, Margin = new Padding(0, 8, 12, 4) };
+        _toolTip.SetToolTip(_points, UiText.TipPlotPoints);
 
         // Channel keys CH1..CH4 in the colour of their curve. A panel of
         // their own: radio buttons of one panel switch each other off, and
@@ -208,10 +214,11 @@ internal sealed class PlotForm : Form
         fit.Click += (_, _) => FitAll();
         save.Click += (_, _) => SavePng();
         var help = new Button { Text = "?", AutoSize = true, MinimumSize = new Size(32, 0) };
-        help.Click += (_, _) => MessageBox.Show(this, UiText.PlotHelp, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        help.Click += (_, _) => ShowHelp();
         _toolTip.SetToolTip(help, UiText.TipPlotHelp);
         _open.Click += (_, _) => OpenCsv();
         _dark.CheckedChanged += (_, _) => OnThemeChanged();
+        _points.CheckedChanged += (_, _) => OnPointsChanged();
         _absolute.CheckedChanged += (_, _) => OnAxisModeChanged();
         _follow.CheckedChanged += (_, _) =>
         {
@@ -236,6 +243,7 @@ internal sealed class PlotForm : Form
         toolbar.Controls.Add(_absolute);
         toolbar.Controls.Add(_relative);
         toolbar.Controls.Add(_dark);
+        toolbar.Controls.Add(_points);
         toolbar.Controls.Add(save);
         toolbar.Controls.Add(help);
 
@@ -516,7 +524,7 @@ internal sealed class PlotForm : Form
 
                 ScottPlot.Plottables.Scatter line = _plot.Plot.Add.Scatter(xs, run.Values.ToArray(), LineColorOf(channel));
                 line.LineWidth = 1.5f;
-                line.MarkerSize = xs.Length > MarkerLimit ? 0 : 4;
+                line.MarkerSize = MarkerSizeOf(xs.Length);
                 line.IsVisible = channel.Visible;
                 run.Line = line;
                 run.Dirty = false;
@@ -797,8 +805,48 @@ internal sealed class PlotForm : Form
     }
 
     /// <summary>
-    /// Legend: one entry per channel that holds readings, with its colour
-    /// and the name of its file. Returns true when it changed.
+    /// Size of the points of a run. With Points every reading is marked.
+    /// Without it only the line is drawn; a reading that stands alone has
+    /// no line and is marked always, it would not be seen otherwise.
+    /// </summary>
+    private float MarkerSizeOf(int points) => _points.Checked || points == 1 ? MarkerSize : 0;
+
+    private void OnPointsChanged()
+    {
+        foreach (PlotChannel channel in _channels)
+        {
+            foreach (PlotChannel.Run run in channel.Runs)
+            {
+                if (run.Line is ScottPlot.Plottables.Scatter line)
+                {
+                    line.MarkerSize = MarkerSizeOf(run.Seconds.Count);
+                }
+            }
+        }
+
+        _plot.Refresh();
+        _settings.PlotPoints = _points.Checked;
+        SaveSettingsQuietly();
+    }
+
+    /// <summary>Opens the help window, or brings it to the front when it is open.</summary>
+    private void ShowHelp()
+    {
+        if (_help is null || _help.IsDisposed)
+        {
+            _help = new PlotHelpForm($"{Text} - {UiText.PlotHelpTitle}", UiText.PlotHelp);
+            _help.Show(this);
+        }
+        else
+        {
+            _help.Activate();
+        }
+    }
+
+    /// <summary>
+    /// Legend: one entry per channel that holds readings, with its colour,
+    /// the name of its file and the interval of its readings. Returns true
+    /// when it changed.
     /// </summary>
     private bool UpdateLegend()
     {
@@ -812,6 +860,12 @@ internal sealed class PlotForm : Form
             }
 
             string text = $"{channel.Name}  {channel.Source}";
+            if (channel.Interval > 0)
+            {
+                // Recordings with different intervals look alike as lines.
+                text += "  " + string.Format(UiText.PlotEvery, PlotTime.FormatInterval(channel.Interval));
+            }
+
             if (channel.Index == 0 && !_fileInFirst && _logger.IsRunning)
             {
                 text += $"  ({UiText.PlotLive})";

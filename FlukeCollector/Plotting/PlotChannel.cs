@@ -80,11 +80,57 @@ internal sealed class PlotChannel
     /// <summary>Seconds from the first row to the last reading. 0 while the channel is empty.</summary>
     public double Duration => _times.Count == 0 ? 0 : _times[^1];
 
+    // Interval found last, and the number of readings it was taken from.
+    private double _interval;
+    private int _intervalCount;
+
     /// <summary>
-    /// Seconds between two readings, taken from the first two: the step for
-    /// setting the offset exactly. 1 when the channel has fewer than two.
+    /// Usual time between two readings in seconds: the median of all the
+    /// distances, so a few gaps or late readings do not change it. 0 while
+    /// the channel has fewer than two readings.
     /// </summary>
-    public double Step => _times.Count >= 2 && _times[1] - _times[0] >= 0.01 ? _times[1] - _times[0] : 1;
+    public double Interval
+    {
+        get
+        {
+            // Taken again when readings were added. A running logging adds
+            // them one at a time: then every twentieth part is enough, the
+            // interval of a recording does not move.
+            int count = _times.Count;
+            if (count != _intervalCount
+                && (count < 200 || count < _intervalCount || count - _intervalCount >= _intervalCount / 20))
+            {
+                _interval = MedianDistance(_times);
+                _intervalCount = count;
+            }
+
+            return _interval;
+        }
+    }
+
+    private static double MedianDistance(List<double> times)
+    {
+        if (times.Count < 2)
+        {
+            return 0;
+        }
+
+        var distances = new double[times.Count - 1];
+        for (int i = 0; i < distances.Length; i++)
+        {
+            distances[i] = times[i + 1] - times[i];
+        }
+
+        Array.Sort(distances);
+        int middle = distances.Length / 2;
+        return distances.Length % 2 == 1 ? distances[middle] : (distances[middle - 1] + distances[middle]) / 2;
+    }
+
+    /// <summary>
+    /// Step for setting the offset exactly: the interval of the channel.
+    /// 1 when the channel has fewer than two readings.
+    /// </summary>
+    public double Step => Interval >= 0.01 ? Interval : 1;
 
     /// <summary>What the channel measures, for messages: DCV [V].</summary>
     public string Quantity => QuantityOf(Function, Unit);
@@ -121,6 +167,8 @@ internal sealed class PlotChannel
         _times.Clear();
         _rows.Clear();
         _gap = true;
+        _interval = 0;
+        _intervalCount = 0;
         Source = string.Empty;
         Skipped = 0;
         Start = null;

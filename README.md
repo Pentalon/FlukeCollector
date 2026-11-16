@@ -13,12 +13,14 @@ It runs on Windows 10 and 11, 32 and 64 bit.
 ## Status
 
 Version 1.0.0: core functions and configuration of the meter through the keys are complete and checked on the meter.
-Since then: four channels in the Analyze window with time offset, clear and hide (1.1.0 to 1.3.0).
+Since then: four channels in the Analyze window with time offset, clear and hide (1.1.0 to 1.3.0); interval of each channel in the legend, points on the curves and a help window (1.4.0).
 
 Working: connection with automatic reconnect, live reading in the front-panel window, logging to CSV and plot with CSV loading in the Analyze window (ANALYZE).
 The Analyze window has four channels in one plot: CH1 follows the logging, saved CSV files of the same quantity can be loaded
 into the other channels to compare recordings. The time axis shows the time since the start; the plot is dark or white.
 A loaded curve can be shifted in time to lay events on top of each other, hidden or cleared (right click on its key).
+Recordings with different logging intervals can be compared: every reading is drawn at its own time, the legend names the interval
+of each channel, and `Points` marks the readings. The `?` button opens the help of the window.
 Function keys and RANGE switch the meter.
 ZERO works. Diagnostic SCPI trace can be switched on in the setup window.
 MEAS SETUP opens a softkey menu like on the meter (resolution, trigger, temperature unit, dBm reference, beeper, input impedance).

@@ -142,7 +142,7 @@
     <value>No data - press Start to log, or choose a channel and open a CSV file</value>
   </data>
   <data name="PlotReadoutHint" xml:space="preserve">
-    <value>Move the mouse over the plot to read values. Mouse functions: button ?</value>
+    <value>Move the mouse over the plot to read values. Help: button ?</value>
   </data>
   <data name="ErrorSavePng" xml:space="preserve">
     <value>The image could not be saved.</value>
@@ -184,26 +184,77 @@
     <value>rows</value>
   </data>
   <data name="PlotHelp" xml:space="preserve">
-    <value>Channels CH1 to CH4: four curves in one plot, each starting at time 0.
-CH1 is the channel of the logging. Click a channel, then Open CSV loads a file into it.
-All channels have to hold the same quantity. The cursor reads the chosen channel.
-Offset: shifts the chosen channel (CH2 to CH4) in time, with the slider or exactly with the number field.
-Right click on a channel key: clear the channel, or hide and show its curve.
+    <value>CHANNELS
+The plot holds up to four curves, CH1 to CH4, in one diagram with a common time axis and a common Y axis.
+- CH1 is the channel of the logging. Start writes into it, and its curve grows while the logging runs.
+- CH2, CH3 and CH4 take saved recordings, to compare them with CH1 or with each other.
+- Click a channel key to choose a channel. The chosen key has a thick frame and bold text. Open CSV loads a file into the chosen channel and replaces what was in it.
+- While the logging runs, no file can be loaded into CH1. While it is stopped, CH1 takes a file as well; the next Start puts the new logging in its place.
+- All channels have to hold the same quantity, for example DCV in V. A file with another quantity is refused, and the message names the channel that stands in the way. If the logging itself measures another quantity than the loaded channels hold, the title of the plot says so.
+- Lines of a file that cannot be read are skipped. Their number is shown after loading.
+- The tooltip of a channel key names the file in the channel.
 
-Mouse wheel: zoom both axes
-Mouse wheel over the Y axis, or Shift + wheel: zoom Y only
-Mouse wheel over the time axis, or Ctrl + wheel: zoom time only
-Drag with the left button: move
-Drag with the right button: zoom
-Drag with the middle button: zoom into a rectangle
-Click with the middle button: show everything
-Click with the right button: menu of the plot (copy, save, ...)
+TIME AXIS
+The axis shows the time since the start of a recording, not the time of day. Every curve begins at 0, whenever it was recorded.
+Each reading is drawn at the time that is stored with it in the file, not by its number in the file. Where a recording has no value (overload, connection lost), its curve has a gap.
 
-Fit all: show everything and follow new data again
-Absolute: Y axis from 0   Relative: only the range of the data</value>
+OFFSET
+The offset shifts the chosen channel in time, to bring an event of one recording over the same event of another.
+- Slider: coarse setting. Number field: exact setting in seconds; its arrows step by the interval of the channel. Key 0: back to no offset.
+- The offset can be as large as the longest recording in the plot, in both directions.
+- CH1 is the reference of the others and has no offset.
+- The legend names the offset of a shifted curve, for example (+5 s). The file is not changed. The cursor shows the shifted time of the axis and beside it the real date and time of the reading.
+
+RECORDINGS WITH DIFFERENT INTERVALS
+Recordings that were made with different logging intervals can be laid on top of each other. Every reading is drawn at its own time, so the curves cover the same stretch of the time axis; the recording with the longer interval just has fewer readings. Nothing is converted or interpolated: every curve shows exactly the values of its file.
+The legend names the interval of each channel, for example "every 2 s". It is the median of the times between two readings, so a few gaps or late readings do not change it.
+What to keep in mind when comparing such curves:
+- Between two readings the curve is a straight line. Nothing was measured there. The longer the interval, the more the line can differ from what really happened.
+- An event that is shorter than the interval can be missing completely, or show up as a single reading. A peak in a recording with 1 s need not be visible in a recording with 10 s of the same event.
+- Points marks every reading. It shows where the readings of each curve really are, and tells them from the line between them.
+- The cursor always snaps to a real reading of the chosen channel, never to a place between two readings.
+- The file does not store range, resolution and filter of the meter. Recordings made with different settings can differ in noise and in the number of digits, also when the interval is the same.
+
+POINTS
+Points marks every reading with a dot, on all curves. Without it only the lines are drawn. A reading that stands alone between two gaps is always marked, it would not be seen otherwise.
+With many readings the dots merge into a thick line: zoom in, or switch Points off.
+
+CLEAR, HIDE, SHOW
+A right click on a channel key opens a menu for that channel, whichever channel is chosen.
+- Clear empties the channel and takes its curve out of the plot. Its offset goes back to 0. CH1 cannot be cleared while its logging runs. After Clear, CH1 stays empty until the next Start or until a file is loaded.
+- Hide takes the curve out of the picture and keeps its data. A hidden curve does not count for Fit all, is not in the legend and not in a saved picture, and the cursor does not read it. Its key is grey with the text in the colour of the channel.
+- Show brings the curve back, with its offset.
+- Loading a file makes a hidden channel visible again.
+
+LEGEND
+The legend at the top left has one line for each visible channel: colour, channel, file, interval, "live" for the running logging, and the offset if there is one.
+
+CURSOR
+Move the mouse over the plot: the cursor snaps to the reading of the chosen channel that is nearest in time. The line at the bottom of the window shows the channel, the time on the axis, date and time of the reading, the value, the function, and the remark of the row if it has one.
+
+LOGGING
+Set the interval and press Start: a new file begins, and with it a new curve in CH1. Stop ends the file. The interval cannot be changed while the logging runs.
+The logging keeps running when this window is closed, and its curve is back when the window is opened again. The files loaded into the channels are not kept: after closing the window they have to be loaded again.
+
+VIEW
+- Follow new data: the view grows with the logging. Moving or zooming by hand switches it off.
+- Fit all: shows everything and follows new data again.
+- Y axis Absolute: the axis starts at 0, the readings are seen in relation to zero. Relative: only the range of the data, so the smallest changes fill the height.
+- Dark: dark grey plot with light curves, or white plot with dark curves.
+- Save PNG: saves the plot as a picture, as it is shown.
+
+MOUSE
+- Wheel: zoom both axes
+- Wheel over the Y axis, or Shift + wheel: zoom Y only
+- Wheel over the time axis, or Ctrl + wheel: zoom time only
+- Drag with the left button: move
+- Drag with the right button: zoom
+- Drag with the middle button: zoom into a rectangle
+- Click with the middle button: show everything
+- Click with the right button: menu of the plot (copy, save, ...)</value>
   </data>
   <data name="TipPlotHelp" xml:space="preserve">
-    <value>Mouse functions</value>
+    <value>Help for this window</value>
   </data>
   <data name="TipZoomY" xml:space="preserve">
     <value>Mouse wheel here: zoom Y only</value>
@@ -344,5 +395,20 @@ Only readings of the same quantity can be laid on top of each other.</value>
   </data>
   <data name="PlotChannelHidden" xml:space="preserve">
     <value>hidden</value>
+  </data>
+  <data name="PlotPoints" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="TipPlotPoints" xml:space="preserve">
+    <value>Marks every reading with a point, on all curves</value>
+  </data>
+  <data name="PlotEvery" xml:space="preserve">
+    <value>every {0}</value>
+  </data>
+  <data name="PlotHelpTitle" xml:space="preserve">
+    <value>Help</value>
+  </data>
+  <data name="ButtonClose" xml:space="preserve">
+    <value>Close</value>
   </data>
 </root>

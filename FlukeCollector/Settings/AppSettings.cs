@@ -34,6 +34,9 @@ internal sealed class AppSettings
     /// <summary>Plot: true = dark grey plot with light curves, false = white plot.</summary>
     public bool PlotDark { get; set; } = true;
 
+    /// <summary>Plot: true = every reading is marked with a point, on all curves.</summary>
+    public bool PlotPoints { get; set; }
+
     /// <summary>Writes all commands and answers of the meter to scpi-trace.log in the data folder.</summary>
     public bool DiagnosticLog { get; set; }
 
