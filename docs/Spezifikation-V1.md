@@ -25,13 +25,13 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | CSV-Dateiname | Datum-Uhrzeit des Logging-Starts, z. B. `20261110-135030.csv` |
 | CSV-Spalten | `timestamp;value;function;remark` |
 | Sprache der Oberfläche | Englisch, wie am Messgerät. Lokalisierung wird vorbereitet |
-| Name / Repo | `FlukeCollector`, GitHub-Repo `Pentalon/FlukeCollector`, lokal unter `P:\DEV\SW\GITHUB\FlukeCollector`. Bis 2026-12 privat, die Veröffentlichung ist seit 2026-12-23 vorbereitet (siehe 2c) |
+| Name / Repo | `FlukeCollector`, GitHub-Repo `Pentalon/FlukeCollector`, lokal unter `P:\DEV\SW\GITHUB\FlukeCollector`. Öffentlich seit 2026-12-23, vorher privat (siehe 2c) |
 
 ## 2a. Versionierung
 
 - Schema: Semantic Versioning von Hand, `Hauptversion.Funktion.Korrektur`
 - Die Nummer steht an genau einer Stelle: Zeile `<Version>` in `FlukeCollector.csproj`
-- Die Versionsnummer steht in der Commit-Nachricht (z. B. `v0.6.0 Plot window`). Git-Tags gibt es nur für Releases (`v1.5.0`, siehe 2b), nicht für jede Version
+- Die Versionsnummer steht in der Commit-Nachricht (z. B. `v0.6.0 Plot window`). Git-Tags gibt es nur für Releases (erstes Tag `V1.5.0`, siehe 2b), nicht für jede Version
 - `0.x` während der Entwicklung, `1.0.0`, sobald Stufe 1 + 2 vollständig laufen. Erreicht am 2026-11-15 (Entscheidung von Joe, nachdem die Prüfpunkte am Gerät abgearbeitet waren)
 - Anzeige im Fenstertitel und im Konfigurationsfenster (`AppInfo.cs` liest die Nummer aus dem Build)
 
@@ -107,7 +107,7 @@ Seit 2026-12-23 steht die fertig gebaute Version als Release auf GitHub (Entsche
 
 - Datei im Release: `FlukeCollector-win-x86.zip`, bei jeder Version unter demselben Namen. Der Link im README (`releases/latest/download/FlukeCollector-win-x86.zip`) zeigt dadurch immer auf die neueste Version
 - Inhalt der zip: `FlukeCollector.exe`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.md` und der Ordner `licenses` (siehe 2c)
-- Erstes Release `v1.5.0`: zip und Beschreibung sind am 2026-12-23 vorbereitet, das Release mit dem Tag legt Joe in GitHub an (Tags und Releases lassen sich aus der Claude-Sitzung nicht anlegen). Die exe darin ist die von Joe am 2026-11-16 veröffentlichte (Version 1.5.0, gebaut aus Commit `61868b3`, aus der exe ausgelesen), 32 Bit, 151,2 MB. Der Quelltext ist seither unverändert, das Tag gehört auf den Stand von `main` mit den Lizenzdateien
+- Erstes Release: Tag `V1.5.0` (großes V), Titel „Fluke Collector for the Fluke 8846A“, von Joe am 2026-12-23 in GitHub angelegt (Tags und Releases lassen sich aus der Claude-Sitzung nicht anlegen). Geprüft am 2026-12-23 nach dem Veröffentlichen: Der Link aus dem README lädt die zip von außen, Größe und Prüfsumme stimmen mit der vorbereiteten Datei überein. Die exe darin ist die von Joe am 2026-11-16 veröffentlichte (Version 1.5.0, gebaut aus Commit `61868b3`, aus der exe ausgelesen), 32 Bit, 151,2 MB. Der Quelltext ist seither unverändert, das Tag gehört auf den Stand von `main` mit den Lizenzdateien
 - Veröffentlichungsprofil `FlukeCollector\Properties\PublishProfiles\FolderProfile.pubxml`: Release, `win-x86` (32 Bit, läuft auch auf 64-Bit-Windows), self-contained, single file, ReadyToRun, Zielordner `C:\FlukeCollector`
 - `win-x86` ist Absicht (Joe, 2026-11-14): Die exe soll auch auf alten Werkstatt-PCs mit 32-Bit-Windows laufen. Grenze: .NET 10 wird nur unter Windows 10 und 11 unterstützt (x86, x64, Arm64). Windows 7 und 8.1 sind seit .NET 7 nicht mehr unterstützt, ob die exe dort startet, ist nicht geprüft
 - Am Ziel-PC ist kein .NET und keine Installation nötig: zip entpacken, exe starten. Einstellungen und Daten liegen wie sonst unter `%AppData%\Flukecollector` und `Dokumente\Flukecollector`
@@ -118,7 +118,7 @@ Seit 2026-12-23 steht die fertig gebaute Version als Release auf GitHub (Entsche
 
 ## 2c. Veröffentlichung und Lizenzen
 
-Das Repo soll öffentlich werden (Joe, 2026-12-23). Vorbereitet am 2026-12-23, das Umschalten der Sichtbarkeit macht Joe in GitHub.
+Das Repo ist seit 2026-12-23 öffentlich (von Joe in GitHub umgeschaltet, nachdem Lizenz, Hinweise und Release vorbereitet waren). GitHub zeigt als Lizenz MIT.
 
 Entscheidungen von Joe (2026-12-23):
 
