@@ -1,6 +1,6 @@
 # Fluke 8846A Data Collector – Spezifikation Version 1
 
-Stand: 2026-11-16, Version 1.5.0
+Stand: 2026-12-23, Version 1.5.0
 
 ## 1. Ziel
 
@@ -25,13 +25,13 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | CSV-Dateiname | Datum-Uhrzeit des Logging-Starts, z. B. `20261110-135030.csv` |
 | CSV-Spalten | `timestamp;value;function;remark` |
 | Sprache der Oberfläche | Englisch, wie am Messgerät. Lokalisierung wird vorbereitet |
-| Name / Repo | `FlukeCollector`, privates GitHub-Repo (Benutzer Pentalon), lokal unter `P:\DEV\SW\GITHUB\FlukeCollector` |
+| Name / Repo | `FlukeCollector`, GitHub-Repo `Pentalon/FlukeCollector`, lokal unter `P:\DEV\SW\GITHUB\FlukeCollector`. Bis 2026-12 privat, die Veröffentlichung ist seit 2026-12-23 vorbereitet (siehe 2c) |
 
 ## 2a. Versionierung
 
 - Schema: Semantic Versioning von Hand, `Hauptversion.Funktion.Korrektur`
 - Die Nummer steht an genau einer Stelle: Zeile `<Version>` in `FlukeCollector.csproj`
-- Die Versionsnummer steht in der Commit-Nachricht (z. B. `v0.6.0 Plot window`). Git-Tags werden nicht verwendet
+- Die Versionsnummer steht in der Commit-Nachricht (z. B. `v0.6.0 Plot window`). Git-Tags gibt es nur für Releases (`v1.5.0`, siehe 2b), nicht für jede Version
 - `0.x` während der Entwicklung, `1.0.0`, sobald Stufe 1 + 2 vollständig laufen. Erreicht am 2026-11-15 (Entscheidung von Joe, nachdem die Prüfpunkte am Gerät abgearbeitet waren)
 - Anzeige im Fenstertitel und im Konfigurationsfenster (`AppInfo.cs` liest die Nummer aus dem Build)
 
@@ -101,18 +101,53 @@ Windows-Programm, das Messwerte des Fluke 8846A über LAN ausliest, groß anzeig
 | 0.16.0 | Samples einzeln statt im Block, Vermerk `ext trigger`, Messwertliste speichern und leeren (Rechtsklick), Neuaufbau der Verbindung mit Wiederholung |
 | 0.12.0 | MEAS SETUP: EXT TRIG und # SAMPLES bedienbar. Die App folgt Triggerquelle und Sample-Zahl des Geräts, eine laufende Messung ist durch einen Befehl unterbrechbar |
 
-## 2b. Portable Version
+## 2b. Fertig gebaute Version (Release)
 
-Seit 2026-11-14 liegt im Repo eine fertig gebaute Version: `PORTABLE\FlukeCollector.zip` im Repo-Stamm, von Joe mit Visual Studio veröffentlicht und gezippt.
+Seit 2026-12-23 steht die fertig gebaute Version als Release auf GitHub (Entscheidung von Joe): `https://github.com/Pentalon/FlukeCollector/releases`. Der Ordner `PORTABLE` ist aus dem Repo entfernt. Das README bietet den Download gleich am Anfang an.
 
-- Inhalt: eine Datei `FlukeCollector.exe`. Stand der Datei vom 2026-11-16, 13:38: Version 1.3.0, gebaut aus Commit `8bedb47` (aus der exe ausgelesen), 32 Bit, 151,1 MB, gezippt 56,2 MB. Die nativen Bibliotheken des Plots sind enthalten. Von Joe an der Fassung 1.0.0 getestet: Die exe allein in einem leeren Ordner öffnet das Analyze-Fenster
+- Datei im Release: `FlukeCollector-win-x86.zip`, bei jeder Version unter demselben Namen. Der Link im README (`releases/latest/download/FlukeCollector-win-x86.zip`) zeigt dadurch immer auf die neueste Version
+- Inhalt der zip: `FlukeCollector.exe`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.md` und der Ordner `licenses` (siehe 2c)
+- Erstes Release `v1.5.0`: zip und Beschreibung sind am 2026-12-23 vorbereitet, das Release mit dem Tag legt Joe in GitHub an (Tags und Releases lassen sich aus der Claude-Sitzung nicht anlegen). Die exe darin ist die von Joe am 2026-11-16 veröffentlichte (Version 1.5.0, gebaut aus Commit `61868b3`, aus der exe ausgelesen), 32 Bit, 151,2 MB. Der Quelltext ist seither unverändert, das Tag gehört auf den Stand von `main` mit den Lizenzdateien
 - Veröffentlichungsprofil `FlukeCollector\Properties\PublishProfiles\FolderProfile.pubxml`: Release, `win-x86` (32 Bit, läuft auch auf 64-Bit-Windows), self-contained, single file, ReadyToRun, Zielordner `C:\FlukeCollector`
 - `win-x86` ist Absicht (Joe, 2026-11-14): Die exe soll auch auf alten Werkstatt-PCs mit 32-Bit-Windows laufen. Grenze: .NET 10 wird nur unter Windows 10 und 11 unterstützt (x86, x64, Arm64). Windows 7 und 8.1 sind seit .NET 7 nicht mehr unterstützt, ob die exe dort startet, ist nicht geprüft
 - Am Ziel-PC ist kein .NET und keine Installation nötig: zip entpacken, exe starten. Einstellungen und Daten liegen wie sonst unter `%AppData%\Flukecollector` und `Dokumente\Flukecollector`
-- Befund an der ersten exe (2026-11-14, 13:23, 139,9 MB): Die nativen Bibliotheken des Plots (`libSkiaSharp.dll`, `libHarfBuzzSharp.dll`) stehen nicht im Verzeichnis der gebündelten Dateien, nativer Skia-Code ist in der exe nicht zu finden. Visual Studio legt sie bei single file ohne Zusatz neben die exe. Mit der exe allein läuft das Hauptfenster, ANALYZE scheitert. Bestätigt von Joe (2026-11-14, exe aus der zip in leerem Ordner): Fehlerfenster `The type initializer for 'ScottPlot.Fonts' threw an exception`
-- Abhilfe: Das Profil enthält seit 2026-11-14 `IncludeNativeLibrariesForSelfExtract`. Damit kommen die nativen Bibliotheken in die exe und werden beim ersten Start in einen temporären Ordner entpackt. Entscheidung von Joe (Option B statt die DLLs mit in die zip zu legen): eine einzige Datei. Die zip ist am 2026-11-14 damit neu erzeugt worden
-- Aktualisieren: in Visual Studio veröffentlichen, `C:\FlukeCollector\FlukeCollector.exe` zippen, `PORTABLE\FlukeCollector.zip` ersetzen, committen. Die enthaltene Version hier und im README nachtragen
-- Jede neue zip bleibt dauerhaft in der Git-Historie (rund 55 MB je Version). Stand 2026-11-16: fünf Fassungen in der Historie, zusammen rund 270 MB. Laut Joe soll im Ordner immer nur eine Version liegen. GitHub warnt bei Dateien über 50 MB und lehnt Dateien über 100 MB ab
+- Die exe ist nicht signiert. Windows kann beim ersten Start nachfragen (SmartScreen), das README weist darauf hin
+- Native Bibliotheken: Das Profil enthält seit 2026-11-14 `IncludeNativeLibrariesForSelfExtract`. Ohne diese Zeile legt Visual Studio `libSkiaSharp.dll` und `libHarfBuzzSharp.dll` neben die exe, und mit der exe allein scheitert ANALYZE (Befund an der ersten exe vom 2026-11-14, bestätigt von Joe). Entscheidung von Joe: eine einzige Datei statt DLLs in der zip
+- Neues Release: in Visual Studio veröffentlichen, die exe mit `LICENSE` (als `LICENSE.txt`), `THIRD-PARTY-NOTICES.md` und dem Ordner `licenses` zu `FlukeCollector-win-x86.zip` packen, auf GitHub ein Release mit dem Tag `vX.Y.Z` anlegen und die zip anhängen. Hat sich eine Bibliothek oder die .NET-Version geändert, vorher `THIRD-PARTY-NOTICES.md` und `licenses` nachziehen
+- Vorgeschichte: Vom 2026-11-14 bis 2026-12-23 lag die zip als `PORTABLE\FlukeCollector.zip` im Repo. Sechs Fassungen (1.0.0 bis 1.5.0) bleiben in der Git-Historie, das Repo ist dadurch rund 268 MB groß. Die Historie ist nicht umgeschrieben worden
+
+## 2c. Veröffentlichung und Lizenzen
+
+Das Repo soll öffentlich werden (Joe, 2026-12-23). Vorbereitet am 2026-12-23, das Umschalten der Sichtbarkeit macht Joe in GitHub.
+
+Entscheidungen von Joe (2026-12-23):
+
+| Punkt | Entscheidung |
+|---|---|
+| Lizenz | MIT, Datei `LICENSE` |
+| Rechteinhaber in der Lizenz | `Pentalon` (das GitHub-Pseudonym, kein Klarname) |
+| Fertige Version | als GitHub-Release, Ordner `PORTABLE` entfernt, Download am Anfang des README |
+
+Fremdbestandteile:
+
+- Der Quelltext im Repo enthält keinen fremden Code. Die exe enthält die folgenden Teile in gebauter Form (Namen und Versionen aus der exe 1.5.0 ausgelesen): .NET-Laufzeit 10.0.15 und Windows Forms, ScottPlot und ScottPlot.WinForms 5.1.59, SkiaSharp 3.119.0 mit `libSkiaSharp.dll`, HarfBuzzSharp 8.3.1.1 mit `libHarfBuzzSharp.dll`, OpenTK und OpenTK.GLControl 3.1.0 (kommt über SkiaSharp.Views.WindowsForms mit, von der App nicht benutzt)
+- `THIRD-PARTY-NOTICES.md` listet sie mit Version und Lizenz, der Ordner `licenses` enthält die Lizenztexte, unverändert aus den Repos der Projekte geholt (jeweils vom Tag der Version: dotnet/runtime und dotnet/winforms `v10.0.15`, ScottPlot `5.1.59`, mono/SkiaSharp `v3.119.0`, opentk `3.1`). Skia, HarfBuzz und die weiteren in die nativen Bibliotheken eingebauten Projekte deckt die Datei `External-Dependency-Info.txt` von SkiaSharp ab
+- ScottPlot, SkiaSharp, HarfBuzzSharp, OpenTK und der Quelltext von .NET stehen unter MIT, Skia unter BSD 3-Clause. Diese Lizenzen verlangen, dass Urhebervermerk und Lizenztext der Weitergabe beiliegen; deshalb liegen die Dateien in der zip
+- .NET-Laufzeit: Nach Microsofts Lizenzübersicht für .NET unter Windows (`license-information-windows.md` im Repo dotnet/core) steht die Laufzeit, wie sie in einer als single file veröffentlichten exe steckt, unter der Microsoft .NET Library License, nicht unter MIT. Sie erlaubt die Weitergabe als Teil der eigenen Anwendung. Bedingungen: nicht als eigenständige Weitergabe, Weitergabe nur zu Bedingungen, die den Microsoft-Teil mindestens so schützen wie diese Lizenz, Freistellung von Microsoft bei Ansprüchen aus Weitergabe oder Nutzung der eigenen Anwendung, keine Microsoft-Marken im Programmnamen, keine Unterstellung unter eine Lizenz, die Offenlegung des Quelltexts verlangt. `THIRD-PARTY-NOTICES.md` nimmt die Microsoft-Teile deshalb ausdrücklich von der MIT-Lizenz der App aus
+- Das trifft jede self-contained veröffentlichte .NET-App unter Windows. Ohne mitgelieferte Laufzeit (framework-dependent) entfiele die Weitergabe der Microsoft-Teile, der Anwender müsste dann die .NET 10 Desktop Runtime selbst installieren. Nicht umgesetzt, die Entscheidung für eine einzige Datei ohne Installation steht (2b)
+
+Marke und Haftung:
+
+- „Fluke“ ist eine Marke der Fluke Corporation und steht im Programmnamen. README und `THIRD-PARTY-NOTICES.md` sagen, dass das Projekt unabhängig ist und der Name nur das unterstützte Gerät bezeichnet. Der Programmname ist nicht geändert worden. Eine rechtliche Prüfung hat nicht stattgefunden
+- Haftung: Die MIT-Lizenz schließt Gewährleistung aus. Das README weist zusätzlich darauf hin, wichtige Ergebnisse an der Anzeige des Geräts zu prüfen
+- Der Code ist großteils mit Claude entstanden. Ob maschinell erzeugter Code urheberrechtlich geschützt ist, ist rechtlich nicht geklärt; die Lizenz ist trotzdem gesetzt, schon wegen des Haftungsausschlusses
+
+Prüfung des Repos vor der Veröffentlichung (2026-12-23, Dateien, Historie und Commit-Texte durchsucht):
+
+- Alle 107 Commits tragen die noreply-Adresse von Pentalon
+- Keine Passwörter, Schlüssel, IP-Adressen oder E-Mail-Adressen, auch nicht in gelöschten Dateien
+- Diese Spezifikation nennt „Joe“, den Benutzer Pentalon und den lokalen Pfad, keinen Nachnamen. Unverändert gelassen
+- 93 Commit-Texte enthalten den Link zur Claude-Sitzung und `Co-Authored-By: Claude`. Unverändert gelassen, entfernen ginge nur durch Umschreiben der Historie
 
 ## 3. Funktionsumfang Version 1
 
