@@ -127,6 +127,7 @@ Entscheidungen von Joe (2026-12-23):
 | Lizenz | MIT, Datei `LICENSE` |
 | Rechteinhaber in der Lizenz | `Pentalon` (das GitHub-Pseudonym, kein Klarname) |
 | Fertige Version | als GitHub-Release, Ordner `PORTABLE` entfernt, Download am Anfang des README |
+| Bilder im README | drei Bildschirmfotos von Joe im Ordner `pics`: `pic1.jpg` Hauptfenster, `pic2.jpg` Analyze-Fenster ohne Daten, `pic3.jpg` Analyze-Fenster mit vier Kurven. Das Hauptfenster steht direkt unter der Einleitung, die beiden anderen nach dem Download |
 
 Fremdbestandteile:
 

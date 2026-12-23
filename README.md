@@ -2,6 +2,8 @@
 
 Windows tool for the Fluke 8846A bench multimeter: reads measurements over LAN (SCPI, raw TCP port 3490), shows them in a front-panel style window, logs them to CSV at a configurable interval and plots them.
 
+![Main window of FlukeCollector: display with the reading, softkeys and the keys of the meter, list of the last readings](pics/pic1.jpg)
+
 ## Download
 
 **[Download FlukeCollector for Windows (zip)](https://github.com/Pentalon/FlukeCollector/releases/latest/download/FlukeCollector-win-x86.zip)**
@@ -11,6 +13,16 @@ This is always the latest version. All versions are on the [releases page](https
 Unpack the zip and start `FlukeCollector.exe`. No installation and no .NET runtime needed.
 It runs on Windows 10 and 11, 32 and 64 bit.
 The exe is not signed, so Windows may ask for confirmation at the first start ("More info", then "Run anyway").
+
+## Analyze window
+
+The ANALYZE key opens the window for logging and plot. Up to four recordings can be laid on top of each other:
+
+![Analyze window with four curves, the legend names file and interval of each channel](pics/pic3.jpg)
+
+The window before the first logging:
+
+![Analyze window without data: logging bar, channel keys, offset and view settings](pics/pic2.jpg)
 
 ## Status
 
