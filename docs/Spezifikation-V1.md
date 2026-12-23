@@ -720,8 +720,7 @@ Ablage:
 
 ## 13. Offene Punkte
 
-
-
+- Beim nächsten Eingriff in den Code mit erledigen (Joe, 2026-12-23, kein eigenes Release dafür): Im Analyze-Fenster ohne Daten beschriftet die Zeitachse mit `-36534d 00:00:00` bis `-36516d 00:00:00`, zu sehen in `pics\pic2.jpg`. Ursache: Das leere Diagramm hat den Standardbereich von ScottPlot um den Nullpunkt der Datumsachse, die Beschriftung rechnet ihn auf den Nullpunkt 2000-01-01 um. Abhilfe: dem leeren Diagramm einen Bereich ab `0:00:00` geben. Danach `pic2.jpg` neu aufnehmen
 - Verbindungsabbruch nach einem abgelehnten Befehl (beobachtet nach `FUNC2 "FREQ"` in PERIOD): bei Wiederholung mit Diagnose-Protokoll klären
 - Laut Programmers Manual wirkt Ctrl-C über RS-232 wie ein Device Clear. Prüfen, ob das auch über LAN eine laufende Messung abbricht. Das könnte den Neuaufbau der Verbindung beim Unterbrechen ersetzen
 - Erledigt (Joe, 2026-11-15, Version 0.29.1): Nach dem Beenden der App während einer Messung mit 100 PLC ist das Gerät bedienbar
